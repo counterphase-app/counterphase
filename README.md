@@ -4,6 +4,8 @@ Counterphase is a Mac app that works like noise cancellation for incoming inform
 
 I made it because it helps me. I don't know if anyone else is interested, but if you are and would like to help build it, contributions are welcome.
 
+![Counterphase Brief: AT A GLANCE overview, agents waiting for you, today's agenda and the side panel](site/img/brief.webp)
+
 ## What it does
 
 - **Brief and Ask:** one calm page for today, with 1-click Archive and full keyboard navigation. Ask answers from what your items say, shows its sources, and offers Reply, New email, Add event and Add reminder.

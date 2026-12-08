@@ -134,16 +134,39 @@ struct MessageBodyView: NSViewRepresentable {
     /// Dates ahead in the text become quiet links (`MessageRender.linkingDates`) when set: the mail's sent time (nil
     /// when unknown) and what a click does. Nil leaves the text as it is.
     var dates: InlineDates? = nil
+    /// When true, the web view sits inside an outer SwiftUI `ScrollView`: it measures its full content height
+    /// (reacting to resizes, images and folded-quote toggles) and forwards vertical scroll events to the outer scroll view.
+    var embedsInScrollView: Bool = false
+    /// When true, uses tighter padding suitable for an email rendered inside a unified conversation card.
+    var compactPadding: Bool = false
+    /// Optional reading typography (Settings → Appearance → Reading typography) applied to plain-text and default mail text.
+    var readingStyle: ReadingStyle = ReadingStyleStore.shared.style
+    /// Called on the main actor whenever the rendered document height changes (used when `embedsInScrollView` is true).
+    var onContentHeight: (@MainActor (CGFloat) -> Void)? = nil
 
     struct InlineDates {
         var sent: Date?
         var open: @MainActor (InlineDateLink) -> Void
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(darkMode: darkMode, darkStyle: darkStyle, onLink: onLink) }
+    static let heightHandlerName = "counterphaseBodyHeight"
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(darkMode: darkMode, darkStyle: darkStyle, onLink: onLink,
+                    embedsInScrollView: embedsInScrollView, compactPadding: compactPadding,
+                    readingStyle: readingStyle,
+                    onContentHeight: onContentHeight)
+    }
 
     func makeNSView(context: Context) -> WKWebView {
-        let webView = ReaderLinkWebView(frame: .zero, configuration: MessageBodyPolicy.configuration(images: context.coordinator.images))
+        let config = MessageBodyPolicy.configuration(images: context.coordinator.images)
+        if embedsInScrollView {
+            config.userContentController.add(WeakScriptMessageHandler(context.coordinator),
+                                             contentWorld: .defaultClient,
+                                             name: Self.heightHandlerName)
+        }
+        let webView = ReaderLinkWebView(frame: .zero, configuration: config)
+        webView.forwardVerticalScroll = embedsInScrollView
         webView.chose = { [weak coordinator = context.coordinator] in coordinator?.latch.set($0) }
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -160,34 +183,97 @@ struct MessageBodyView: NSViewRepresentable {
     func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.onLink = onLink
         context.coordinator.dates = dates
+        context.coordinator.embedsInScrollView = embedsInScrollView
+        context.coordinator.onContentHeight = onContentHeight
+        if let linkWebView = webView as? ReaderLinkWebView {
+            linkWebView.forwardVerticalScroll = embedsInScrollView
+        }
+        context.coordinator.setCompactPadding(compactPadding, in: webView)
+        context.coordinator.setReadingStyle(readingStyle, in: webView)
         context.coordinator.setDarkMode(darkMode, style: darkStyle, in: webView)
         context.coordinator.load(html: html, in: webView)
     }
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
         coordinator.loadTask?.cancel()
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: Self.heightHandlerName, contentWorld: .defaultClient)
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
     }
 
+    /// Weak bridge so `WKUserContentController` never retains `Coordinator`.
+    private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
+        weak var target: (any WKScriptMessageHandler)?
+        init(_ target: any WKScriptMessageHandler) { self.target = target }
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            target?.userContentController(userContentController, didReceive: message)
+        }
+    }
+
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var onLink: @MainActor (URL, ReaderLinkIntent) -> Void
         var dates: InlineDates?
         var darkMode: Bool
         var darkStyle: DarkStyle
+        var embedsInScrollView: Bool
+        var compactPadding: Bool
+        var readingStyle: ReadingStyle
+        var onContentHeight: (@MainActor (CGFloat) -> Void)?
         var loadTask: Task<Void, Never>?
         let images = MessageImageScheme()
         /// Open here / Open in browser from the link menu, for the navigation it starts.
         var latch = LinkIntentLatch()
         private var loaded: String?
         private var hasFinishedLoad = false
+        private var lastReportedHeight: CGFloat = 0
 
-        init(darkMode: Bool, darkStyle: DarkStyle, onLink: @escaping @MainActor (URL, ReaderLinkIntent) -> Void) {
+        init(darkMode: Bool, darkStyle: DarkStyle, onLink: @escaping @MainActor (URL, ReaderLinkIntent) -> Void,
+             embedsInScrollView: Bool = false, compactPadding: Bool = false,
+             readingStyle: ReadingStyle = ReadingStyle(),
+             onContentHeight: (@MainActor (CGFloat) -> Void)? = nil) {
             self.darkMode = darkMode
             self.darkStyle = darkStyle
             self.onLink = onLink
+            self.embedsInScrollView = embedsInScrollView
+            self.compactPadding = compactPadding
+            self.readingStyle = readingStyle
+            self.onContentHeight = onContentHeight
+        }
+
+        func setReadingStyle(_ style: ReadingStyle, in webView: WKWebView) {
+            guard style != readingStyle else { return }
+            readingStyle = style
+            guard hasFinishedLoad else { return }
+            applyReadingStyle(in: webView)
+        }
+
+        private func applyReadingStyle(in webView: WKWebView) {
+            let mailSize = max(12, min(22, Int((readingStyle.size - 3).rounded())))
+            let family = readingStyle.face.cssFamily.replacingOccurrences(of: "'", with: "\\'")
+            let lh = String(format: "%.2f", readingStyle.spacing.lineHeight)
+            let isDefault = readingStyle.face == .system && abs(readingStyle.size - ReadingStyle.defaultSize) < 0.5 && readingStyle.spacing == .normal
+            let js = isDefault
+                ? "document.getElementById('cp-reading-font')?.remove();"
+                : """
+                (function(){
+                    let st = document.getElementById('cp-reading-font');
+                    if (!st) { st = document.createElement('style'); st.id = 'cp-reading-font'; document.head.appendChild(st); }
+                    st.textContent = 'html, body, pre { font-family: \(family) !important; font-size: \(mailSize)px !important; line-height: \(lh) !important; }';
+                })();
+                """
+            webView.evaluateJavaScript(js, in: nil, in: .defaultClient) { _ in }
+        }
+
+        func setCompactPadding(_ compact: Bool, in webView: WKWebView) {
+            guard compact != compactPadding else { return }
+            compactPadding = compact
+            guard hasFinishedLoad, embedsInScrollView else { return }
+            let js = compact
+                ? "if(!document.getElementById('cp-compact-pad')){const st=document.createElement('style');st.id='cp-compact-pad';st.textContent='body{padding:6px 14px 14px 14px !important}';document.head.appendChild(st);}"
+                : "document.getElementById('cp-compact-pad')?.remove();"
+            webView.evaluateJavaScript(js, in: nil, in: .defaultClient) { _ in }
         }
 
         func setDarkMode(_ dark: Bool, style: DarkStyle, in webView: WKWebView) {
@@ -201,6 +287,7 @@ struct MessageBodyView: NSViewRepresentable {
             if loaded == html { return }
             loaded = html
             hasFinishedLoad = false
+            lastReportedHeight = 0
             loadTask?.cancel()
             let rendered = MessageBodyPolicy.readerDocument(html)
             let remote = MessageRender.loadsRemoteImages(rendered)
@@ -234,6 +321,50 @@ struct MessageBodyView: NSViewRepresentable {
             hasFinishedLoad = true
             if darkMode {
                 ReaderDarkEngine.update(webView, dark: true, style: darkStyle, observeDynamic: false, evaluateNow: true)
+            }
+            applyReadingStyle(in: webView)
+            if embedsInScrollView {
+                installHeightObserver(in: webView)
+            }
+        }
+
+        private func installHeightObserver(in webView: WKWebView) {
+            let paddingRule = compactPadding
+                ? "if(!document.getElementById('cp-compact-pad')){const st=document.createElement('style');st.id='cp-compact-pad';st.textContent='body{padding:6px 14px 14px 14px !important}';document.head.appendChild(st);}"
+                : ""
+            let script = """
+            (function(){
+                \(paddingRule)
+                const post = () => {
+                    const body = document.body;
+                    if (!body) return;
+                    const h = Math.ceil(Math.max(body.scrollHeight, body.offsetHeight));
+                    if (h > 0 && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(MessageBodyView.heightHandlerName)) {
+                        window.webkit.messageHandlers.\(MessageBodyView.heightHandlerName).postMessage(h);
+                    }
+                };
+                post();
+                requestAnimationFrame(post);
+                if (!window.__cpHeightObserved) {
+                    window.__cpHeightObserved = true;
+                    if (typeof ResizeObserver !== 'undefined' && document.body) {
+                        new ResizeObserver(post).observe(document.body);
+                    }
+                    document.addEventListener('toggle', post, true);
+                    document.addEventListener('load', post, true);
+                }
+            })();
+            """
+            webView.evaluateJavaScript(script, in: nil, in: .defaultClient) { _ in }
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == MessageBodyView.heightHandlerName,
+                  let raw = (message.body as? NSNumber)?.doubleValue else { return }
+            let clamped = max(60, min(CGFloat(raw), 24_000))
+            if abs(clamped - lastReportedHeight) >= 1 {
+                lastReportedHeight = clamped
+                onContentHeight?(clamped)
             }
         }
 

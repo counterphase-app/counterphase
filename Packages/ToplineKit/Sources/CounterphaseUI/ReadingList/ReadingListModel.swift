@@ -192,6 +192,8 @@ public final class ReadingListModel {
     @ObservationIgnored public var saveToKnowledge: (@MainActor (SavedItem) -> Void)?
     /// Called after the list changes (the sidebar badge, the Brief).
     @ObservationIgnored public var changed: (@MainActor () -> Void)?
+    /// Called when an external item is saved or a saved item is marked Done, so Feeds learns from what you save and finish.
+    @ObservationIgnored public var onLearningSignal: (@MainActor (SavedItem, FeedSignalKind) -> Void)?
     @ObservationIgnored var noticeSeconds: Double = 6
 
     private var lastUndo: [Int64: SavedStatus] = [:]
@@ -312,7 +314,9 @@ public final class ReadingListModel {
         let text: String
         switch outcome {
         case .already: text = ReadingListCopy.alreadySaved
-        case .saved(let i): text = ReadingListCopy.savedNotice(i.kind)
+        case .saved(let i):
+            text = ReadingListCopy.savedNotice(i.kind)
+            if i.mailID == nil && i.feedItemID == nil { onLearningSignal?(i, .saved) }
         case .restored(let i, _): text = "Back on your Reading list" + (i.kind.filter == .watch ? " to watch" : "")
         }
         reload()
@@ -462,7 +466,12 @@ public final class ReadingListModel {
     /// Done, or back to saved when it was done.
     public func toggleDone(_ id: Int64) {
         guard let item = items.first(where: { $0.id == id }) else { return }
-        if item.status == .done { change([id], to: .saved, notice: "Back on your list") } else { change([id], to: .done, notice: "Marked done") }
+        if item.status == .done {
+            change([id], to: .saved, notice: "Back on your list")
+        } else {
+            change([id], to: .done, notice: "Marked done")
+            onLearningSignal?(item, .read)
+        }
     }
 
     public func remove(_ id: Int64) { change([id], to: .dismissed, notice: ReadingListCopy.removedNotice) }

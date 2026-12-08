@@ -207,29 +207,39 @@ enum InviteText {
 
 // MARK: - Conversation
 
-/// The other messages of a conversation, oldest first, one line each; a click expands one with its quote folded.
-/// Outbound ("You") turns show with a subtle tint; if you replied after `current`, your latest reply opens expanded.
+/// All messages of a conversation, oldest first, inside one cohesive card. Other turns collapse to one line each
+/// (click to expand, quotes folded); the currently selected message renders inline in its chronological position with
+/// the same sender header style so the thread reads as one continuous conversation.
 struct ConversationList: View {
     @Environment(\.apPalette) private var p
     @Environment(\.apStaticRendering) private var staticRendering
     var current: MailItem
     var others: [MailItem]
     var model: MailViewModel
+    var currentBody: AnyView? = nil
     @State private var expanded: Set<Int64> = []
     @State private var showMiddle = false
-    /// The turns' laid-out height inside the scroll view (0 until measured).
-    @State private var rowsHeight: CGFloat = 0
     static let maxScrolledHeight: CGFloat = 340
 
-    /// The scrolled box's height: its content's, capped; the cap until the content has been measured.
+    /// Kept for compatibility with tests that verify the thread height clamp math.
     static func scrolledHeight(rows: CGFloat) -> CGFloat {
         rows > 0 ? min(rows.rounded(.up), maxScrolledHeight) : maxScrolledHeight
     }
 
-    /// Long threads (> 6 turns) fold the middle turns until expanded.
-    private var visibleOthers: (head: [MailItem], hiddenCount: Int, tail: [MailItem]) {
-        guard !showMiddle, others.count > 6 else { return (others, 0, []) }
-        return (Array(others.prefix(1)), others.count - 3, Array(others.suffix(2)))
+    /// Every message in the conversation, ordered oldest first.
+    static func orderedTurns(current: MailItem, others: [MailItem]) -> [MailItem] {
+        ([current] + others).sorted { $0.ts != $1.ts ? $0.ts < $1.ts : $0.id < $1.id }
+    }
+
+    /// Long threads (> 7 turns) fold earlier middle turns until expanded, always keeping the first turn, the current
+    /// message, and the latest two turns visible.
+    private var visibleTurns: (head: [MailItem], hiddenCount: Int, tail: [MailItem]) {
+        let all = Self.orderedTurns(current: current, others: others)
+        guard !showMiddle, all.count > 7 else { return (all, 0, []) }
+        let currentIndex = all.firstIndex(where: { $0.id == current.id }) ?? (all.count - 1)
+        let tailStart = min(currentIndex, all.count - 2)
+        if tailStart <= 1 { return (all, 0, []) }
+        return (Array(all.prefix(1)), tailStart - 1, Array(all[tailStart...]))
     }
 
     var body: some View {
@@ -249,23 +259,11 @@ struct ConversationList: View {
                 .buttonStyle(.plain).foregroundStyle(p.mail)
             }
             .font(.system(size: 12, weight: .medium)).foregroundStyle(p.dim)
-            Group {
-                // Collapsed lines take their own height; only expanded messages scroll, so the body below keeps room.
-                // The box is as tall as its turns, up to `maxScrolledHeight`; a ScrollView alone takes all it is offered,
-                // which left a blank band under short expanded turns (7 December 2026).
-                if expanded.isEmpty || staticRendering {
-                    rows
-                } else {
-                    ScrollView {
-                        rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: Self.scrolledHeight(rows: rowsHeight))
-                }
-            }
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(p.card))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.line))
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            // The outer MailReaderView owns scrolling, so long chains scroll naturally without a trapped inner box.
+            rows
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(p.card))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.line))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .onAppear { autoExpandLatestSentReply() }
         .onChange(of: current.id) {
@@ -289,7 +287,7 @@ struct ConversationList: View {
     }
 
     private var rows: some View {
-        let split = visibleOthers
+        let split = visibleTurns
         return VStack(spacing: 0) {
             ForEach(split.head) { it in
                 turnRow(it)
@@ -317,9 +315,42 @@ struct ConversationList: View {
         }
     }
 
+    @ViewBuilder
     private func turnRow(_ it: MailItem) -> some View {
-        ConversationMessageRow(item: it, model: model, expanded: expanded.contains(it.id)) {
-            if expanded.contains(it.id) { expanded.remove(it.id) } else { expanded.insert(it.id) }
+        if it.id == current.id {
+            currentTurnRow(it)
+        } else {
+            ConversationMessageRow(item: it, model: model, expanded: expanded.contains(it.id)) {
+                if expanded.contains(it.id) { expanded.remove(it.id) } else { expanded.insert(it.id) }
+            }
+        }
+    }
+
+    /// The currently selected message rendered inside the same card with the same header language as other turns.
+    private func currentTurnRow(_ it: MailItem) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                if it.mine {
+                    ZStack {
+                        Circle().fill(p.mail.opacity(0.18)).frame(width: 22, height: 22)
+                        Image(systemName: "paperplane.fill").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(p.mail)
+                    }
+                    Text("You")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.mail).lineLimit(1).fixedSize()
+                } else {
+                    SenderAvatar(it.from, size: 22)
+                    Text(it.from).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1).fixedSize()
+                }
+                Spacer(minLength: 8)
+                if !it.files.isEmpty { Image(systemName: "paperclip").font(.system(size: 10)).foregroundStyle(p.faint) }
+                Text(model.clock.short(it.ts)).font(APType.time).foregroundStyle(p.faint).fixedSize()
+            }
+            .frame(height: 24)
+            .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
+            .background(it.mine ? p.mail.opacity(0.06) : p.card)
+            if let currentBody {
+                currentBody
+            }
         }
     }
 }

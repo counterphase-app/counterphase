@@ -31,9 +31,20 @@ extension MailViewModel {
         newCompose?.notice = nil
     }
 
+    /// Closes the composer window while keeping any non-empty draft safely saved in Mail → Drafts.
+    public func closeNewMailKeepingDraft() {
+        newSendTask?.cancel()
+        newSendTask = nil
+        newCompose = nil
+    }
+
     public func discardNewMail() {
         newSendTask?.cancel()
         newSendTask = nil
+        if let session = newCompose?.session {
+            newMailDrafts.remove(session)
+            draftsRevision += 1
+        }
         newCompose = nil
     }
 
@@ -62,6 +73,8 @@ extension MailViewModel {
         Task { @MainActor [weak self] in
             do {
                 let out = try await actions.saveNewMessageDraft(request, accountID: accountID)
+                self?.newMailDrafts.remove(c.session)
+                self?.draftsRevision += 1
                 self?.newCompose?.phase = .saved(openInMail: out.openInMail)
                 self?.status = out.message
             } catch {
@@ -109,6 +122,8 @@ extension MailViewModel {
             self.status = "Sending…"
             do {
                 let out = try await actions.sendNewMessage(request, accountID: accountID, session: session)
+                self.newMailDrafts.remove(session)
+                self.draftsRevision += 1
                 if let forwardedID = snapshot.forwardedItemID {
                     self.recordForward(itemID: forwardedID, to: snapshot.to,
                                        note: Self.forwardIntro(from: snapshot.text), at: self.wallClock())
@@ -144,6 +159,137 @@ extension MailViewModel {
     }
 }
 
+// MARK: - Gmail-style docked composer (non-blocking, no popup window)
+
+/// Docks `NewMailComposeView` in the bottom-right corner of the Mail tab (like Gmail): stays inside the main window
+/// with no separate OS popup window, never blocks reading other emails behind it, and can collapse to a slim bar.
+struct DockedNewMailComposer: View {
+    @Environment(\.apPalette) private var p
+    var model: MailViewModel
+    var compose: NewMailCompose
+    @State private var minimised = false
+
+    var body: some View {
+        let title = compose.forwardedItemID != nil ? "Forward" : "New message"
+        let subtitle = compose.subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        Group {
+            if minimised {
+                HStack(spacing: 8) {
+                    Image(systemName: compose.forwardedItemID != nil ? "arrowshape.turn.up.right" : "square.and.pencil")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.mail)
+                    Text(subtitle.isEmpty ? title : subtitle)
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button { minimised = false } label: {
+                        Image(systemName: "chevron.up").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.dim)
+                            .frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Expand")
+                    Button { model.closeNewMailKeepingDraft() } label: {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.dim)
+                            .frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Close (draft stays in Drafts)")
+                }
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .frame(width: 300)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(p.card))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.mail.opacity(0.35), lineWidth: 1))
+                .apShadow(p)
+                .contentShape(Rectangle())
+                .onTapGesture { minimised = false }
+            } else {
+                let compactStatus: Bool = {
+                    switch compose.phase {
+                    case .writing, .saving, .failed: false
+                    case .pendingSend, .sending, .sent, .saved, .uncertain: true
+                    }
+                }()
+                NewMailComposeView(model: model, compose: compose, onMinimise: { minimised = true },
+                                   onCloseKeepDraft: { model.closeNewMailKeepingDraft() })
+                    .frame(width: compactStatus ? 400 : 560)
+                    .frame(height: compactStatus ? nil : 520)
+                    .background(p.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(p.line, lineWidth: 1))
+                    .apShadow(p)
+            }
+        }
+        .padding(.trailing, 20)
+        .padding(.bottom, 16)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .onChange(of: compose.session) { _, _ in minimised = false }
+    }
+}
+
+/// Distills a clean 3–7 word subject suggestion directly from the email body when Subject is left blank.
+public enum SubjectSuggester {
+    private static let greetingPrefixes = [
+        "hi ", "hey ", "hello ", "dear ", "good morning", "good afternoon", "good evening",
+        "bonjour ", "salut ", "coucou ", "hallo ", "guten tag"
+    ]
+    private static let signOffPrefixes = [
+        "thanks", "thank you", "best", "regards", "cheers", "kind regards", "warm regards",
+        "merci", "cordialement", "viele grüße", "danke", "--"
+    ]
+    private static let leadIns = [
+        "i just wanted to ", "just wanted to ", "i wanted to ", "i'm writing to ", "i am writing to ",
+        "just writing to ", "quick question about ", "quick note about ", "following up on ",
+        "hope you're well. ", "hope you are well. ", "hope all is well. "
+    ]
+
+    public static func suggest(from body: String) -> String? {
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 25 else { return nil }
+        let lines = trimmed.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        var contentLines: [String] = []
+        for line in lines {
+            let lower = line.lowercased()
+            if contentLines.isEmpty, line.count <= 40,
+               greetingPrefixes.contains(where: { lower.hasPrefix($0) }) || lower == "hi," || lower == "hello," || lower == "hey," {
+                continue
+            }
+            if signOffPrefixes.contains(where: { lower == $0 || lower.hasPrefix($0 + ",") || lower.hasPrefix($0 + " ") }) {
+                break
+            }
+            contentLines.append(line)
+        }
+        guard var candidate = contentLines.first, !candidate.isEmpty else { return nil }
+
+        // Take the first sentence.
+        if let end = candidate.firstIndex(where: { $0 == "." || $0 == "!" || $0 == "?" }) {
+            let firstSentence = String(candidate[..<end]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if firstSentence.count >= 10 { candidate = firstSentence }
+        }
+
+        // Strip common conversational lead-ins.
+        let lower = candidate.lowercased()
+        for lead in leadIns where lower.hasPrefix(lead) {
+            let rest = String(candidate.dropFirst(lead.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if rest.count >= 8 { candidate = rest }
+            break
+        }
+
+        // Keep at most 7 words and <= 52 characters.
+        let words = candidate.split(whereSeparator: \.isWhitespace).prefix(7)
+        guard words.count >= 2 else { return nil }
+        var out = words.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        if out.count > 52 {
+            out = String(out.prefix(52)).trimmingCharacters(in: .whitespaces)
+            if let lastSpace = out.lastIndex(of: " "), out.distance(from: out.startIndex, to: lastSpace) > 20 {
+                out = String(out[..<lastSpace])
+            }
+        }
+        guard out.count >= 6 else { return nil }
+        return out.prefix(1).uppercased() + out.dropFirst()
+    }
+}
+
 // MARK: - View
 
 struct NewMailComposeView: View {
@@ -151,6 +297,8 @@ struct NewMailComposeView: View {
     @Environment(\.openURL) private var openURL
     var model: MailViewModel
     var compose: NewMailCompose
+    var onMinimise: (() -> Void)? = nil
+    var onCloseKeepDraft: (() -> Void)? = nil
 
     @State private var measured: CGFloat = 180
     @State private var commitTrigger = 0
@@ -180,11 +328,11 @@ struct NewMailComposeView: View {
             case .writing, .saving, .failed: writingView
             }
         }
-        .frame(minWidth: compactStatus ? 460 : 580,
-               idealWidth: compactStatus ? 520 : 640,
-               maxWidth: compactStatus ? 560 : 760,
-               minHeight: compactStatus ? nil : 460,
-               idealHeight: compactStatus ? nil : 560)
+        .frame(minWidth: compactStatus ? 360 : 480,
+               idealWidth: compactStatus ? 400 : 560,
+               maxWidth: compactStatus ? 460 : 760,
+               minHeight: compactStatus ? nil : 440,
+               idealHeight: compactStatus ? nil : 520)
         .fixedSize(horizontal: false, vertical: compactStatus)
         .background(p.card)
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(dropTargeted ? p.mail : .clear, lineWidth: 2))
@@ -207,12 +355,22 @@ struct NewMailComposeView: View {
                 Button("Cc / Bcc") { model.newCompose?.showCcBcc = true }
                     .buttonStyle(.plain).font(.system(size: 12.5, weight: .medium)).foregroundStyle(p.dim)
             }
-            Button { model.discardNewMail() } label: {
+            if let onMinimise {
+                Button(action: onMinimise) {
+                    Image(systemName: "minus").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.dim)
+                        .frame(width: 24, height: 24).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Minimise")
+            }
+            Button {
+                if let onCloseKeepDraft { onCloseKeepDraft() } else { model.closeNewMailKeepingDraft() }
+            } label: {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.faint)
                     .frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Close")
+            .help("Close (draft stays in Drafts)")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -239,6 +397,25 @@ struct NewMailComposeView: View {
                 TextField("Subject", text: Binding(get: { model.newCompose?.subject ?? "" },
                                                    set: { model.newCompose?.subject = $0 }))
                     .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(p.ink)
+                if compose.isEditable,
+                   compose.subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   let suggested = SubjectSuggester.suggest(from: compose.text) {
+                    Button {
+                        model.newCompose?.subject = suggested
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles").font(.system(size: 9.5, weight: .semibold))
+                            Text(suggested).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                        }
+                        .foregroundStyle(p.voice)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(p.voice.opacity(0.10)))
+                        .overlay(Capsule().strokeBorder(p.voice.opacity(0.25)))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Use suggested subject: \(suggested)")
+                }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)

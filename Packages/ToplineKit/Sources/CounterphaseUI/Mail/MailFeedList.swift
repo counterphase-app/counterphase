@@ -147,7 +147,14 @@ struct MailFeedRowView: View, Equatable {
                               dismiss: item.inbox ? { model.dismiss(item) } : nil, checkmark: checkmark,
                               accountBadge: accountBadge, level: level)
             .contentShape(Rectangle())
-            .onTapGesture { model.activate(row.id) }
+            .onTapGesture {
+                #if os(macOS)
+                let mods = NSEvent.modifierFlags
+                model.handleRowClick(row, command: mods.contains(.command), shift: mods.contains(.shift))
+                #else
+                model.activate(row.id)
+                #endif
+            }
             .contextMenu { MailRowMenu(item: item, model: model) }
     }
 
@@ -164,7 +171,14 @@ struct MailFeedRowView: View, Equatable {
                             insight: insight, smart: smart(item),
                             summarising: summarising, fullSummary: full, accountBadge: accountBadge, level: level)
             .contentShape(Rectangle())
-            .onTapGesture { model.activate(row.id) }
+            .onTapGesture {
+                #if os(macOS)
+                let mods = NSEvent.modifierFlags
+                model.handleRowClick(row, command: mods.contains(.command), shift: mods.contains(.shift))
+                #else
+                model.activate(row.id)
+                #endif
+            }
             .contextMenu { MailRowMenu(item: item, model: model) }
     }
 

@@ -208,4 +208,107 @@ import CounterphaseMail
         #expect(ConversationList.scrolledHeight(rows: 900) == ConversationList.maxScrolledHeight)
         #expect(ConversationList.scrolledHeight(rows: 0) == ConversationList.maxScrolledHeight)
     }
+
+    // MARK: 4. Unified chronological order & no auto-summarising while composing
+
+    private func makeTurn(id: Int64, ts: Timestamp, mine: Bool) -> MailItem {
+        var item = MailFixtures.items[0]
+        item.id = id
+        item.ts = ts
+        item.mine = mine
+        item.inbox = !mine
+        return item
+    }
+
+    @Test func conversationOrdersCurrentChronologicallyAmongTurns() {
+        let first = makeTurn(id: 1, ts: 100, mine: true)
+        let current = makeTurn(id: 2, ts: 200, mine: false)
+        let later = makeTurn(id: 3, ts: 300, mine: true)
+        let ordered = ConversationList.orderedTurns(current: current, others: [later, first])
+        #expect(ordered.map(\.id) == [1, 2, 3])
+    }
+
+    @Test func autoSummariseSkipsComposingAndSentMail() {
+        var incoming = makeTurn(id: 10, ts: 100, mine: false)
+        incoming.summary = ""
+        incoming.summarised = false
+        let sent = makeTurn(id: 11, ts: 200, mine: true)
+        var alreadySummarised = incoming
+        alreadySummarised.id = 12
+        alreadySummarised.summary = "Already has a crisp summary."
+        var alreadyAttempted = incoming
+        alreadyAttempted.id = 13
+        alreadyAttempted.summarised = true
+
+        #expect(MailViewModel.shouldAutoSummariseOnOpen(item: incoming, composingItemID: nil, hasNewCompose: false) == true)
+        #expect(MailViewModel.shouldAutoSummariseOnOpen(item: incoming, composingItemID: incoming.id, hasNewCompose: false) == false)
+        #expect(MailViewModel.shouldAutoSummariseOnOpen(item: incoming, composingItemID: nil, hasNewCompose: true) == false)
+        #expect(MailViewModel.shouldAutoSummariseOnOpen(item: sent, composingItemID: nil, hasNewCompose: false) == false)
+        #expect(MailViewModel.shouldAutoSummariseOnOpen(item: alreadySummarised, composingItemID: nil, hasNewCompose: false) == false)
+        #expect(MailViewModel.shouldAutoSummariseOnOpen(item: alreadyAttempted, composingItemID: nil, hasNewCompose: false) == false)
+    }
+
+    @Test func startReplySetsComposeBeforeOnOpenFires() {
+        let incoming = makeTurn(id: 42, ts: 100, mine: false)
+        let m = MailViewModel(items: [incoming], actions: PreviewMailActions(), clock: MailFixtures.clock)
+        var composeIDDuringOnOpen: Int64?
+        m.onOpen = { _ in
+            composeIDDuringOnOpen = m.compose?.itemID
+        }
+        m.startReply(incoming)
+        #expect(composeIDDuringOnOpen == incoming.id)
+        #expect(m.compose?.itemID == incoming.id)
+    }
+
+    // MARK: 5. Grouped search threads & location suggestion formatting
+
+    @Test func searchThreadsGroupDuplicateSubjectMessagesIntoOneRow() {
+        var m1 = makeTurn(id: 101, ts: 300, mine: true); m1.subject = "Re: Mac App?"
+        var m2 = makeTurn(id: 102, ts: 250, mine: false); m2.subject = "Re: Mac App?"
+        var m3 = makeTurn(id: 103, ts: 200, mine: true); m3.subject = "Re: Mac App?"
+        var other = makeTurn(id: 104, ts: 280, mine: false); other.subject = "Dinner tonight"
+        let threads = MailSearchThreads.group([m1, other, m2, m3])
+        #expect(threads.count == 2)
+        #expect(threads[0].lead.id == 101)
+        #expect(threads[0].count == 3)
+        #expect(threads[1].lead.id == 104)
+        #expect(threads[1].count == 1)
+    }
+
+    @Test func locationSuggestionFormatsWithoutDuplication() {
+        let a = LocationSuggestion(title: "16–18 Montagu Place", subtitle: "London, W1H 2BQ, United Kingdom")
+        #expect(a.formattedAddress == "16–18 Montagu Place, London, W1H 2BQ, United Kingdom")
+        let b = LocationSuggestion(title: "London", subtitle: "London, United Kingdom")
+        #expect(b.formattedAddress == "London, United Kingdom")
+        let c = LocationSuggestion(title: "Deptford Better Leisure Centre", subtitle: "")
+        #expect(c.formattedAddress == "Deptford Better Leisure Centre")
+    }
+
+    @Test func localDraftsPersistNewMessagesAndRepliesAcrossReopen() {
+        let replyStore = MemoryReplyAutosave()
+        let newStore = MemoryNewMailDraftStore()
+        let incoming = makeTurn(id: 501, ts: 100, mine: false)
+        let m = MailViewModel(items: [incoming], actions: PreviewMailActions(), clock: MailFixtures.clock)
+        m.replyAutosave = replyStore
+        m.newMailDrafts = newStore
+
+        // Composing a new message autosaves immediately.
+        m.openNewMail(to: ["sam@example.test"], subject: "Weekend plan")
+        m.newCompose?.text = "Are you free on Saturday?"
+        #expect(m.localDrafts.count == 1)
+        #expect(m.localDrafts.first?.subject == "Weekend plan")
+
+        // Simulate app restart with the same stores: draft is still there and reopens cleanly.
+        let m2 = MailViewModel(items: [incoming], actions: PreviewMailActions(), clock: MailFixtures.clock)
+        m2.replyAutosave = replyStore
+        m2.newMailDrafts = newStore
+        #expect(m2.localDrafts.count == 1)
+        m2.openLocalDraft(m2.localDrafts[0])
+        #expect(m2.newCompose?.text == "Are you free on Saturday?")
+        #expect(m2.newCompose?.to == ["sam@example.test"])
+
+        // Discarding removes it from Drafts.
+        m2.discardNewMail()
+        #expect(m2.localDrafts.isEmpty)
+    }
 }

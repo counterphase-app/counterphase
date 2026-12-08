@@ -275,6 +275,7 @@ extension CounterphaseRuntime {
         let data = RuntimeStore(store)
         let tz = deps.calendar.timeZone
         mail.replyAutosave = DefaultsReplyAutosave()
+        mail.newMailDrafts = DefaultsNewMailDraftStore()
         mail.refreshQuickRecipients = { [weak self] in self?.refreshQuickRecipients() }
         mail.requestContactsAccess = { [weak self] in
             _ = try? await CNContactStore().requestAccess(for: .contacts)

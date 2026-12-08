@@ -245,10 +245,14 @@ extension CounterphaseRuntime {
     /// pruned once the mail leaves the inbox, so a section shown later could not find them again.
     func refreshSpending() {
         let data = data
+        let store = store
         let since = Timestamp(OrderSpending.since(now: deps.now(), calendar: deps.calendar).timeIntervalSince1970)
         track { [weak self] in
             let orders = (try? await Task.detached(operation: { try data.spendingOrders(since: since) }).value) ?? []
-            guard let self, self.shell.extras.shows(.spending), self.shell.extras.orders != orders else { return }
+            let archived = (try? await Task.detached(operation: { try store.archivedOrderHints() }).value) ?? []
+            guard let self else { return }
+            LocalOrderHistory.shared.update(archived: archived)
+            guard self.shell.extras.shows(.spending), self.shell.extras.orders != orders else { return }
             self.shell.extras.orders = orders
         }
     }

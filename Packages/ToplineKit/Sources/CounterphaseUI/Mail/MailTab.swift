@@ -44,9 +44,9 @@ public struct MailTab: View {
         .onChange(of: model.accounts) { _, _ in
             if model.accountFilter == nil, !storedAccountFilter.isEmpty { storedAccountFilter = "" }
         }
-        .sheet(isPresented: Binding(get: { model.newCompose != nil }, set: { if !$0 { model.discardNewMail() } })) {
+        .overlay(alignment: .bottomTrailing) {
             if let compose = model.newCompose {
-                NewMailComposeView(model: model, compose: compose)
+                DockedNewMailComposer(model: model, compose: compose)
             }
         }
     }
@@ -75,13 +75,30 @@ struct MailListPane: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var model: MailViewModel
     var layout: MailLayout
+    @AppStorage("counterphase.mail.folderTipDismissed") private var folderTipDismissed = false
 
     private var beside: Bool { layout == .split }
 
     var body: some View {
         VStack(spacing: 0) {
             toolbar
-            if model.accounts.showsBadges {
+            if !model.isSearching {
+                let draftCount = model.localDrafts.count
+                HStack(spacing: 6) {
+                    mailboxChip("Inbox", selected: !model.showingDrafts) { model.showingDrafts = false }
+                    mailboxChip(draftCount > 0 ? "Drafts \(draftCount)" : "Drafts", selected: model.showingDrafts) { model.showDrafts() }
+                    mailboxChip("Sent", selected: false) { model.showingDrafts = false; model.setSearch("in:sent") }
+                    mailboxChip("Archived", selected: false) { model.showingDrafts = false; model.setSearch("in:archive") }
+                    Spacer(minLength: 0)
+                    if model.accounts.showsBadges {
+                        MailAccountFilterMenu(model: model)
+                    }
+                }
+                .frame(maxWidth: APLayout.contentMax)
+                .padding(.horizontal, beside ? 16 : 28)
+                .padding(.top, 6).padding(.bottom, 2)
+                .frame(maxWidth: .infinity)
+            } else if model.accounts.showsBadges {
                 HStack(spacing: 8) {
                     MailAccountFilterMenu(model: model)
                     Spacer(minLength: 0)
@@ -91,9 +108,47 @@ struct MailListPane: View {
                 .padding(.top, 4).padding(.bottom, 2)
                 .frame(maxWidth: .infinity)
             }
-            if model.isSearching { MailSearchResults(model: model) } else { list }
+            if model.isSearching { MailSearchResults(model: model) }
+            else if model.showingDrafts { MailDraftsList(model: model) }
+            else {
+                if !folderTipDismissed && !staticRendering && !model.items.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "folder").font(.system(size: 11)).foregroundStyle(p.faint)
+                        Text("Have rules that sort mail into folders? Pick which folders Counterphase watches in Settings → Accounts.")
+                            .font(.system(size: 11.5)).foregroundStyle(p.dim).lineLimit(2)
+                        Spacer(minLength: 4)
+                        Button { folderTipDismissed = true } label: {
+                            Image(systemName: "xmark").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(p.faint)
+                                .frame(width: 20, height: 20).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Dismiss tip")
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.card))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(p.line))
+                    .frame(maxWidth: APLayout.contentMax)
+                    .padding(.horizontal, beside ? 16 : 28)
+                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity)
+                }
+                list
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private func mailboxChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? p.mail : p.dim)
+                .padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(selected ? p.mail.opacity(0.14) : p.card))
+                .overlay(Capsule().strokeBorder(selected ? p.mail.opacity(0.35) : p.line))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     /// The tab's title and subtitle, and the search field.
@@ -188,6 +243,7 @@ struct MailListPane: View {
                     .overlay(alignment: .top) { arrivalsPill }
                     // Floating drop dock shown only while dragging a mail item (isolated observer: zero row rebuilds).
                     .overlay(alignment: .bottom) { MailDragDropDock(model: model) }
+                    .overlay(alignment: .bottom) { MailBulkSelectionBar(model: model) }
             }
         }
     }
@@ -210,7 +266,7 @@ struct MailListPane: View {
     /// Lazy in the scroll view; each row redraws only when its own inputs change (MailFeedList.swift).
     private var feed: some View {
         let rows = model.rows
-        let selectedID = model.selectedID, peekID = model.peekID, narrow = beside, clock = model.clock
+        let selectedID = model.selectedID, multiSelected = model.multiSelectedIDs, peekID = model.peekID, narrow = beside, clock = model.clock
         let summarising = model.summarising, insights = model.insights, expanded = model.expanded
         let bulkConfirm = model.bulkConfirm, overflowID = model.overflowID, checkmark = model.checkmark
         let held = rows.first { if case .head(.held, _) = $0.kind { true } else { false } }?.count ?? 0
@@ -227,7 +283,9 @@ struct MailListPane: View {
                 .id("mail-ask")
             ForEach(Array(rows.enumerated()), id: \.element.id) { n, row in
                 let item = row.item
-                MailFeedRowView(model: model, row: row, selected: row.id == selectedID, peeked: row.id == peekID, narrow: narrow,
+                MailFeedRowView(model: model, row: row,
+                                selected: row.id == selectedID || (item.map { multiSelected.contains($0.id) } ?? false),
+                                peeked: row.id == peekID, narrow: narrow,
                                 compactCards: narrow, clock: clock, summarising: item.map { summarising.contains($0.id) } ?? false,
                                 insight: item.flatMap { insights[$0.id] },
                                 relatedOpen: item.map { expanded.contains(MailFeed.threadKey($0.id)) } ?? false,

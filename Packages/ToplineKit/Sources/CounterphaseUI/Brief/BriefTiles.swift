@@ -278,6 +278,9 @@ struct AgendaReminderRow: View {
                     Text(source).font(.system(size: 12.5)).foregroundStyle(p.faint).lineLimit(1)
                         .frame(maxWidth: 180, alignment: .leading)
                 }
+                if let shop = BuyReminderMatcher.resolve(title: reminder.title, orderHistory: LocalOrderHistory.shared.hints) {
+                    BuyReminderPill(link: shop)
+                }
                 Spacer(minLength: 8)
                 // The hover set from the reminder's command list: the clock is Later. Hand to agent is in "⋯".
                 ReminderHoverIcons(list: commands)
@@ -315,6 +318,64 @@ struct AgendaReminderRow: View {
             showInAgenda: { model.open(BriefCard.reminder(r).id) }), services: services)
         if model.reminderLater == nil { l.commands.removeAll { $0.id == "later" } }
         return l
+    }
+}
+
+/// Shared local cache of order-confirmation hints (fed from archived mail in SQLite + Spending orders).
+@MainActor @Observable
+public final class LocalOrderHistory {
+    public static let shared = LocalOrderHistory()
+    public private(set) var hints: [OrderHistoryHint] = []
+    private var archivedHints: [OrderHistoryHint] = []
+    private var spendingHints: [OrderHistoryHint] = []
+
+    public func update(orders: [SpendingOrder]) {
+        spendingHints = orders.compactMap { order in
+            guard order.merchant.contains(".") else { return nil }
+            return OrderHistoryHint(merchant: order.merchant, domain: order.merchant, text: order.subject)
+        }
+        rebuild()
+    }
+
+    public func update(archived: [OrderHistoryHint]) {
+        archivedHints = archived
+        rebuild()
+    }
+
+    private func rebuild() {
+        hints = archivedHints + spendingHints
+    }
+}
+
+/// Quiet one-click retailer link pill for purchase-intent reminders ("Buy contact lenses" → "Amazon UK ↗" or past shop).
+struct BuyReminderPill: View {
+    @Environment(\.apPalette) private var p
+    @Environment(\.openURL) private var openURL
+    @State private var hover = false
+    var link: BuyReminderLink
+
+    var body: some View {
+        Button { openURL(link.url) } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "bag")
+                    .font(.system(size: 10, weight: .medium))
+                Text(link.label)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .lineLimit(1)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 8.5, weight: .semibold))
+            }
+            .foregroundStyle(hover ? p.ink : p.dim)
+            .padding(.horizontal, 7).padding(.vertical, 2.5)
+            .background(Capsule().fill(hover ? p.card2 : p.card))
+            .overlay(Capsule().strokeBorder(hover ? p.today.opacity(0.45) : p.line))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { hover = $0 }
+        .apHelp("Search \"\(link.query)\" on \(link.label)")
+        .accessibilityLabel(Text("Shop \(link.query) on \(link.label)"))
     }
 }
 

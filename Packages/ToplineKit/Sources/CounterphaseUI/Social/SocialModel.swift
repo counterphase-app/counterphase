@@ -54,7 +54,8 @@ public enum SocialFeed {
         list.sorted { ($0.score, $0.published, $0.id) > ($1.score, $1.published, $1.id) }
     }
 
-    public static func build(_ items: [SocialItem], now: Date, expanded: Set<String>) -> [SocialRow] {
+    public static func build(_ items: [SocialItem], now: Date, expanded: Set<String>,
+                             caps: (newCards: Int, digestRows: Int, recentRows: Int) = SocialFeed.caps) -> [SocialRow] {
         var rows: [SocialRow] = []
         func group(_ key: String, _ label: String, _ list: [SocialItem]) {
             guard !list.isEmpty else { return }

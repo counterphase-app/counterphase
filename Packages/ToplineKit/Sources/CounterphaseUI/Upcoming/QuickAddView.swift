@@ -191,9 +191,9 @@ struct QuickAddCard: View {
                 destinationMenu
             }
             if draft.kind == .event {
-                HStack(spacing: 6) {
-                    Image(systemName: "mappin.and.ellipse").font(.system(size: 11.5)).foregroundStyle(p.dim)
-                    TextField("Place (optional)", text: $draft.place).textFieldStyle(.plain).font(.system(size: 13))
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "mappin.and.ellipse").font(.system(size: 11.5)).foregroundStyle(p.dim).padding(.top, 2)
+                    LocationAutocompleteField(placeholder: "Place, address or postcode (optional)", text: $draft.place, font: .system(size: 13))
                 }
             }
             if !draft.notes.isEmpty {

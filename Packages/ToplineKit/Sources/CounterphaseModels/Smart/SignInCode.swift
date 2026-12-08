@@ -25,13 +25,17 @@ public struct SignInCode: Sendable, Hashable {
 public enum SignInCodes {
     static let keywords = ["code", "verify", "verification", "sign-in", "sign in", "signin", "log in", "login", "log-in", "one-time",
                            "one time", "otp", "passcode", "pass code", "security code", "2fa", "two-factor", "authentication",
-                           "confirm your", "pin code", "bestätigungscode", "código", "code de", "codice"]
+                           "confirm your email", "confirm your account", "confirm your sign", "confirm your log", "confirm your identity",
+                           "pin code", "bestätigungscode", "código", "code de", "codice"]
 
     /// A 4–8 digit run, or two 3–4 digit halves split by one space or hyphen ("482 913").
     static let pattern = try! NSRegularExpression(pattern: #"(?<![\d.,:/£$€+#-])(\d{3,4}[ -]\d{3,4}|\d{4,8})(?![\d%.,:/]\d|\d|%)"#)
 
     /// The code in a mail, or nil. The subject is searched first, then the first 1,500 characters of the text.
+    /// Replies and forwards ("Re:", "Fwd:") are skipped: one-time sign-in codes never arrive inside a human reply thread.
     public static func detect(subject: String, text: String, sent: Int) -> SignInCode? {
+        let trimmed = subject.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if trimmed.hasPrefix("re:") || trimmed.hasPrefix("fwd:") || trimmed.hasPrefix("fw:") { return nil }
         for hay in [subject, String(text.prefix(1500))] {
             if let c = find(in: hay) { return SignInCode(code: c, sent: sent) }
         }
@@ -56,12 +60,16 @@ public enum SignInCodes {
     }
 
     static let notCodes = ["postcode", "post code", "zip code", "barcode", "promo code", "discount code", "voucher code", "coupon code",
-                           "order code", "tracking code", "sort code", "reference code"]
+                           "order code", "tracking code", "sort code", "reference code", "product code", "item code", "part code",
+                           "stock code", "booking code", "confirmation code", "area code", "country code", "error code",
+                           "lock code", "key code", "door code", "gate code", "dress code", "colour code", "color code"]
 
     static func hasKeyword(_ window: String) -> Bool {
         var w = window
         for n in notCodes { w = w.replacingOccurrences(of: n, with: " ") }
-        return keywords.contains { w.contains($0) }
+        // Pad with non-alphanumerics so keywords match whole words (not "decode", "barcode", etc.).
+        let padded = " " + w.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? String($0) : " " }.joined() + " "
+        return keywords.contains { padded.contains(" " + $0 + " ") }
     }
 
     /// The text with every code-like number near a code keyword replaced by "[code]". Used on everything a model sees.

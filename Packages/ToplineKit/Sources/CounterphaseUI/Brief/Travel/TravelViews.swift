@@ -118,7 +118,11 @@ struct TravelSettingsCard: View {
                         ChipPicker(options: [(false, "Current location"), (true, "Home address")],
                                    selection: $model.brief.travelFromHome, tint: tint)
                         if model.brief.travelFromHome {
-                            GuidedField(label: "Home address", placeholder: "1 Cloudmoth Road, Town", text: $model.brief.travelHome, width: 320)
+                            HStack(alignment: .top, spacing: 12) {
+                                Text("Home address").font(.system(size: 13)).foregroundStyle(p.text).frame(width: 112, alignment: .leading).padding(.top, 5)
+                                LocationAutocompleteField(placeholder: "1 Cloudmoth Road, Town", text: $model.brief.travelHome,
+                                                          font: .system(size: 13), bordered: true, width: 320)
+                            }
                             GuidedNote("Looked up once with Apple Maps and kept on this Mac.")
                         } else {
                             GuidedNote("macOS asks once whether Counterphase may use this Mac's location. If you say no, choose a home address instead.")

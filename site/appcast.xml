@@ -8,6 +8,24 @@
     <description>Updates to Counterphase.</description>
     <language>en</language>
     <item>
+      <title>Version 0.1.1</title>
+      <pubDate>Tue, 08 Dec 2026 21:16:36 +0000</pubDate>
+      <sparkle:version>1267</sparkle:version>
+      <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Mail, Agenda and reading polish.</p>
+<ul>
+<li><strong>Mail reader &amp; threads:</strong> the entire mail reader now scrolls smoothly top to bottom, including long conversation chains and the inline Reply composer (which scrolls cleanly into view when replying). Every turn in a thread — including the open email — renders inside one unified chronological card.</li>
+<li><strong>Drafts &amp; docked composer:</strong> in-progress replies and new messages now autosave locally on this Mac as you type so nothing is lost if the app closes, with a new <strong>Drafts</strong> tab and count badge beside Inbox, Sent and Archived. New messages and forwards dock in the bottom-right corner (collapsible, non-blocking, no separate popup window), with a quiet one-click Subject suggestion when you leave Subject blank.</li>
+<li><strong>Mail triage &amp; search:</strong> Search groups multi-message conversations into one row, a quiet Reply / Reply all / Forward strip sits below every thread, reader dates stay right-aligned without truncating, and ⌘-click / ⇧-click multi-select lets you Archive, Trash or Mark read in bulk.</li>
+<li><strong>Calmer intelligence &amp; faster summaries:</strong> reader AI actions sit inside one quiet wave menu (all keyboard shortcuts stay direct), already-summarised mail never re-summarises on open or after switching models, and composing/replying no longer kicks off background summarisation. Tighter sign-in code detection stops false matches on replies and phone/booking numbers.</li>
+<li><strong>Reading typography, Focus images &amp; feed calmness:</strong> choose your preferred reading typeface (System, Serif, Rounded, Mono), size and line spacing once in <strong>Settings → Appearance</strong> for Mail, Feeds and Focus. Focus view now displays editorial images in feed and Reading list articles, social contributor posts render as clean bubble cards, and <strong>Calm · Balanced · Show more</strong> controls in Settings let you tune how strictly Mail and Feeds filter noise.</li>
+<li><strong>Agenda &amp; Travel:</strong> unified single Find / Ask / Add bar with a compact <code>+</code> button, a custom mini calendar popover on <code>Today</code> with <code>+1 mo</code>, <code>+3 mo</code> and <code>+6 mo</code> quick jumps, subtle visual hierarchy so one-time events and key reminders stand out from daily habits while preserving chronological order, native Apple Maps location autocomplete in Quick Add and Settings, and POI search fallback for travel times to named venues.</li>
+<li><strong>Buy reminders &amp; Signed-in sites:</strong> purchase reminders (e.g. <em>Buy contact lenses</em>) surface a quiet one-click shop pill matched locally from past orders first, and the in-app web reader now supports opt-in <strong>Keep signed in</strong> per site using isolated persistent cookies (with one-click sign-out and cookie clearing).</li>
+</ul>]]></description>
+      <enclosure url="https://counterphase.app/downloads/Counterphase-0.1.1-1267.zip" length="32829979" type="application/octet-stream" sparkle:edSignature="08GLtxzMBLriFWRAaoLusuuswr3bcgjtbg4cwFbAxGzD8Nc/nhKqcseoe36tYU0qhPGIbhiN5TRJ7y9gO/qTCw=="/>
+    </item>
+    <item>
       <title>Version 0.1.0</title>
       <pubDate>Tue, 08 Dec 2026 13:45:25 +0000</pubDate>
       <sparkle:version>1240</sparkle:version>

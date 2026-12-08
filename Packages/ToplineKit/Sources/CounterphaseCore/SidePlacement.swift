@@ -110,6 +110,17 @@ public enum BriefChipPlacement {
         list.swapAt(i, j)
     }
 
+    /// Reorders a section item to the position of another item in the same section (drag-and-drop).
+    public static func reorder(_ id: String, to targetID: String, in list: inout [BriefChipSpec]) {
+        guard id != targetID else { return }
+        let place = placements(list)
+        guard let mine = place[id], case .side = mine, place[targetID] == mine,
+              let from = list.firstIndex(where: { $0.id == id }),
+              let to = list.firstIndex(where: { $0.id == targetID }) else { return }
+        let item = list.remove(at: from)
+        list.insert(item, at: to)
+    }
+
     public static func canMove(_ id: String, by delta: Int, in list: [BriefChipSpec]) -> Bool { neighbour(of: id, by: delta, in: list) != nil }
 
     static func neighbour(of id: String, by delta: Int, in list: [BriefChipSpec]) -> Int? {

@@ -49,4 +49,69 @@ extension CounterphaseStore {
             }
         }
     }
+
+    /// Recent order / receipt / dispatch senders across all synced mail (including archived), for 100% local
+    /// buy-reminder retailer matching. Groups by registrable domain, newest first.
+    public func archivedOrderHints(limit: Int = 300) throws -> [OrderHistoryHint] {
+        try db.read { db in
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT from_name, from_addr, subject, snippet
+                FROM message
+                WHERE from_addr LIKE '%@%'
+                  AND (
+                    lower(subject) LIKE '%order%' OR lower(subject) LIKE '%receipt%' OR lower(subject) LIKE '%dispatch%'
+                    OR lower(subject) LIKE '%shipped%' OR lower(subject) LIKE '%delivery%' OR lower(subject) LIKE '%invoice%'
+                    OR lower(subject) LIKE '%commande%' OR lower(subject) LIKE '%facture%'
+                    OR lower(subject) LIKE '%bestellung%' OR lower(subject) LIKE '%rechnung%'
+                    OR lower(from_addr) LIKE 'order%@%' OR lower(from_addr) LIKE 'shop%@%' OR lower(from_addr) LIKE 'store%@%'
+                  )
+                ORDER BY ts DESC
+                LIMIT ?
+                """, arguments: [limit])
+            var out: [OrderHistoryHint] = []
+            var indexByDomain: [String: Int] = [:]
+            for r in rows {
+                let addr: String = r["from_addr"] ?? ""
+                guard let domain = Self.retailerDomain(from: addr) else { continue }
+                let fromName = ((r["from_name"] as String?) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let subject: String = r["subject"] ?? ""
+                let snippet: String = r["snippet"] ?? ""
+                let merchant = fromName.isEmpty ? domain : fromName
+                if let idx = indexByDomain[domain] {
+                    if out[idx].text.count < 600 {
+                        out[idx].text += " " + subject + " " + snippet
+                    }
+                    continue
+                }
+                indexByDomain[domain] = out.count
+                out.append(OrderHistoryHint(merchant: merchant, domain: domain, text: "\(subject) \(snippet)"))
+            }
+            return out
+        }
+    }
+
+    private static let ignoredMailDomains: Set<String> = [
+        "gmail.com", "googlemail.com", "icloud.com", "me.com", "mac.com",
+        "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "msn.com",
+        "yahoo.com", "yahoo.co.uk", "proton.me", "protonmail.com", "fastmail.com", "aol.com"
+    ]
+
+    private static let twoPartTLDs: Set<String> = [
+        "co.uk", "org.uk", "ac.uk", "com.au", "co.nz", "co.jp", "com.br", "co.za"
+    ]
+
+    private static func retailerDomain(from address: String) -> String? {
+        guard let at = address.lastIndex(of: "@") else { return nil }
+        let host = address[address.index(after: at)...]
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ">\"'")))
+            .lowercased()
+        let parts = host.split(separator: ".").map(String.init)
+        guard parts.count >= 2 else { return nil }
+        let lastTwo = parts.suffix(2).joined(separator: ".")
+        let reg = (parts.count >= 3 && twoPartTLDs.contains(lastTwo))
+            ? parts.suffix(3).joined(separator: ".")
+            : lastTwo
+        guard !ignoredMailDomains.contains(reg) else { return nil }
+        return reg
+    }
 }

@@ -4,6 +4,18 @@ Release notes, newest first. `make release` takes the section whose heading name
 it in Sparkle's update window and on the GitHub Release. Write for the people using the app: short, plain lines.
 Markdown kept to `###` headings, `- ` lists, paragraphs, **bold**, *italic*, `code` and [links](https://example.com).
 
+## 0.1.1
+
+Mail, Agenda and reading polish.
+
+- **Mail reader & threads:** the entire mail reader now scrolls smoothly top to bottom, including long conversation chains and the inline Reply composer (which scrolls cleanly into view when replying). Every turn in a thread — including the open email — renders inside one unified chronological card.
+- **Drafts & docked composer:** in-progress replies and new messages now autosave locally on this Mac as you type so nothing is lost if the app closes, with a new **Drafts** tab and count badge beside Inbox, Sent and Archived. New messages and forwards dock in the bottom-right corner (collapsible, non-blocking, no separate popup window), with a quiet one-click Subject suggestion when you leave Subject blank.
+- **Mail triage & search:** Search groups multi-message conversations into one row, a quiet Reply / Reply all / Forward strip sits below every thread, reader dates stay right-aligned without truncating, and ⌘-click / ⇧-click multi-select lets you Archive, Trash or Mark read in bulk.
+- **Calmer intelligence & faster summaries:** reader AI actions sit inside one quiet wave menu (all keyboard shortcuts stay direct), already-summarised mail never re-summarises on open or after switching models, and composing/replying no longer kicks off background summarisation. Tighter sign-in code detection stops false matches on replies and phone/booking numbers.
+- **Reading typography, Focus images & feed calmness:** choose your preferred reading typeface (System, Serif, Rounded, Mono), size and line spacing once in **Settings → Appearance** for Mail, Feeds and Focus. Focus view now displays editorial images in feed and Reading list articles, social contributor posts render as clean bubble cards, and **Calm · Balanced · Show more** controls in Settings let you tune how strictly Mail and Feeds filter noise.
+- **Agenda & Travel:** unified single Find / Ask / Add bar with a compact `+` button, a custom mini calendar popover on `Today` with `+1 mo`, `+3 mo` and `+6 mo` quick jumps, subtle visual hierarchy so one-time events and key reminders stand out from daily habits while preserving chronological order, native Apple Maps location autocomplete in Quick Add and Settings, and POI search fallback for travel times to named venues.
+- **Buy reminders & Signed-in sites:** purchase reminders (e.g. *Buy contact lenses*) surface a quiet one-click shop pill matched locally from past orders first, and the in-app web reader now supports opt-in **Keep signed in** per site using isolated persistent cookies (with one-click sign-out and cookie clearing).
+
 ## 0.1.0
 
 The public beta.

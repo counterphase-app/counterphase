@@ -521,8 +521,9 @@ public final class FocusPresenter {
             let id = item.id
             source = { await loader(id) }
         }
+        // Non-email articles (RSS / Reading list, no sender address) always display their editorial images in Focus.
         let model = FocusReaderModel(item: item, html: html, services: services, player: player, source: source,
-                                     imagesAllowed: loadsImages(item), highlightKey: key)
+                                     imagesAllowed: loadsImages(item) || item.addr.isEmpty, highlightKey: key)
         model.folders = { [weak self] in self?.knowledge?.folders }
         if let described = describe?(item, key) { model.source = described }
         model.source.key = key

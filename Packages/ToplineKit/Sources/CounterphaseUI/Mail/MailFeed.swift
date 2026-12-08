@@ -105,7 +105,8 @@ public enum MailFeed {
     public static let noAccountNote = "No mail account yet. Add one in Settings → Accounts."
 
     public static func build(items: [MailItem], expanded: Set<String>, frozen: [Int64: Tier] = [:],
-                             conversations: [Int64: String] = [:], noAccount: Bool = false, sent: [MailItem] = []) -> [MailRow] {
+                             conversations: [Int64: String] = [:], noAccount: Bool = false, sent: [MailItem] = [],
+                             caps: (newCards: Int, recentRows: Int, readingRows: Int) = MailFeed.caps) -> [MailRow] {
         var rows: [MailRow] = []
         func tier(_ i: MailItem) -> Tier { frozen[i.id] ?? i.tier }
 
@@ -168,7 +169,7 @@ public enum MailFeed {
         // Sent (7 December 2026): what you sent lately, quiet and collapsed under Earlier. Never unread, never counted.
         overflow(sentGroup, "Sent", sent, peek: MailFeed.recipients(sent), why: false)
 
-        let reading = worthReading(live, frozen: frozen)
+        let reading = worthReading(live, cap: caps.readingRows, frozen: frozen)
         let shownReading = Set(reading.map(\.id))
         if !reading.isEmpty {
             rows.append(MailRow(id: "h:reading", kind: .head(.reading, empty: nil), section: .reading))

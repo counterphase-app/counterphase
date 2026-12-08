@@ -210,10 +210,19 @@ extension ShellModel {
 
     var readLaterAction: ReadLaterAction {
         let list = readingList
-        return ReadLaterAction(mail: { [weak self] m in self?.saveForLater(m) }, feed: { [weak self] i in self?.saveForLater(i) },
-                               isSaved: { list.isSaved(ref: $0) },
-                               removeMail: { [weak self] m in self?.removeFromReadingList(m) },
-                               removeFeed: { [weak self] i in self?.removeFromReadingList(i) })
+        return ReadLaterAction(
+            mail: { [weak self] m in
+                self?.mail.noteNewsletter(.saved, m)
+                self?.saveForLater(m)
+            },
+            feed: { [weak self] i in
+                self?.social.note(.saved, i)
+                self?.saveForLater(i)
+            },
+            isSaved: { list.isSaved(ref: $0) },
+            removeMail: { [weak self] m in self?.removeFromReadingList(m) },
+            removeFeed: { [weak self] i in self?.removeFromReadingList(i) }
+        )
     }
 
     /// Focus reading for a saved item (F, the Focus pill). A mail opens from the store's copy whether or not it is still in the inbox
@@ -258,5 +267,34 @@ extension ShellModel {
         readingList.feedArticleHTML = { [weak self] id in self?.social.articleHTML(id) }
         mail.saveForLater = { [weak self] m in self?.mail.noteNewsletter(.saved, m); self?.saveForLater(m) }   // a newsletter teaches Feeds
         social.saveForLater = { [weak self] i in self?.social.note(.saved, i); self?.saveForLater(i) }   // Feeds learns from it
+        readingList.onLearningSignal = { [weak self] saved, kind in
+            self?.recordReadingListSignal(saved, kind: kind)
+        }
+    }
+
+    /// Teaches Feeds when an external link is saved to Reading list or any saved item is marked Done.
+    /// Personal mail is skipped; newsletters respect Settings → Feeds → Learn from newsletters in Mail.
+    func recordReadingListSignal(_ saved: SavedItem, kind: FeedSignalKind) {
+        if let feedID = saved.feedItemID, let live = social.items.first(where: { $0.id == feedID }) {
+            social.note(kind, live)
+            return
+        }
+        if saved.mailID != nil {
+            guard saved.kind == .newsletter, FeedLearningSettings.learnsFromMail() else { return }
+        }
+        let rawSource = saved.source.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = rawSource.isEmpty ? (saved.url?.host(percentEncoded: false) ?? "") : rawSource
+        guard !source.isEmpty else { return }
+        let isMail = saved.mailID != nil
+        let signal = FeedSignal(
+            ts: Int(social.now().timeIntervalSince1970),
+            itemID: saved.feedItemID ?? 0,
+            source: source,
+            topics: [],
+            kind: kind,
+            fromMail: isMail,
+            title: isMail ? "" : saved.title
+        )
+        social.recordSignals?([signal])
     }
 }

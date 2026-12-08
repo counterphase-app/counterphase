@@ -364,6 +364,7 @@ private struct MailPane: View {
 
     var body: some View {
         GuidedTitle(symbol: "envelope", title: "Mail", subtitle: "How your clicks reach the mailbox.", tint: tint)
+        CalmnessSettingCard(title: "How much Mail shows up front", key: FeedCalmness.mailKey, isMail: true, tint: tint)
         MailListSettingsCard(model: model, tint: tint)          // Settings/RetentionSettings.swift
         GuidedCard {
             HStack(alignment: .top) {

@@ -1,0 +1,45 @@
+# Counterphase
+
+> Counterphase is a free, open-source native macOS app for mail, feeds, podcasts, calendar, reminders and AI coding agents. It surfaces what matters now, holds back the noise, and puts AI actions inside a normal interface using local or bring-your-own-key cloud models.
+
+## Overview
+
+Counterphase is designed as a calm daily companion for people who work with AI agents across apps and terminals and still want a focused, human interface for email, reading and listening. It is named after the opposing sound wave used in noise-cancelling headphones.
+
+- **Platform:** macOS 15 or later, Apple silicon
+- **Licence:** MIT (free and open source)
+- **Author:** Marc Puricelli
+- **Current version:** 0.1.0 beta (signed and notarised by Apple)
+- **Privacy:** No Counterphase servers, no account, no adverts and no analytics. Sorting runs on your Mac by default; cloud models receive text only with your explicit consent using your own API key.
+
+## What it does
+
+- **Brief and Ask:** One view for today's meetings and reminders, mail that needs a reply, picks from your feeds, and any agent waiting for you. Omnibar (`⌘K`) filters lists or asks questions with source-linked answers and quick actions (Reply, Forward, New email, Add event, Add reminder). Includes on-device dictation (Apple Speech, built-in Parakeet, or your own server).
+- **Mail:** Works with iCloud, Gmail, Outlook and multiple IMAP accounts. Separates what needs you now from what can wait, explains why each message is surfaced, and learns from your actions.
+- **Feeds:** Unified reader for RSS, newsletters, YouTube, Mastodon, Bluesky and X (via Grok with your own xAI key). Summarises articles and saves highlights to Obsidian or Markdown folders.
+- **Podcasts:** Search by name or link, mini player, chapters, on-device transcription, and timestamped Q&A.
+- **Read later:** Save articles, videos, podcasts or emails with one key, with reading and listening time estimates.
+- **Agents:** Tracks Claude Code, Codex, T3 Code, Hermes and email agents so you see which agent needs an answer or has finished. Supports handing an item to an agent with review before sending.
+- **Calendar and reminders:** Integrates with Apple Calendar, Apple Reminders, Things and Todoist.
+- **Side panel and configuration:** Parcel and order tracking, Pomodoro timer, ambient noise, world clocks, and plain-text configuration via `counterphase.toml`.
+
+## AI models
+
+- Apple Intelligence (built into macOS)
+- Built-in local model (downloaded once)
+- Local model server (Ollama, LM Studio)
+- Cloud models with your own API key and optional fallback
+
+## Installation
+
+- Direct DMG download: https://counterphase.app/download
+- Homebrew: `brew tap counterphase-app/tap && brew install --cask counterphase`
+- Source code: https://github.com/counterphase-app/counterphase
+
+## Pages
+
+- [Home](https://counterphase.app/): Full feature overview, screenshots and installation
+- [Changelog](https://counterphase.app/changelog.html): Release notes and changes
+- [Privacy & Security](https://counterphase.app/privacy.html): Data handling, local processing and untrusted text security
+- [GitHub Repository](https://github.com/counterphase-app/counterphase): MIT-licensed Swift/SwiftUI source code
+- [Homebrew Tap](https://github.com/counterphase-app/homebrew-tap): Cask formula for macOS

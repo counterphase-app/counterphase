@@ -428,16 +428,13 @@ struct XPersonCard: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(digest.posts.enumerated()), id: \.element.id) { i, post in
-                    if i > 0 { Rectangle().fill(p.line).frame(height: 1) }
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(digest.posts) { post in
                     XPostCard(post: post, personName: digest.displayName, now: now,
-                              framed: false, byline: Self.postByline, onOpen: onOpen)
-                        .padding(.vertical, 4)
+                              framed: true, byline: Self.postByline, onOpen: onOpen)
                 }
             }
             .padding(.top, 2)
-            .overlay(alignment: .top) { Rectangle().fill(p.line).frame(height: 1) }
             if !digest.quiet.isEmpty {
                 Text("Quiet in this refresh: " + digest.quiet.prefix(12).map { "@" + $0 }.joined(separator: ", ")
                      + (digest.quiet.count > 12 ? " and \(digest.quiet.count - 12) more" : ""))

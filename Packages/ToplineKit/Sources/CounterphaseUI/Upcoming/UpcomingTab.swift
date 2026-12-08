@@ -17,6 +17,7 @@ public struct UpcomingTab: View {
     var shelf: Bool
     /// With the shelf hidden: how many undated reminders wait in the side panel's Someday, and how to show them there.
     var someday: SomedayPointer?
+    @State private var quickAddOpen = false
 
     public init(model: UpcomingModel, shelf: Bool = true, someday: SomedayPointer? = nil) {
         self.model = model; self.shelf = shelf; self.someday = someday
@@ -29,10 +30,35 @@ public struct UpcomingTab: View {
                 AgendaStepper(model: model)
                 ShowCompletedControl(model: model)
             }
-            if let quickAdd = model.quickAdd { QuickAddBar(model: quickAdd) }          // ⌘N: Upcoming/QuickAddView.swift
-            // One bar (Ask/OmnibarView.swift): typing lists the matching events and reminders; ↩ asks.
-            OmnibarField(model: model.omni, ask: model.ask, title: "Find or ask", example: model.ask.placeholderExample, tint: p.today)
-                .background { shortcuts }
+            // One unified bar (like Mail & Feeds): typing finds events/reminders, ↩ asks or adds; `+` (⌘N) opens Quick Add.
+            HStack(spacing: 8) {
+                OmnibarField(model: model.omni, ask: model.ask, title: "Find, ask or add",
+                             example: model.ask.placeholderExample, tint: p.today, quickAdd: model.quickAdd)
+                    .background { shortcuts }
+                if let quickAdd = model.quickAdd {
+                    Button {
+                        quickAddOpen = true
+                        quickAdd.focus()
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(p.today)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(p.card))
+                            .overlay(Circle().strokeBorder(p.line))
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Quick add event or reminder (⌘N)")
+                    .accessibilityLabel("Quick add")
+                }
+            }
+            if let quickAdd = model.quickAdd, quickAddOpen || quickAdd.isActive || !quickAdd.note.isEmpty {
+                QuickAddBar(model: quickAdd)
+                    .onChange(of: quickAdd.isActive) { _, active in
+                        if !active, quickAdd.note.isEmpty, quickAdd.text.isEmpty { quickAddOpen = false }
+                    }
+            }
             OmnibarMatchList(items: model.omniMatches, picked: model.omniPick, tint: p.today) { model.openOmniMatch($0) }
             AskBar(model: model.ask, tint: p.today, field: false)
             if !model.suggestion.isEmpty { ReferenceSuggestionCard(model: model) }
@@ -51,15 +77,24 @@ public struct UpcomingTab: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(p.background)
         .onChange(of: model.parcels().map(\.key)) { _, _ in model.parcelsChanged() }
+        .onChange(of: model.quickAdd?.focusRequest ?? 0) { _, _ in
+            if model.quickAdd != nil { quickAddOpen = true }
+        }
     }
 }
 
 extension UpcomingTab {
-    /// ⌘F and ⌘K put the keyboard in the bar.
+    /// ⌘F and ⌘K put the keyboard in the bar; ⌘N opens Quick Add.
     var shortcuts: some View {
         ZStack {
             Button("Find") { model.omni.focus() }.keyboardShortcut("f", modifiers: .command)
             Button("Find or ask") { model.omni.focus() }.keyboardShortcut("k", modifiers: .command)
+            if let quickAdd = model.quickAdd {
+                Button("Quick add") {
+                    quickAddOpen = true
+                    quickAdd.focus()
+                }.keyboardShortcut("n", modifiers: .command)
+            }
         }
         .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
     }
@@ -511,24 +546,58 @@ struct SomedayPointerLine: View {
 }
 
 /// ‹ Today › beside Agenda's title: the timeline can be walked a day at a time (owner, 3 December 2026). ⌥-click
-/// moves a week. The keys still work: ← → a day, ⇧← ⇧→ a week, T back to today.
+/// moves a week. Clicking Today when already on today (or long-pressing Today, or clicking the calendar icon) opens a
+/// mini calendar popover to jump straight to any day, month or year.
 struct AgendaStepper: View {
     @Environment(\.apPalette) private var p
     var model: UpcomingModel
+    @State private var showPicker = false
+
+    private var calendar: Calendar { model.calendar }
+    private var todayStart: Date { calendar.startOfDay(for: model.now()) }
+    private var maxDate: Date { calendar.date(byAdding: .day, value: UpcomingRunway.maxFocus, to: todayStart) ?? todayStart }
+    private var focusedDate: Date { calendar.date(byAdding: .day, value: model.focus, to: todayStart) ?? todayStart }
+
+    private func jump(to date: Date) {
+        let target = calendar.startOfDay(for: date)
+        let days = calendar.dateComponents([.day], from: todayStart, to: target).day ?? 0
+        model.setFocus(min(max(0, days), UpcomingRunway.maxFocus))
+        showPicker = false
+    }
 
     var body: some View {
         HStack(spacing: 2) {
             arrow("chevron.left", enabled: model.focus > 0, help: "Back a day (←). ⌥-click or ⇧← for a week") { week in
                 model.moveFocus(by: week ? -7 : -1)
             }
-            Button { model.setFocus(0) } label: {
+            Button {
+                if model.focus == 0 { showPicker.toggle() } else { model.setFocus(0) }
+            } label: {
                 Text("Today").font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(model.focus == 0 ? p.faint : p.today)
+                    .foregroundStyle(model.focus == 0 ? p.dim : p.today)
                     .padding(.horizontal, 8).frame(height: 26).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(model.focus == 0)
-            .apHelp(model.focus == 0 ? "You are on today" : "Back to today (T)")
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in showPicker = true })
+            .apHelp(model.focus == 0 ? "Jump to a date…" : "Back to today (T) · Hold to pick a date")
+            Button { showPicker.toggle() } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(showPicker ? p.today : p.dim)
+                    .frame(width: 24, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .apHelp("Jump to a date…")
+            .popover(isPresented: $showPicker, arrowEdge: .bottom) {
+                AgendaJumpCalendar(
+                    calendar: calendar,
+                    today: todayStart,
+                    selected: focusedDate,
+                    maxDate: maxDate,
+                    onPick: { jump(to: $0) }
+                )
+            }
             arrow("chevron.right", enabled: model.focus < UpcomingRunway.maxFocus, help: "Forward a day (→). ⌥-click or ⇧→ for a week") { week in
                 model.moveFocus(by: week ? 7 : 1)
             }
@@ -541,6 +610,173 @@ struct AgendaStepper: View {
 
     private func arrow(_ symbol: String, enabled: Bool, help: String, action: @escaping (Bool) -> Void) -> some View {
         AgendaArrow(symbol: symbol, enabled: enabled, help: help, action: action)
+    }
+}
+
+/// Custom Counterphase mini calendar popover for Agenda date jumping (matches `MiniCalendarSection`).
+private struct AgendaJumpCalendar: View {
+    @Environment(\.apPalette) private var p
+    var calendar: Calendar
+    var today: Date
+    var selected: Date
+    var maxDate: Date
+    var onPick: (Date) -> Void
+    @State private var monthOffset = 0
+    @State private var hoveredDay: Date? = nil
+
+    private var baseMonth: Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: today)) ?? today
+    }
+
+    private var displayedMonth: Date {
+        calendar.date(byAdding: .month, value: monthOffset, to: baseMonth) ?? baseMonth
+    }
+
+    private var maxMonthOffset: Int {
+        calendar.dateComponents([.month], from: baseMonth, to: maxDate).month ?? 12
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 5) {
+                jumpChip("Today") { onPick(today) }
+                jumpChip("+1 mo") {
+                    if let d = calendar.date(byAdding: .month, value: 1, to: today) { onPick(d) }
+                }
+                jumpChip("+3 mo") {
+                    if let d = calendar.date(byAdding: .month, value: 3, to: today) { onPick(d) }
+                }
+                jumpChip("+6 mo") {
+                    if let d = calendar.date(byAdding: .month, value: 6, to: today) { onPick(d) }
+                }
+            }
+            Rectangle().fill(p.line).frame(height: 1)
+            HStack(spacing: 6) {
+                Button { monthOffset = 0 } label: {
+                    Text(monthTitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(p.ink)
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 4)
+                Button { monthOffset = max(0, monthOffset - 1) } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(monthOffset > 0 ? p.dim : p.faint.opacity(0.4))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(monthOffset <= 0)
+                Button { monthOffset = min(maxMonthOffset, monthOffset + 1) } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(monthOffset < maxMonthOffset ? p.dim : p.faint.opacity(0.4))
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(monthOffset >= maxMonthOffset)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+                ForEach(Array(orderedWeekdaySymbols.enumerated()), id: \.offset) { _, s in
+                    Text(s)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(p.faint)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 4) {
+                ForEach(Array(monthCells.enumerated()), id: \.offset) { _, day in
+                    if let day {
+                        let selectable = day >= today && day <= maxDate
+                        let isSelected = calendar.isDate(day, inSameDayAs: selected)
+                        let isToday = calendar.isDate(day, inSameDayAs: today)
+                        let isHover = hoveredDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
+                        let num = calendar.component(.day, from: day)
+                        Button {
+                            if selectable { onPick(day) }
+                        } label: {
+                            Text("\(num)")
+                                .font(.system(size: 12, weight: (isSelected || isToday) ? .semibold : .regular).monospacedDigit())
+                                .foregroundStyle(
+                                    isSelected ? Color.white
+                                        : !selectable ? p.faint.opacity(0.4)
+                                        : isToday ? p.today : p.ink
+                                )
+                                .frame(maxWidth: .infinity, minHeight: 24)
+                                .background {
+                                    if isSelected {
+                                        Circle().fill(p.today).frame(width: 24, height: 24)
+                                    } else if isToday {
+                                        Circle().strokeBorder(p.today.opacity(0.6), lineWidth: 1).frame(width: 24, height: 24)
+                                    } else if isHover && selectable {
+                                        Circle().fill(p.card2).frame(width: 24, height: 24)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!selectable)
+                        .onHover { over in hoveredDay = over ? day : (isHover ? nil : hoveredDay) }
+                    } else {
+                        Color.clear.frame(height: 24)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 244)
+        .background(p.card)
+        .onAppear {
+            let selMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: selected)) ?? baseMonth
+            monthOffset = max(0, min(maxMonthOffset, calendar.dateComponents([.month], from: baseMonth, to: selMonth).month ?? 0))
+        }
+    }
+
+    private func jumpChip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(p.text)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(p.card2))
+                .overlay(Capsule().strokeBorder(p.line))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var monthTitle: String {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = "MMMM yyyy"
+        return f.string(from: displayedMonth)
+    }
+
+    private var orderedWeekdaySymbols: [String] {
+        let base = calendar.veryShortStandaloneWeekdaySymbols
+        let first = max(0, min(6, calendar.firstWeekday - 1))
+        return Array(base[first...]) + Array(base[..<first])
+    }
+
+    private var monthCells: [Date?] {
+        guard let range = calendar.range(of: .day, in: .month, for: displayedMonth),
+              let firstOfMonth = calendar.date(from: calendar.dateComponents([.year, .month], from: displayedMonth)) else {
+            return []
+        }
+        let weekday = calendar.component(.weekday, from: firstOfMonth)
+        let leading = (weekday - calendar.firstWeekday + 7) % 7
+        var out: [Date?] = Array(repeating: nil, count: leading)
+        for day in range {
+            if let d = calendar.date(byAdding: .day, value: day - 1, to: firstOfMonth) {
+                out.append(d)
+            }
+        }
+        return out
     }
 }
 

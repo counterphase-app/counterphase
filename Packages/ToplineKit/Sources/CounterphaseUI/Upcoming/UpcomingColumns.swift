@@ -298,6 +298,44 @@ struct ClashMark: View {
 
 // MARK: - Rows of the full day
 
+/// Visual hierarchy for a day's rows while preserving strict chronological order:
+/// one-time / standout events & reminders feel anchored and prominent; daily recurring habits and all-day background
+/// items step back quietly so the real shape of the day reads at a glance.
+enum UpcomingProminence: Equatable {
+    case prominent
+    case standard
+    case quiet
+
+    private static let routineReminderPhrases = [
+        "go to bed", "bedtime", "weigh", "weighing", "vitamins", "take meds", "medication",
+        "brush teeth", "floss", "drink water", "stretch", "mobility", "push-ups", "pushups",
+        "walk the dog", "feed the", "take out the bins", "bins"
+    ]
+
+    static func of(_ item: UpcomingItem, hiddenFromBrief: Bool = false) -> UpcomingProminence {
+        if item.isPast || item.isDone { return .quiet }
+        if hiddenFromBrief { return .quiet }
+        switch item.kind {
+        case .allDay:
+            // All-day / multi-day background banners stay quiet unless they look like a major named milestone.
+            return .quiet
+        case .parcel:
+            return .standard
+        case .event:
+            guard let e = item.event else { return .standard }
+            let repeats = e.repeatDays.count
+            if repeats >= 3 { return .quiet }        // daily / near-daily recurring habit
+            if repeats == 2 { return .standard }     // occasional recurring (e.g. weekly class)
+            // One-time timed event: prominent!
+            return .prominent
+        case .reminder:
+            let lower = item.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if routineReminderPhrases.contains(where: { lower.contains($0) }) { return .quiet }
+            return .prominent
+        }
+    }
+}
+
 extension UpcomingItem {
     /// The detail popover's subject; parcels have none.
     var detailSubject: ItemDetailSubject? {
@@ -340,13 +378,22 @@ struct UpcomingFullRow: View {
         let clash = self.clash && notGoing == nil
         let travel = notGoing == nil && item.kind == .event && !item.isPast && (item.start ?? 0) > now
             ? item.event.flatMap { model.travel()[$0.id] } : nil
+        let prominence = UpcomingProminence.of(item, hiddenFromBrief: notGoing != nil || hiddenWhy != nil)
+        let barColor = UpcomingColour.of(item, p)
+        let titleFont: Font = switch prominence {
+        case .prominent: .system(size: 14, weight: .semibold)
+        case .standard: .system(size: 13.5, weight: .medium)
+        case .quiet: .system(size: 12.5, weight: .regular)
+        }
+        let titleColor: Color = (item.isPast || notGoing != nil || prominence == .quiet) ? p.dim : p.ink
+        let barOpacity: Double = notGoing != nil ? 0.35 : (prominence == .quiet ? 0.45 : (prominence == .standard ? 0.85 : 1.0))
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
                 lead.frame(width: AgendaTime.width, alignment: .leading)
-                    .opacity(item.ended || notGoing != nil ? 0.6 : 1)
+                    .opacity(item.ended || notGoing != nil ? 0.55 : (prominence == .quiet ? 0.72 : 1))
                 // Ticked off: struck through in the secondary ink, which stays readable in light and dark.
                 Text(item.title)
-                    .font(.system(size: 13.5, weight: .medium)).foregroundStyle(item.isPast || notGoing != nil ? p.dim : p.ink).lineLimit(1)
+                    .font(titleFont).foregroundStyle(titleColor).lineLimit(1)
                     .strikethrough(item.isDone, color: p.dim.opacity(0.85))
                     .layoutPriority(1)
                 if !item.detail.isEmpty {
@@ -357,6 +404,10 @@ struct UpcomingFullRow: View {
                         Color.clear.frame(width: 0, height: 0)
                     }
                     .font(.system(size: 12.5)).foregroundStyle(p.faint)
+                }
+                if item.kind == .reminder, !item.isDone,
+                   let shop = BuyReminderMatcher.resolve(title: item.title, orderHistory: LocalOrderHistory.shared.hints) {
+                    BuyReminderPill(link: shop)
                 }
                 Spacer(minLength: 6)
                 if clash {
@@ -392,8 +443,14 @@ struct UpcomingFullRow: View {
                     .padding(.leading, AgendaTime.width + 10)
             }
         }
-        .padding(.vertical, travel == nil ? 0 : 6)
-        .modifier(AgendaRowFrame(bar: UpcomingColour.of(item, p).opacity(notGoing == nil ? 1 : 0.4), selected: selected, soon: false, hover: $hover))
+        .padding(.vertical, travel == nil ? (prominence == .prominent ? 2 : 0) : 6)
+        .modifier(AgendaRowFrame(bar: barColor.opacity(barOpacity), selected: selected, soon: false, hover: $hover))
+        .background {
+            if prominence == .prominent, !selected, !hover {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(barColor.opacity(p.isDark ? 0.08 : 0.05))
+            }
+        }
         .upcomingDetail(model: model, item: item)
         .id(item.id)
         .onTapGesture(count: 2) { model.open(item) }

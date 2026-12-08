@@ -22,6 +22,14 @@ public struct ReadingStyle: Codable, Sendable, Equatable {
             case .rounded: .rounded
             }
         }
+        /// CSS font-family stack used when applying the user's reading typeface inside the Mail web reader.
+        public var cssFamily: String {
+            switch self {
+            case .system: #"-apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif"#
+            case .serif: #"ui-serif, "New York", Charter, Georgia, serif"#
+            case .rounded: #"ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif"#
+            }
+        }
     }
 
     public enum Spacing: String, Codable, Sendable, CaseIterable {

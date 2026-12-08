@@ -144,6 +144,10 @@ struct SenderLine: View {
                     if let accountBadge {
                         MailAccountBadgeView(account: accountBadge)
                     }
+                    if detail != nil {
+                        Spacer(minLength: 8)
+                        Text(clock.long(item.ts)).font(APType.meta).foregroundStyle(p.dim).lineLimit(1).fixedSize()
+                    }
                 }
                 HStack(spacing: 6) {
                     if detail != nil, held {
@@ -191,8 +195,11 @@ struct SenderLine: View {
                         CategoryChip(label, hue: MailPresentation.chipHue(label))
                     }
                     SuggestedTag(item)          // lifted by an interest (Knowledge/TeachViews.swift)
-                    Text("·").foregroundStyle(p.faint)
-                    Text(detail ?? clock.short(item.ts)).foregroundStyle(p.faint).lineLimit(1).truncationMode(.middle)
+                    let metaText = detail ?? clock.short(item.ts)
+                    if !metaText.isEmpty {
+                        Text("·").foregroundStyle(p.faint)
+                        Text(metaText).foregroundStyle(p.faint).lineLimit(1).truncationMode(.tail)
+                    }
                     if let folder = MailPresentation.folderChip(item) {
                         Text("·").foregroundStyle(p.faint)
                         FolderChip(item: item, folder: folder)

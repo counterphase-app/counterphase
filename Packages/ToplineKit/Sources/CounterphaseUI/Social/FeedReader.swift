@@ -77,7 +77,9 @@ struct FeedReaderView: View {
                 ItemAskLine(.feed(item), standalone: true)
                     .padding(EdgeInsets(top: 0, leading: 26, bottom: 12, trailing: 26))
                 Rectangle().fill(p.line).frame(height: 1)
-                ArticleWebView(url: url, darkMode: readerDark, darkStyle: darkStyle) { model.openURL($0) }
+                ArticleWebView(url: url, darkMode: readerDark, darkStyle: darkStyle,
+                               signedIn: SignedInSitesStore.shared.isEnabled(for: url),
+                               openExternally: { model.openURL($0) })
             }
             .background(p.background)
             .onExitCommand { model.webItemID = nil }        // Esc: back to Counterphase's view
@@ -249,7 +251,7 @@ struct FeedReaderView: View {
     private var actions: some View {
         let list = FeedCommands.list(item, model: model, services: commands.services,
                                      reader: FeedCommands.ReaderState(playsVideosHere: playsVideosHere))
-        return ActionBar(list, thumbs: thumbs)
+        return ActionBar(list, thumbs: thumbs, foldCounterphase: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -294,7 +296,7 @@ struct FeedReaderView: View {
                 grokFooter(GrokFavouritesFeed.footer)
                 favouritesControls(.people)
             } else if let post = item.x?.post {
-                XPostCard(post: post, personName: item.x?.personName, now: model.now(), large: true, framed: false) { model.openURL($0) }
+                XPostCard(post: post, personName: item.x?.personName, now: model.now(), large: true, framed: true) { model.openURL($0) }
                     .frame(maxWidth: 680, alignment: .leading)
                 grokFooter(GrokFavouritesFeed.footer)
                 favouritesControls(.posts)
@@ -622,6 +624,8 @@ struct ArticleWebView: NSViewRepresentable {
     let url: URL
     var darkMode: Bool = false
     var darkStyle: DarkStyle = .black
+    var signedIn: Bool = false
+    var signedInStore: SignedInSitesStore = .shared
     var openExternally: @MainActor (URL) -> Void
     /// Where the main frame landed, after each committed navigation.
     var landed: (@MainActor (URL) -> Void)? = nil
@@ -632,7 +636,7 @@ struct ArticleWebView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = .nonPersistent()
+        c.websiteDataStore = signedIn ? signedInStore.dataStore(for: url) : .nonPersistent()
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
         c.preferences.isElementFullscreenEnabled = false
         c.mediaTypesRequiringUserActionForPlayback = .all

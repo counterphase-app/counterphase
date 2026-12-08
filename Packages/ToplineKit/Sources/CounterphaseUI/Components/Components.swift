@@ -418,7 +418,7 @@ struct PillOverflowButton: View {
             .frame(width: compact ? 22 : 26, height: compact ? 16 : 18)
             .padding(.horizontal, compact ? 3 : 4)
             .padding(.vertical, compact ? 2 : 4)
-            .modifier(PillSurface(glass: glass, primary: wave ? p.voice : nil, hover: hover))
+            .modifier(PillSurface(glass: glass, primary: nil, hover: hover))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

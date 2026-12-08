@@ -318,6 +318,37 @@ struct PodcastSettingCard: View {
 }
 
 /// For you (model-ranked feeds, 3 December 2026): how it is chosen in one line, and a way to forget what was learned.
+/// Shared Calm / Balanced / Show more filtering strictness card for Settings → Mail and Settings → Feeds & Podcasts.
+struct CalmnessSettingCard: View {
+    @Environment(\.apPalette) private var p
+    var title: String
+    var key: String
+    var isMail: Bool
+    var tint: Color
+    @State private var choice: FeedCalmness = .balanced
+
+    var body: some View {
+        GuidedCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
+                ChipPicker(
+                    options: FeedCalmness.allCases.map { ($0, $0.label) },
+                    selection: Binding(
+                        get: { choice },
+                        set: { next in
+                            choice = next
+                            FeedCalmness.save(next, forKey: key)
+                        }
+                    ),
+                    tint: tint
+                )
+                GuidedNote(isMail ? choice.mailDescription : choice.feedsDescription)
+            }
+        }
+        .onAppear { choice = FeedCalmness.load(forKey: key) }
+    }
+}
+
 struct FeedForYouCard: View {
     @Environment(\.apPalette) private var p
     @Bindable var model: SettingsModel
@@ -384,7 +415,7 @@ struct FeedsSection: View {
             }
         }
         GuidedCard {
-            InfoHeading("Import and export", info: "OPML is the list format every feed reader exports (Feedly, Inoreader, NetNewsWire, Reeder, Feedbin…). An import is previewed first; nothing is added or fetched until you confirm. Exports leave out addresses that carry a password or key.", tint: tint)
+            InfoHeading("Import and export", info: "OPML is the list format every feed reader and podcast app exports (Feedly, Inoreader, NetNewsWire, Reeder, Overcast, Pocket Casts…). An import is previewed first; nothing is added or fetched until you confirm. Exports leave out addresses that carry a password or key.", tint: tint)
             HStack(spacing: 8) {
                 PillButton("Import OPML…", primary: tint) { importOPML() }
                 PillButton("Export OPML…") { exportOPML() }.disabled(model.feeds.isEmpty)
@@ -396,6 +427,7 @@ struct FeedsSection: View {
         }
         FeedVideoSettingCard(tint: tint)
         PodcastSettingCard(tint: tint)
+        CalmnessSettingCard(title: "How much Feeds shows up front", key: FeedCalmness.feedsKey, isMail: false, tint: tint)
         FeedForYouCard(model: model, tint: tint)
     }
 

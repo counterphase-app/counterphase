@@ -14,6 +14,7 @@ struct ReaderWebPane: View {
     var tint: Color
     var itemKey: String? = nil
     var darkStore: ReaderDarkModeStore = .shared
+    var signedInStore: SignedInSitesStore = .shared
     var back: () -> Void
     var openInBrowser: (URL) -> Void
     /// Where the page is now (it may have moved on from `url`).
@@ -23,12 +24,40 @@ struct ReaderWebPane: View {
         let shown = current ?? url
         let effectiveKey = itemKey ?? "web:\(url.absoluteString)"
         let dark = darkStore.isDark(for: effectiveKey, systemIsDark: scheme == .dark)
+        let signedIn = signedInStore.isEnabled(for: shown)
+        let host = SignedInSitesStore.host(for: shown) ?? ReaderLinks.host(shown)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "globe").font(.system(size: 11, weight: .medium)).foregroundStyle(p.faint).accessibilityHidden(true)
                 Text(ReaderLinks.host(shown)).font(APType.meta).foregroundStyle(p.dim).lineLimit(1).truncationMode(.middle)
                     .help(shown.absoluteString)
                 Spacer(minLength: 8)
+                if signedIn {
+                    Menu {
+                        Button("Sign out & clear cookies for \(host)") {
+                            signedInStore.disable(for: shown)
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "person.crop.circle.fill").font(.system(size: 11))
+                            Text("Signed in").font(.system(size: 11.5, weight: .medium))
+                        }
+                        .foregroundStyle(tint)
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Capsule().fill(tint.opacity(0.12)))
+                        .overlay(Capsule().strokeBorder(tint.opacity(0.3)))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("Cookies for \(host) are kept in an isolated store on this Mac so you stay signed in.")
+                } else {
+                    PillButton("Keep signed in", symbol: "person.crop.circle", compact: true,
+                               help: "Keep an isolated sign-in session for \(host) on this Mac so you can read subscribed articles here.") {
+                        signedInStore.enable(for: shown)
+                    }
+                    .fixedSize()
+                }
                 ReaderDarkToggle(store: darkStore, itemKey: effectiveKey, compact: true)
                 PillButton("Open in browser", symbol: "safari", help: "Open this page in your default browser") { openInBrowser(shown) }
                     .fixedSize()
@@ -37,8 +66,10 @@ struct ReaderWebPane: View {
             }
             .padding(EdgeInsets(top: 8, leading: 26, bottom: 8, trailing: 26))
             Rectangle().fill(p.line).frame(height: 1)
-            ArticleWebView(url: url, darkMode: dark, darkStyle: darkStyle, openExternally: { openInBrowser($0) }, landed: { current = $0 })
-                .id(url)
+            ArticleWebView(url: url, darkMode: dark, darkStyle: darkStyle,
+                           signedIn: signedIn, signedInStore: signedInStore,
+                           openExternally: { openInBrowser($0) }, landed: { current = $0 })
+                .id("\(url.absoluteString):\(signedIn)")
         }
         .onChange(of: url) { current = nil }
         .onExitCommand(perform: back)

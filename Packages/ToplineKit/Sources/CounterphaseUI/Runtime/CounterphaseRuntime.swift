@@ -1102,7 +1102,10 @@ public final class CounterphaseRuntime {
             // Mail beyond the inbox (an archived order from Spending, an Ask citation, a search result) keeps no text
             // on this Mac: its live copy is read for the reader, once.
             else if !item.inbox { self.loadLiveCopy(item) }
-            self.summarise(id, priority: .opened)
+            if MailViewModel.shouldAutoSummariseOnOpen(item: item, composingItemID: self.shell.mail.compose?.itemID,
+                                                       hasNewCompose: self.shell.mail.newCompose != nil) {
+                self.summarise(id, priority: .opened)
+            }
             await self.refreshItems([id])      // seen here: only this mail changes (3 December 2026: no full rebuild)
         }
     }
@@ -1191,7 +1194,8 @@ public final class CounterphaseRuntime {
     /// shows (at most five) are summarised after Recent, so each row reads as its gist (rules revision 2).
     /// Deferred in Low Power Mode, high thermal state, or low battery (opened mail still runs directly via `summarise`).
     private func queueSummaries() {
-        guard summaries != nil, MLXGate.allowsBackgroundWork else { return }
+        guard summaries != nil, MLXGate.allowsBackgroundWork,
+              shell.mail.compose == nil, shell.mail.newCompose == nil else { return }
         for it in shell.mail.items where !summarisedByModel.contains(it.id) {
             if let p = SummaryPriority(tier: it.tier) { summarise(it.id, priority: p) }
         }
@@ -1206,7 +1210,12 @@ public final class CounterphaseRuntime {
 
     private func summarise(_ id: Int64, priority: SummaryPriority) {
         guard let engine = summaries, !summarising.contains(id) else { return }
-        if priority != .opened, summarisedByModel.contains(id) { return }
+        if summarisedByModel.contains(id) { return }
+        let item = shell.mail.items.first { $0.id == id }
+        if let item, !item.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || item.summarised {
+            summarisedByModel.insert(id)
+            return
+        }
         // A body with no text is read again only when the mail is opened (8 December 2026).
         if priority != .opened, shell.mail.textless.contains(id) { return }
         // An agent's mail is never sent to a model in the background; only when the owner opens it.
@@ -1215,7 +1224,6 @@ public final class CounterphaseRuntime {
         shell.mail.summarising.insert(id)              // the row shows the working dots, not a blank
         shell.activity.set(.mail, "summaries", ActivityText.summarising(summarising.count))
         let data = data
-        let item = shell.mail.items.first { $0.id == id }
         track { [weak self] in
             // Never summarised without text to read: no body yet waits for the next pass; a body with no text shows
             // its snippet and no gist (8 December 2026: "The email contains no text about …").

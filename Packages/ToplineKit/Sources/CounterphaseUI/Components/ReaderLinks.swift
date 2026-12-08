@@ -125,6 +125,17 @@ import WebKit
 /// the URL under the pointer; Copy link is WebKit's own. Download and new-window items are left out.
 final class ReaderLinkWebView: WKWebView {
     var chose: ((ReaderLinkIntent) -> Void)?
+    /// When embedded inside an outer SwiftUI `ScrollView` at its full content height, forward vertical wheel/trackpad
+    /// scrolling to the enclosing scroll view while keeping horizontal scrolling (wide tables) inside the web view.
+    var forwardVerticalScroll: Bool = false
+
+    override func scrollWheel(with event: NSEvent) {
+        if forwardVerticalScroll, abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) {
+            nextResponder?.scrollWheel(with: event)
+            return
+        }
+        super.scrollWheel(with: event)
+    }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)

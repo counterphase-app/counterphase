@@ -124,6 +124,7 @@ struct MailReaderView: View {
     var model: MailViewModel
     var darkStore: ReaderDarkModeStore = .shared
     @State private var injection: InjectionAssessment?
+    @State private var bodyHeight: CGFloat = 240
 
     private struct ConversationKey: Hashable {
         let itemID: Int64
@@ -135,7 +136,7 @@ struct MailReaderView: View {
     private var showingWebPage: Bool { model.webPage?.itemID == item.id && !staticRendering }
 
     private var detail: String {
-        var parts = [model.clock.long(item.ts)]
+        var parts: [String] = []
         if !item.account.isEmpty { parts.append(item.account) }
         if !item.inbox { parts.append("not in the inbox") }
         if item.unread { parts.append("unread") }
@@ -172,50 +173,138 @@ struct MailReaderView: View {
         let conversation = model.conversation(of: item)
         let summary = summary(for: conversation)
         let others = conversation.filter { $0.id != item.id }
+        let isComposing = model.compose?.itemID == item.id
+            && requests?.composing != KnowledgeSubject.mailKey(item)
+            && itemAsk?.isOpen(KnowledgeSubject.mailKey(item)) != true
         // An image render runs no task: it checks the body itself, so screenshots show the badge as the app does.
         let shownInjection = injection ?? (staticRendering ? InjectionDetector.inspect(text: model.body(item) ?? "", html: model.body(item),
                                                                                   subject: item.subject) : nil)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 12) {
-                    SenderLine(item: item, clock: model.clock, detail: detail, showAddress: true, chip: model.insights[item.id]?.chip,
-                               held: model.isHeld(item), why: { model.showWhy(item, inReader: true) },
-                               onChangeCategory: { choice, scope in model.setCategory(choice, scope: scope, for: item) },
-                               showsRequest: false, injection: shownInjection, starToggle: true)
-                    if model.attributionLabel(item) != nil { AttributionChip(item: item, model: model) }
-                    let accountInfo = model.accounts.info(for: item.account)
-                    let recipients = MailRecipients.display(model.recipients(item), accountAddress: accountInfo?.address)
-                    if let r = recipients, let line = r.line {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if let badge = model.accounts.badge(for: item.account) {
-                                MailAccountBadgeView(account: badge)
-                                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
-                            }
-                            Text(line).font(.system(size: 12)).foregroundStyle(p.dim).lineLimit(2).truncationMode(.tail)
-                                .textSelection(.enabled)
-                                .apHelp(r.full)
-                        }
-                    }
-                    Text(item.subject).font(APType.readerSubject).foregroundStyle(p.ink).lineSpacing(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    HandedOverChip(KnowledgeSubject.mail(item).key, showsRequest: false)   // "Handed to Claude Code · 14:05"; a request shows in the slot below
-                    if let full = model.fullArticle(for: item) { fullArticlePill(full) }
+        Group {
+            if showingWebPage, let page = model.webPage, page.itemID == item.id {
+                VStack(alignment: .leading, spacing: 0) {
+                    readerHeader(shownInjection: shownInjection)
+                    Rectangle().fill(p.line).frame(height: 1)
+                    ReaderWebPane(url: page.url, backTitle: "Back to mail", tint: p.mail,
+                                  itemKey: "mail:\(item.id):web:\(page.url.absoluteString)", darkStore: darkStore,
+                                  back: { model.closeWebPage() },
+                                  openInBrowser: { url in
+                                      model.status = model.openExternally(url) ? "Opened \(ReaderLinks.host(url)) in your browser" : "Could not open the link"
+                                  })
                 }
-                let showDarkToggle = !(model.body(item) ?? "").isEmpty && !showingWebPage
-                if showDarkToggle || showsClose {
-                    HStack(spacing: 6) {
-                        if showDarkToggle {
-                            ReaderDarkToggle(store: darkStore, itemKey: darkItemKey)
-                        }
-                        if showsClose {
-                            ReaderCloseButton { model.closeReader() }
+            } else if staticRendering {
+                readerContent(attachments: attachments, invite: invite, summary: summary,
+                              others: others, isComposing: isComposing, shownInjection: shownInjection)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        readerContent(attachments: attachments, invite: invite, summary: summary,
+                                      others: others, isComposing: isComposing, shownInjection: shownInjection)
+                    }
+                    .onChange(of: model.compose?.itemID) { _, id in
+                        if id == item.id {
+                            itemAsk?.close(KnowledgeSubject.mailKey(item))
+                            DispatchQueue.main.async {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    proxy.scrollTo("reply-compose", anchor: .bottom)
+                                }
+                            }
                         }
                     }
-                    .padding(.top, 6)
+                    .onAppear {
+                        if model.compose?.itemID == item.id {
+                            DispatchQueue.main.async {
+                                proxy.scrollTo("reply-compose", anchor: .bottom)
+                            }
+                        }
+                    }
                 }
             }
-            .padding(EdgeInsets(top: 18, leading: 26, bottom: 6, trailing: 16))
+        }
+        .background(p.background)
+        // The translation popover hangs off a background anchor, not the reader: wrapping the whole reader made every
+        // width change during a resize lay it out through the presentation host (≈ 8 ms a step, ListDetailSplitTests).
+        .background { Color.clear.modifier(OnDeviceTranslation(model: model, itemID: item.id)) }
+        .onChange(of: item.id) { _, _ in
+            bodyHeight = 240
+        }
+        .task(id: conversationKey) {
+            guard !staticRendering else { return }
+            await model.refreshReaderConversation(itemID: conversationKey.itemID, revision: conversationKey.revision)
+        }
+        .task(id: "\(item.id):\(model.body(item)?.count ?? 0)") {
+            guard !staticRendering else { return }
+            let body = model.body(item)
+            let subject = item.subject
+            let assessment = await InjectionDetector.inspectAsync(text: body ?? "", html: body, subject: subject)
+            guard !Task.isCancelled else { return }
+            injection = assessment
+            if assessment.isFlagged {
+                recordAudit(SecurityAuditEntry(
+                    ts: Timestamp(Date().timeIntervalSince1970),
+                    source: .mail,
+                    score: assessment.score,
+                    signals: assessment.signals,
+                    action: .flagged,
+                    target: "mail:reader"
+                ))
+            }
+        }
+    }
+
+    private func readerHeader(shownInjection: InjectionAssessment?) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                SenderLine(item: item, clock: model.clock, detail: detail, showAddress: true, chip: model.insights[item.id]?.chip,
+                           held: model.isHeld(item), why: { model.showWhy(item, inReader: true) },
+                           onChangeCategory: { choice, scope in model.setCategory(choice, scope: scope, for: item) },
+                           showsRequest: false, injection: shownInjection, starToggle: true)
+                if model.attributionLabel(item) != nil { AttributionChip(item: item, model: model) }
+                let accountInfo = model.accounts.info(for: item.account)
+                let recipients = MailRecipients.display(model.recipients(item), accountAddress: accountInfo?.address)
+                if let r = recipients, let line = r.line {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if let badge = model.accounts.badge(for: item.account) {
+                            MailAccountBadgeView(account: badge)
+                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        }
+                        Text(line).font(.system(size: 12)).foregroundStyle(p.dim).lineLimit(2).truncationMode(.tail)
+                            .textSelection(.enabled)
+                            .apHelp(r.full)
+                    }
+                }
+                Text(item.subject).font(APType.readerSubject).foregroundStyle(p.ink).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                HandedOverChip(KnowledgeSubject.mail(item).key, showsRequest: false)   // "Handed to Claude Code · 14:05"; a request shows in the slot below
+                if let full = model.fullArticle(for: item) { fullArticlePill(full) }
+            }
+            let showDarkToggle = !(model.body(item) ?? "").isEmpty && !showingWebPage
+            if showDarkToggle || showsClose {
+                HStack(spacing: 6) {
+                    if showDarkToggle {
+                        ReaderDarkToggle(store: darkStore, itemKey: darkItemKey)
+                    }
+                    if showsClose {
+                        ReaderCloseButton { model.closeReader() }
+                    }
+                }
+                .padding(.top, 6)
+            }
+        }
+        .padding(EdgeInsets(top: 18, leading: 26, bottom: 6, trailing: 16))
+    }
+
+    @ViewBuilder
+    private func readerContent(attachments: [MailAttachment], invite: CalendarInvite?,
+                               summary: (text: String, pending: Bool, working: Bool),
+                               others: [MailItem], isComposing: Bool,
+                               shownInjection: InjectionAssessment?) -> some View {
+        let forwards = model.forwards(for: item.id)
+        let hasThread = !others.isEmpty
+        // Don't show a "Summarising…" spinner while the user is composing a reply or viewing their own Sent mail.
+        let showCallout = !(summary.pending && (isComposing || item.mine))
+        VStack(alignment: .leading, spacing: 0) {
+            readerHeader(shownInjection: shownInjection)
 
             if let note = model.departedNote {
                 DepartedNote(text: note)
@@ -227,31 +316,31 @@ struct MailReaderView: View {
             actions
                 .padding(EdgeInsets(top: 8, leading: 26, bottom: 4, trailing: 26))
 
-            VStack(alignment: .leading, spacing: 10) {
-                VoiceCallout(summary: summary.text, why: why, pending: summary.pending, working: summary.working, trust: model.insights[item.id]?.trust,
-                             smart: SmartActionRow.accessory(item, model: model),
-                             // Ask about this mail (A): the line at the callout's foot grows into the chat (Ask/ItemAskLine.swift).
-                             footer: ItemAskLine.footer(.mail(item), center: itemAsk))
-                    // Why here for the open mail (I, or the "held back" tag), with Show or Hold back.
-                    .popover(isPresented: MailRowFeedback(model: model).whyBinding(item, reader: true), arrowEdge: .bottom) {
-                        WhyPopover(item: item, feedback: MailRowFeedback(model: model))
+            if showCallout || (!isComposing && item.mine) || invite != nil || !attachments.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    if showCallout {
+                        VoiceCallout(summary: summary.text, why: why, pending: summary.pending, working: summary.working, trust: model.insights[item.id]?.trust,
+                                     smart: SmartActionRow.accessory(item, model: model),
+                                     // Ask about this mail (A): the line at the callout's foot grows into the chat (Ask/ItemAskLine.swift).
+                                     footer: ItemAskLine.footer(.mail(item), center: itemAsk))
+                            // Why here for the open mail (I, or the "held back" tag), with Show or Hold back.
+                            .popover(isPresented: MailRowFeedback(model: model).whyBinding(item, reader: true), arrowEdge: .bottom) {
+                                WhyPopover(item: item, feedback: MailRowFeedback(model: model))
+                            }
+                    } else if !isComposing {
+                        ItemAskLine(.mail(item), standalone: true)
                     }
-                if let invite {
-                    InviteCard(invite: invite, clock: model.clock, add: addToCalendar)
+                    if let invite {
+                        InviteCard(invite: invite, clock: model.clock, add: addToCalendar)
+                    }
+                    if !attachments.isEmpty {
+                        AttachmentStrip(item: item, model: model, attachments: attachments.filter { !(invite != nil && $0.isCalendar) })
+                    }
                 }
-                if !attachments.isEmpty {
-                    AttachmentStrip(item: item, model: model, attachments: attachments.filter { !(invite != nil && $0.isCalendar) })
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(EdgeInsets(top: 8, leading: 26, bottom: 14, trailing: 26))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(EdgeInsets(top: 8, leading: 26, bottom: 14, trailing: 26))
 
-            let forwards = model.forwards(for: item.id)
-            if !others.isEmpty {
-                ConversationList(current: item, others: others, model: model)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(EdgeInsets(top: 0, leading: 26, bottom: forwards.isEmpty ? 14 : 8, trailing: 26))
-            }
             if !forwards.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(forwards) { rec in
@@ -286,46 +375,67 @@ struct MailReaderView: View {
             // Hand to agent, in place: the composer, then where the request stands, then the answer (Agents/Dispatch/
             // HandoverSlotViews.swift). Nothing until ⇧A or the pill.
             HandoverSlot(.mail(item), insets: EdgeInsets(top: 0, leading: 26, bottom: 14, trailing: 26))
-            // One box at a time: a reply folds away while a hand-over is written or Ask is open (its draft is kept and
-            // comes back).
-            if let compose = model.compose, compose.itemID == item.id, requests?.composing != KnowledgeSubject.mailKey(item),
-               itemAsk?.isOpen(KnowledgeSubject.mailKey(item)) != true {
-                ReplyComposeView(model: model, compose: compose)
-                    .safeLinks(.appBuilt)
-                    .padding(EdgeInsets(top: 0, leading: 26, bottom: 16, trailing: 26))
-            }
-            Rectangle().fill(p.line).frame(height: 1)
 
-            messageBody
+            if hasThread {
+                // Unified chronological conversation: all turns (including the current message) share the same card design.
+                ConversationList(current: item, others: others, model: model,
+                                 currentBody: AnyView(message(inThread: true)))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(EdgeInsets(top: 0, leading: 26, bottom: isComposing ? 14 : 28, trailing: 26))
+
+                if isComposing, let compose = model.compose {
+                    ReplyComposeView(model: model, compose: compose)
+                        .safeLinks(.appBuilt)
+                        .id("reply-compose")
+                        .padding(EdgeInsets(top: 0, leading: 26, bottom: 28, trailing: 26))
+                } else if !staticRendering {
+                    bottomReplyBar
+                        .padding(EdgeInsets(top: 0, leading: 26, bottom: 28, trailing: 26))
+                }
+            } else {
+                // One box at a time: a reply folds away while a hand-over is written or Ask is open (its draft is kept and
+                // comes back).
+                if isComposing, let compose = model.compose {
+                    ReplyComposeView(model: model, compose: compose)
+                        .safeLinks(.appBuilt)
+                        .id("reply-compose")
+                        .padding(EdgeInsets(top: 0, leading: 26, bottom: 16, trailing: 26))
+                }
+                Rectangle().fill(p.line).frame(height: 1)
+
+                message(inThread: false)
+                    .padding(.bottom, isComposing ? 24 : 12)
+
+                if !isComposing, !staticRendering {
+                    bottomReplyBar
+                        .padding(EdgeInsets(top: 4, leading: 26, bottom: 28, trailing: 26))
+                }
+            }
         }
-        .background(p.background)
-        // The translation popover hangs off a background anchor, not the reader: wrapping the whole reader made every
-        // width change during a resize lay it out through the presentation host (≈ 8 ms a step, ListDetailSplitTests).
-        .background { Color.clear.modifier(OnDeviceTranslation(model: model, itemID: item.id)) }
-        // Writing a reply folds Ask away (the conversation is kept), as Ask folds the reply.
-        .onChange(of: model.compose?.itemID) { _, id in
-            if id == item.id { itemAsk?.close(KnowledgeSubject.mailKey(item)) }
-        }
-        .task(id: conversationKey) {
-            guard !staticRendering else { return }
-            await model.refreshReaderConversation(itemID: conversationKey.itemID, revision: conversationKey.revision)
-        }
-        .task(id: "\(item.id):\(model.body(item)?.count ?? 0)") {
-            guard !staticRendering else { return }
-            let body = model.body(item)
-            let subject = item.subject
-            let assessment = await InjectionDetector.inspectAsync(text: body ?? "", html: body, subject: subject)
-            guard !Task.isCancelled else { return }
-            injection = assessment
-            if assessment.isFlagged {
-                recordAudit(SecurityAuditEntry(
-                    ts: Timestamp(Date().timeIntervalSince1970),
-                    source: .mail,
-                    score: assessment.score,
-                    signals: assessment.signals,
-                    action: .flagged,
-                    target: "mail:reader"
-                ))
+    }
+
+    /// Quiet Reply / Reply all / Forward strip below the message or thread so you never have to scroll back up to answer.
+    @ViewBuilder private var bottomReplyBar: some View {
+        let canReply = model.canReply(item)
+        let canReplyAll = canReply && (model.replyContext(item)?.canReplyAll ?? false)
+        if canReply || !item.subject.isEmpty {
+            HStack(spacing: 8) {
+                if canReply {
+                    PillButton("Reply", icon: .reply, key: "R", compact: true, help: "Reply to this message (R)") {
+                        model.startReply(item)
+                    }
+                }
+                if canReplyAll {
+                    PillButton("Reply all", symbol: "arrowshape.turn.up.left.2", key: "⇧R", compact: true,
+                               help: "Reply to everyone (⇧R)") {
+                        model.startReply(item, all: true)
+                    }
+                }
+                PillButton("Forward", symbol: "arrowshape.turn.up.right", key: "⇧F", compact: true,
+                           help: "Forward this message (⇧F)") {
+                    model.startForward(item)
+                }
+                Spacer(minLength: 0)
             }
         }
     }
@@ -375,22 +485,10 @@ struct MailReaderView: View {
         return VStack(alignment: .leading, spacing: 6) {
             ActionBar(items: bar.items, counterphase: bar.counterphase,
                       thumbs: item.inbox && center == nil ? FeedbackThumbs.thumbs(item, model: model, reader: true) : nil, teach: pill,
-                      counterphaseMore: bar.counterphaseMore, itemPriority: bar.itemPriority, extraSections: bar.extraSections + [menu])
+                      counterphaseMore: bar.counterphaseMore, itemPriority: bar.itemPriority, extraSections: bar.extraSections + [menu],
+                      foldCounterphase: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             FeedbackBarSlot(anchor: MailViewModel.barAnchor(item.id, reader: true))
-        }
-    }
-
-    @ViewBuilder private var messageBody: some View {
-        if let page = model.webPage, page.itemID == item.id, !staticRendering {
-            ReaderWebPane(url: page.url, backTitle: "Back to mail", tint: p.mail,
-                          itemKey: "mail:\(item.id):web:\(page.url.absoluteString)", darkStore: darkStore,
-                          back: { model.closeWebPage() },
-                          openInBrowser: { url in
-                              model.status = model.openExternally(url) ? "Opened \(ReaderLinks.host(url)) in your browser" : "Could not open the link"
-                          })
-        } else {
-            message
         }
     }
 
@@ -407,7 +505,7 @@ struct MailReaderView: View {
     }
     #endif
 
-    @ViewBuilder private var message: some View {
+    @ViewBuilder private func message(inThread: Bool) -> some View {
         let html = model.body(item)
         let dark = readerDark
         VStack(spacing: 0) {
@@ -422,22 +520,29 @@ struct MailReaderView: View {
                         .font(.system(size: 14))
                         .foregroundStyle(dark ? darkPalette.swiftUIText : Color(hex: 0x1D1D1F))
                         .lineSpacing(4)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .padding(EdgeInsets(top: 20, leading: 26, bottom: 20, trailing: 26))
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .padding(inThread ? EdgeInsets(top: 6, leading: 14, bottom: 14, trailing: 14)
+                                          : EdgeInsets(top: 20, leading: 26, bottom: 20, trailing: 26))
                         .background(dark ? darkPalette.swiftUIBackground : Color.white)
                 } else {
                     #if os(macOS)
                     MessageBodyView(html: html, darkMode: dark, darkStyle: darkStyle, onLink: { url, intent in
                         model.followLink(url, intent: intent, in: item)
-                    }, dates: inlineDates)
+                    }, dates: inlineDates, embedsInScrollView: true, compactPadding: inThread,
+                    readingStyle: ReadingStyleStore.shared.style,
+                    onContentHeight: { height in
+                        bodyHeight = height
+                    })
+                    .frame(height: max(bodyHeight, inThread ? 90 : 240))
                     #endif
                 }
             } else {
                 Text(item.snippet.isEmpty ? "The text of this message has not been fetched yet." : item.snippet)
                     .font(.system(size: 13.5)).foregroundStyle(p.dim)
                     .frame(maxWidth: 560, alignment: .leading)
-                    .padding(EdgeInsets(top: 18, leading: 26, bottom: 18, trailing: 26))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(inThread ? EdgeInsets(top: 6, leading: 14, bottom: 14, trailing: 14)
+                                      : EdgeInsets(top: 18, leading: 26, bottom: 18, trailing: 26))
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
     }

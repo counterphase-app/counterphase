@@ -13,18 +13,40 @@ public struct MapKitTravelEstimator: TravelEstimator {
 
     public func locate(_ address: String, near: TravelPoint?) async throws -> TravelPoint? {
         if #available(macOS 26, *) {
-            guard let request = MKGeocodingRequest(addressString: address) else { return nil }
-            if let near {
-                request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: near.latitude, longitude: near.longitude),
-                                                    latitudinalMeters: 200_000, longitudinalMeters: 200_000)
+            if let request = MKGeocodingRequest(addressString: address) {
+                if let near {
+                    request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: near.latitude, longitude: near.longitude),
+                                                        latitudinalMeters: 200_000, longitudinalMeters: 200_000)
+                }
+                if let location = try? await request.mapItems.first?.location {
+                    return TravelPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+                }
             }
-            guard let location = try await request.mapItems.first?.location else { return nil }
-            return TravelPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+        } else {
+            let region = near.map {
+                CLCircularRegion(center: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude), radius: 100_000, identifier: "near")
+            }
+            if let c = (try? await CLGeocoder().geocodeAddressString(address, in: region))?.first?.location?.coordinate {
+                return TravelPoint(latitude: c.latitude, longitude: c.longitude)
+            }
         }
-        let region = near.map {
-            CLCircularRegion(center: CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude), radius: 100_000, identifier: "near")
+        // Fallback for venue / POI names (e.g. "Deptford Better Leisure Centre") that address geocoding misses.
+        return await searchPOI(address, near: near)
+    }
+
+    private func searchPOI(_ query: String, near: TravelPoint?) async -> TravelPoint? {
+        let req = MKLocalSearch.Request()
+        req.naturalLanguageQuery = query
+        if let near {
+            req.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: near.latitude, longitude: near.longitude),
+                                            latitudinalMeters: 100_000, longitudinalMeters: 100_000)
         }
-        guard let c = try await CLGeocoder().geocodeAddressString(address, in: region).first?.location?.coordinate else { return nil }
+        guard let item = (try? await MKLocalSearch(request: req).start())?.mapItems.first else { return nil }
+        if #available(macOS 26, *) {
+            let c = item.location.coordinate
+            return TravelPoint(latitude: c.latitude, longitude: c.longitude)
+        }
+        let c = item.placemark.coordinate
         return TravelPoint(latitude: c.latitude, longitude: c.longitude)
     }
 

@@ -374,6 +374,11 @@ public protocol ReplyAutosave: AnyObject {
     func load(_ itemID: Int64) -> ReplyAutosaveEntry?
     func save(_ entry: ReplyAutosaveEntry, for itemID: Int64)
     func clear(_ itemID: Int64)
+    func allEntries() -> [(itemID: Int64, entry: ReplyAutosaveEntry)]
+}
+
+public extension ReplyAutosave {
+    func allEntries() -> [(itemID: Int64, entry: ReplyAutosaveEntry)] { [] }
 }
 
 public struct ReplyAutosaveEntry: Codable, Equatable, Sendable {
@@ -388,11 +393,13 @@ public struct ReplyAutosaveEntry: Codable, Equatable, Sendable {
     /// Per-reply From selection, kept on this Mac while writing. Older entries have none.
     public var fromAccountID: String?
     public var fromAddress: String?
+    /// When this draft was last edited (optional for backward compatibility with older saved entries).
+    public var updatedAt: Date?
 
     public init(text: String, to: [String], cc: [String], bcc: [String], subject: String, mode: ReplyCompose.Mode, session: String? = nil,
-                fromAccountID: String? = nil, fromAddress: String? = nil) {
+                fromAccountID: String? = nil, fromAddress: String? = nil, updatedAt: Date? = Date()) {
         self.text = text; self.to = to; self.cc = cc; self.bcc = bcc; self.subject = subject; self.mode = mode; self.session = session
-        self.fromAccountID = fromAccountID; self.fromAddress = fromAddress
+        self.fromAccountID = fromAccountID; self.fromAddress = fromAddress; self.updatedAt = updatedAt
     }
 }
 
@@ -403,6 +410,9 @@ public final class MemoryReplyAutosave: ReplyAutosave {
     public func load(_ itemID: Int64) -> ReplyAutosaveEntry? { entries[itemID] }
     public func save(_ entry: ReplyAutosaveEntry, for itemID: Int64) { entries[itemID] = entry }
     public func clear(_ itemID: Int64) { entries[itemID] = nil }
+    public func allEntries() -> [(itemID: Int64, entry: ReplyAutosaveEntry)] {
+        entries.map { ($0.key, $0.value) }
+    }
 }
 
 /// In this Mac's preferences, under one key, at most 20 replies.
@@ -430,6 +440,9 @@ public final class DefaultsReplyAutosave: ReplyAutosave {
         all = a
     }
     public func clear(_ itemID: Int64) { var a = all; a[String(itemID)] = nil; all = a }
+    public func allEntries() -> [(itemID: Int64, entry: ReplyAutosaveEntry)] {
+        all.compactMap { k, v in Int64(k).map { ($0, v) } }
+    }
 }
 
 @MainActor @Observable
@@ -638,8 +651,18 @@ public final class MailViewModel {
     @ObservationIgnored public var refreshQuickRecipients: (@MainActor () -> Void)?
     /// Send-capable account/address choices for composing a new message from scratch.
     @ObservationIgnored public var availableFromOptions: @MainActor () -> [ReplyFromOption] = { [] }
+    /// Local autosave for in-progress New Messages so nothing is lost on crash or quit.
+    @ObservationIgnored public var newMailDrafts: any NewMailDraftStore = MemoryNewMailDraftStore()
+    /// True while Mail → Drafts is selected in the list pane.
+    public var showingDrafts: Bool = false
+    /// Multi-selected mail item IDs (⌘-click / ⇧-click) for bulk triage.
+    public var multiSelectedIDs: Set<Int64> = []
+    /// Bumped whenever local reply or new-message drafts change so the Drafts badge/list refreshes.
+    public var draftsRevision: Int = 0
     /// Brand-new message composer sheet state (nil when closed).
-    public var newCompose: NewMailCompose?
+    public var newCompose: NewMailCompose? {
+        didSet { persistNewComposeDraft(newCompose) }
+    }
     /// Recorded forwards keyed by original mail item ID (persisted locally so the list row and reader show them).
     public var forwardedRecords: [Int64: [MailForwardRecord]] = MailForwardStore.load()
     @ObservationIgnored var newSendTask: Task<Void, Never>?
@@ -1088,10 +1111,11 @@ public final class MailViewModel {
             shown = shown.filter { MailAccountDirectory.matches($0.account, filterID: accountFilter) }
         }
         let listed = listDays.map { MailRetention.listed(shown, days: $0, now: Timestamp(listClock().timeIntervalSince1970)) } ?? shown
-        shownReading = Set(MailFeed.worthReading(listed.filter { $0.later == nil }, frozen: frozen).map(\.id))
+        let caps = FeedCalmness.currentMail.mailCaps
+        shownReading = Set(MailFeed.worthReading(listed.filter { $0.later == nil }, cap: caps.readingRows, frozen: frozen).map(\.id))
         let sent = accountFilter.map { f in sentItems.filter { MailAccountDirectory.matches($0.account, filterID: f) } } ?? sentItems
         rows = MailFeed.build(items: listed, expanded: expanded, frozen: frozen, conversations: conversations, noAccount: !hasAccount,
-                              sent: sent)
+                              sent: sent, caps: caps)
         var threads: [Int64: [MailItem]] = [:]
         for row in rows where !row.related.isEmpty {
             guard let lead = row.item else { continue }
@@ -1404,12 +1428,24 @@ public final class MailViewModel {
             ?? (sendingItem?.id == id ? sendingItem : nil)
     }
 
+    /// Whether opening a mail should automatically kick off on-device/cloud summarisation.
+    /// Never auto-summarises while the user is composing a reply to this mail, composing a new message,
+    /// viewing their own Sent message, or when the mail already has a summary (even if the active model changed).
+    public static func shouldAutoSummariseOnOpen(item: MailItem, composingItemID: Int64?, hasNewCompose: Bool) -> Bool {
+        if item.mine { return false }
+        if composingItemID == item.id { return false }
+        if hasNewCompose { return false }
+        if !item.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
+        if item.summarised { return false }
+        return true
+    }
+
     public func startReply(_ item: MailItem, all: Bool = false, choice: Int? = nil) {
         guard canReply(item) else { return }
         replyStarted?()
         refreshQuickRecipients?()
-        open(item)
         guard compose?.itemID != item.id else {
+            open(item)
             if all != (compose?.mode == .replyAll) { setReplyMode(all ? .replyAll : .reply) }
             if let choice { pickChoice(choice) }
             return
@@ -1447,6 +1483,7 @@ public final class MailViewModel {
             status = "Your unsaved reply is back"
         }
         compose = c
+        open(item)
         if let choice, c.bodyEmpty { pickChoice(choice) }
     }
 
@@ -2065,11 +2102,13 @@ public final class MailViewModel {
         guard let c = compose, c.isEditable else { return }
         if c.hasText {
             replyAutosave.save(ReplyAutosaveEntry(text: c.text, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, mode: c.mode,
-                                                  session: c.session, fromAccountID: c.fromAccountID, fromAddress: c.fromAddress),
+                                                  session: c.session, fromAccountID: c.fromAccountID, fromAddress: c.fromAddress,
+                                                  updatedAt: wallClock()),
                                for: c.itemID)
         } else {
             replyAutosave.clear(c.itemID)
         }
+        draftsRevision += 1
     }
 
     // MARK: Conversation

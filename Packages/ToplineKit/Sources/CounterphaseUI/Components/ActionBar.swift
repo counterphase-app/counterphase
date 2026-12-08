@@ -116,30 +116,35 @@ public struct ActionBar: View {
     var spacing: CGFloat
     /// The lead may join the wave menu as the very last step. Never for Reply; for the Focus toolbar's Load images.
     var leadMayFold: Bool
+    /// When true, Counterphase intelligence verbs sit inside one quiet wave menu instead of prominent purple pills.
+    var foldCounterphase: Bool
 
     public init(items: [PillSpec], counterphase: [PillSpec] = [], extras: [PillSpec] = [], thumbs: ActionThumbs? = nil,
                 teach: PillSpec? = nil, compact: Bool = false, showKeys: Bool = true, spacing: CGFloat = 6, leadMayFold: Bool = false,
-                counterphaseMore: [PillSpec] = [], itemPriority: [Int]? = nil, extraSections: [[PillSpec]] = []) {
+                counterphaseMore: [PillSpec] = [], itemPriority: [Int]? = nil, extraSections: [[PillSpec]] = [],
+                foldCounterphase: Bool = false) {
         self.items = items; self.counterphase = counterphase; self.thumbs = thumbs; self.teach = teach
         self.extraSections = ([extras] + extraSections).filter { !$0.isEmpty }
         self.counterphaseMore = counterphaseMore; self.itemPriority = itemPriority
         self.compact = compact; self.showKeys = showKeys; self.spacing = spacing; self.leadMayFold = leadMayFold
+        self.foldCounterphase = foldCounterphase
     }
 
     /// The bar of an item's command list (`ItemCommandList`): its slots, fold priority and menus.
     public init(_ list: ItemCommandList, thumbs: ActionThumbs? = nil, teach: PillSpec? = nil, compact: Bool = false,
-                showKeys: Bool = true, spacing: CGFloat = 6) {
+                showKeys: Bool = true, spacing: CGFloat = 6, foldCounterphase: Bool = false) {
         let bar = list.bar
         self.init(items: bar.items, counterphase: bar.counterphase, thumbs: thumbs, teach: teach, compact: compact,
                   showKeys: showKeys, spacing: spacing, counterphaseMore: bar.counterphaseMore, itemPriority: bar.itemPriority,
-                  extraSections: bar.extraSections)
+                  extraSections: bar.extraSections, foldCounterphase: foldCounterphase)
     }
 
     var extras: [PillSpec] { extraSections.flatMap { $0 } }
 
     var stages: [ActionBarFit.Stage] {
-        let hasKeys = showKeys && !compact && (items + counterphase + [teach].compactMap { $0 }).contains { $0.key != nil }
-        return ActionBarFit.stages(items: items.count, counterphase: counterphase.count, hasKeys: hasKeys,
+        let visibleCounterphase = foldCounterphase ? [] : counterphase
+        let hasKeys = showKeys && !compact && (items + visibleCounterphase + [teach].compactMap { $0 }).contains { $0.key != nil }
+        return ActionBarFit.stages(items: items.count, counterphase: visibleCounterphase.count, hasKeys: hasKeys,
                                    leadMayFold: leadMayFold)
     }
 
@@ -205,7 +210,7 @@ public struct ActionBar: View {
         let hasCounterphase = !counterphase.isEmpty || !counterphaseMore.isEmpty
         if hasCounterphase {
             if !split.shown.isEmpty || hasOverflow { parts.append(1 + 2 * 2) }       // the hairline and its padding
-            if stage.counterphaseFolded || counterphase.isEmpty {
+            if foldCounterphase || stage.counterphaseFolded || counterphase.isEmpty {
                 parts.append(overflow)
             } else {
                 parts.append(13)                                                    // the wave mark
@@ -240,7 +245,7 @@ public struct ActionBar: View {
                     Rectangle().fill(p.line).frame(width: 1, height: compact ? 14 : 18).padding(.horizontal, 2)
                         .accessibilityHidden(true)
                 }
-                if stage.counterphaseFolded || counterphase.isEmpty {
+                if foldCounterphase || stage.counterphaseFolded || counterphase.isEmpty {
                     PillOverflowButton(pills: counterphase + counterphaseMore, compact: compact, wave: true)
                 } else {
                     WaveMark(bars: p.voice, slash: p.voice, cut: false).frame(width: 13, height: 13)

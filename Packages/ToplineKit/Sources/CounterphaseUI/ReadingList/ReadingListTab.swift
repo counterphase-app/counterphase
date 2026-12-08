@@ -693,7 +693,7 @@ struct SavedItemReader: View {
     /// The bar, cut from the item's command list (`SavedCommands`): Open or Play · Done · Remove, `…`, then Summarise,
     /// Focus and Hand to agent with the wave "more" menu.
     private var actions: some View {
-        ActionBar(SavedCommands.list(item, model: model, services: commands.services))
+        ActionBar(SavedCommands.list(item, model: model, services: commands.services), foldCounterphase: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 

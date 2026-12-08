@@ -36,6 +36,11 @@ struct AppearancePane: View {
             }
         }
         GuidedCard {
+            GuidedHeading("Reading typography", tint: tint)
+            GuidedNote("Applies to Mail messages, Feed articles and Focus reading.")
+            ReadingTypographySettings(store: .shared, tint: tint)
+        }
+        GuidedCard {
             HStack(spacing: 10) {
                 GuidedHeading("Sidebar", tint: tint)
                 Spacer(minLength: 0)
@@ -262,5 +267,61 @@ struct BonsaiSwatch: View {
         .help(selected ? "The one you grow." : "Grow this one instead. Your care goes with you.")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Settings → Appearance → Reading typography: typeface, text size and line spacing across Mail, Feeds and Focus.
+private struct ReadingTypographySettings: View {
+    @Environment(\.apPalette) private var p
+    @Bindable var store: ReadingStyleStore
+    var tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Text("Typeface").font(.system(size: 12.5, weight: .medium)).foregroundStyle(p.dim).frame(width: 82, alignment: .leading)
+                ChipPicker(
+                    options: ReadingStyle.Face.allCases.map { ($0, $0.label) },
+                    selection: $store.style.face,
+                    tint: tint
+                )
+            }
+            HStack(spacing: 12) {
+                Text("Text size").font(.system(size: 12.5, weight: .medium)).foregroundStyle(p.dim).frame(width: 82, alignment: .leading)
+                HStack(spacing: 8) {
+                    Button { store.style.size = max(ReadingStyle.sizes.lowerBound, store.style.size - 1) } label: {
+                        Text("A−").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(Capsule().fill(p.card2)).overlay(Capsule().strokeBorder(p.line))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.style.size <= ReadingStyle.sizes.lowerBound)
+                    Text("\(Int(store.style.size)) pt")
+                        .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(p.ink)
+                        .frame(width: 44)
+                    Button { store.style.size = min(ReadingStyle.sizes.upperBound, store.style.size + 1) } label: {
+                        Text("A+").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.text)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(Capsule().fill(p.card2)).overlay(Capsule().strokeBorder(p.line))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.style.size >= ReadingStyle.sizes.upperBound)
+                }
+            }
+            HStack(spacing: 12) {
+                Text("Line spacing").font(.system(size: 12.5, weight: .medium)).foregroundStyle(p.dim).frame(width: 82, alignment: .leading)
+                ChipPicker(
+                    options: ReadingStyle.Spacing.allCases.map { ($0, $0.label) },
+                    selection: $store.style.spacing,
+                    tint: tint
+                )
+                Spacer(minLength: 0)
+                if store.style != ReadingStyle() {
+                    Button("Reset") { store.style = ReadingStyle() }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(tint)
+                }
+            }
+        }
     }
 }

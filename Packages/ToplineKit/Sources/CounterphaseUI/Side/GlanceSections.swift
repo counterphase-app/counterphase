@@ -143,11 +143,14 @@ struct GlanceRow: View {
     @State private var open = false
     @State private var editing = false
     @State private var hover = false
+    @State private var dropTargeted = false
+
+    private static let dragPrefix = "chip:"
 
     var body: some View {
         Group {
             if staticRendering { face } else {
-                Button { editing = false; open = true } label: { face }
+                let base = Button { editing = false; open = true } label: { face }
                     .buttonStyle(.plain)
                     .onHover { hover = $0 }
                     .popover(isPresented: $open, arrowEdge: .leading) {
@@ -155,6 +158,26 @@ struct GlanceRow: View {
                             .environment(\.apPalette, p)
                     }
                     .contextMenu { menu }
+                if model.settings.fromFile {
+                    base
+                } else {
+                    base
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(dropTargeted ? p.voice : .clear, lineWidth: 1.5)
+                        )
+                        .draggable(Self.dragPrefix + display.id)
+                        .dropDestination(for: String.self) { payloads, _ in
+                            guard let raw = payloads.first, raw.hasPrefix(Self.dragPrefix) else { return false }
+                            let sourceID = String(raw.dropFirst(Self.dragPrefix.count))
+                            guard sourceID != display.id else { return false }
+                            let before = model.settings.chips.map(\.id)
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                model.editChips { BriefChipPlacement.reorder(sourceID, to: display.id, in: &$0) }
+                            }
+                            return model.settings.chips.map(\.id) != before
+                        } isTargeted: { dropTargeted = $0 }
+                }
             }
         }
         .help(display.help)

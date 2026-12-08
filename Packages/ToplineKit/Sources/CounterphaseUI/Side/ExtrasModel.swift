@@ -321,7 +321,12 @@ public final class ExtrasModel {
     public var connectionsOpen = false
 
     /// Orders with an amount since the start of this month or week (the runtime reads them after each reload).
-    public var orders: [SpendingOrder] = [] { didSet { spendingMemo = nil } }
+    public var orders: [SpendingOrder] = [] {
+        didSet {
+            spendingMemo = nil
+            LocalOrderHistory.shared.update(orders: orders)
+        }
+    }
     /// The Spending period unfolded to its orders.
     public var spendingOpen: SpendingKind?
     public enum SpendingKind: String, Sendable { case week, month }

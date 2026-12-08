@@ -142,6 +142,8 @@ private func html(_ body: String) -> String { "<html><body>\(body)</body></html>
         #expect(SignInCodes.detect(subject: "Hello", text: "Your code of conduct for 2026 is attached.", sent: 0) == nil)
         #expect(SignInCodes.detect(subject: "Delivery", text: "Postcode 80331 confirmed.", sent: 0) == nil)
         #expect(SignInCodes.detect(subject: "Offer", text: "Use discount code 202612 today.", sent: 0) == nil)
+        #expect(SignInCodes.detect(subject: "Re: Bike rack fitting", text: "Please confirm your booking, call us on 020 8293 6057.", sent: 0) == nil)
+        #expect(SignInCodes.detect(subject: "Bike rack fitting", text: "Please confirm your booking, product code 6057.", sent: 0) == nil)
     }
 
     @Test func freshnessIsFifteenMinutes() {

@@ -1,0 +1,578 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A50000000000000000000001 /* CounterphaseMobileUI in Frameworks */ = {isa = PBXBuildFile; productRef = A50000000000000000000002 /* CounterphaseMobileUI */; };
+		A5000000000000000000000E /* CounterphaseMobileCore in Frameworks */ = {isa = PBXBuildFile; productRef = A5000000000000000000000C /* CounterphaseMobileCore */; };
+		A5000000000000000000000F /* CounterphaseMobileServices in Frameworks */ = {isa = PBXBuildFile; productRef = A5000000000000000000000D /* CounterphaseMobileServices */; };
+		A40000000000000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A40000000000000000000002 /* Sparkle */; };
+		A20000000000000000000010 /* CounterphaseUI in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000011 /* CounterphaseUI */; };
+		A20000000000000000000012 /* THIRD_PARTY_NOTICES in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* THIRD_PARTY_NOTICES */; };
+		A30000000000000000000003 /* CounterphaseAgentKit in Frameworks */ = {isa = PBXBuildFile; productRef = A30000000000000000000004 /* CounterphaseAgentKit */; };
+		A30000000000000000000005 /* counterphase-agent in Embed Helper */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* counterphase-agent */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A30000000000000000000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000070 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A30000000000000000000009;
+			remoteInfo = "counterphase-agent";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A30000000000000000000006 /* Embed Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				A30000000000000000000005 /* counterphase-agent in Embed Helper */,
+			);
+			name = "Embed Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A20000000000000000000013 /* THIRD_PARTY_NOTICES */ = {isa = PBXFileReference; lastKnownFileType = text; path = THIRD_PARTY_NOTICES; sourceTree = "<group>"; };
+		A50000000000000000000003 /* CounterphaseMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CounterphaseMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000017 /* Counterphase.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Counterphase.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000020 /* Counterphase.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Counterphase.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A30000000000000000000001 /* counterphase-agent */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "counterphase-agent"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A50000000000000000000004 /* CounterphaseMobile */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseMobile; sourceTree = "<group>"; };
+		A20000000000000000000030 /* CounterphaseApp */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseApp; sourceTree = "<group>"; };
+		A30000000000000000000002 /* CounterphaseAgent */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseAgent; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A50000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A50000000000000000000001 /* CounterphaseMobileUI in Frameworks */,
+				A5000000000000000000000E /* CounterphaseMobileCore in Frameworks */,
+				A5000000000000000000000F /* CounterphaseMobileServices in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000040 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000010 /* CounterphaseUI in Frameworks */,
+				A40000000000000000000001 /* Sparkle in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A30000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A30000000000000000000003 /* CounterphaseAgentKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000050 = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000030 /* CounterphaseApp */,
+				A30000000000000000000002 /* CounterphaseAgent */,
+				A50000000000000000000004 /* CounterphaseMobile */,
+				A20000000000000000000013 /* THIRD_PARTY_NOTICES */,
+				A10000000000000000000052 /* Config */,
+				A10000000000000000000051 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000052 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000017 /* Counterphase.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000051 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000020 /* Counterphase.app */,
+				A30000000000000000000001 /* counterphase-agent */,
+				A50000000000000000000003 /* CounterphaseMobile.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A20000000000000000000060 /* Counterphase */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20000000000000000000090 /* Build configuration list for PBXNativeTarget "Counterphase" */;
+			buildPhases = (
+				A20000000000000000000061 /* Sources */,
+				A20000000000000000000040 /* Frameworks */,
+				A20000000000000000000062 /* Resources */,
+				A30000000000000000000006 /* Embed Helper */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A30000000000000000000011 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A20000000000000000000030 /* CounterphaseApp */,
+			);
+			name = Counterphase;
+			packageProductDependencies = (
+				A20000000000000000000011 /* CounterphaseUI */,
+				A40000000000000000000002 /* Sparkle */,
+			);
+			productName = Counterphase;
+			productReference = A20000000000000000000020 /* Counterphase.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A30000000000000000000009 /* counterphase-agent */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A30000000000000000000012 /* Build configuration list for PBXNativeTarget "counterphase-agent" */;
+			buildPhases = (
+				A30000000000000000000008 /* Sources */,
+				A30000000000000000000007 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A30000000000000000000002 /* CounterphaseAgent */,
+			);
+			name = "counterphase-agent";
+			packageProductDependencies = (
+				A30000000000000000000004 /* CounterphaseAgentKit */,
+			);
+			productName = "counterphase-agent";
+			productReference = A30000000000000000000001 /* counterphase-agent */;
+			productType = "com.apple.product-type.tool";
+		};
+		A50000000000000000000008 /* CounterphaseMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A50000000000000000000009 /* Build configuration list for PBXNativeTarget "CounterphaseMobile" */;
+			buildPhases = (
+				A50000000000000000000006 /* Sources */,
+				A50000000000000000000005 /* Frameworks */,
+				A50000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A50000000000000000000004 /* CounterphaseMobile */,
+			);
+			name = CounterphaseMobile;
+			packageProductDependencies = (
+				A50000000000000000000002 /* CounterphaseMobileUI */,
+				A5000000000000000000000C /* CounterphaseMobileCore */,
+				A5000000000000000000000D /* CounterphaseMobileServices */,
+			);
+			productName = CounterphaseMobile;
+			productReference = A50000000000000000000003 /* CounterphaseMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000070 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = A10000000000000000000080 /* Build configuration list for PBXProject "Topline" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000000050;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A10000000000000000000014 /* XCLocalSwiftPackageReference "Packages/ToplineKit" */,
+				A50000000000000000000010 /* XCLocalSwiftPackageReference "Packages/CounterphaseMobileKit" */,
+				A40000000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000051 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A20000000000000000000060 /* Counterphase */,
+				A30000000000000000000009 /* counterphase-agent */,
+				A50000000000000000000008 /* CounterphaseMobile */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A20000000000000000000062 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000012 /* THIRD_PARTY_NOTICES in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A50000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A20000000000000000000061 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A30000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A50000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A30000000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A30000000000000000000009 /* counterphase-agent */;
+			targetProxy = A30000000000000000000010 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000081 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A10000000000000000000082 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A20000000000000000000091 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000017 /* Counterphase.xcconfig */;
+			buildSettings = {
+								CODE_SIGN_ENTITLEMENTS = CounterphaseApp/Counterphase.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Counterphase-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Counterphase;
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Counterphase reads the to-dos in Things' Today list for your Brief and marks one done when you click Complete. It never changes anything else in Things.";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Counterphase shows your next events on the Brief. It only creates, edits or deletes an event when you choose to.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Counterphase uses this Mac's location, only if you switch on travel times, to work out how long it takes to reach your next events. It goes to Apple Maps with the event's address and nothing else.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Counterphase shows reminders that are due, completes them when you ask, creates a reminder when you choose Remind me, and edits or deletes one only when you choose to.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase;
+				PRODUCT_NAME = Counterphase;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A20000000000000000000092 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000017 /* Counterphase.xcconfig */;
+			buildSettings = {
+								CODE_SIGN_ENTITLEMENTS = CounterphaseApp/Counterphase.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Counterphase-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Counterphase;
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Counterphase reads the to-dos in Things' Today list for your Brief and marks one done when you click Complete. It never changes anything else in Things.";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Counterphase shows your next events on the Brief. It only creates, edits or deletes an event when you choose to.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Counterphase uses this Mac's location, only if you switch on travel times, to work out how long it takes to reach your next events. It goes to Apple Maps with the event's address and nothing else.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Counterphase shows reminders that are due, completes them when you ask, creates a reminder when you choose Remind me, and edits or deletes one only when you choose to.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase;
+				PRODUCT_NAME = Counterphase;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A30000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				ENABLE_HARDENED_RUNTIME = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.agent;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A30000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				ENABLE_HARDENED_RUNTIME = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.agent;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				ARCHS = arm64;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				STRIP_INSTALLED_PRODUCT = YES;
+				STRIP_STYLE = all;
+			};
+			name = Release;
+		};
+		A5000000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Counterphase;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Counterphase shows today's events on your Brief and adds an event when you ask it to. Your calendar is read on this iPhone and never sent anywhere.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Counterphase shows reminders due today, ticks one off when you tap it, and creates a reminder when you ask it to. Your reminders are read on this iPhone and never sent anywhere.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LM_SKIP_METADATA_EXTRACTION = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.mobile;
+				PRODUCT_NAME = CounterphaseMobile;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A5000000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Counterphase;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Counterphase shows today's events on your Brief and adds an event when you ask it to. Your calendar is read on this iPhone and never sent anywhere.";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Counterphase shows reminders due today, ticks one off when you tap it, and creates a reminder when you ask it to. Your reminders are read on this iPhone and never sent anywhere.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LM_SKIP_METADATA_EXTRACTION = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.mobile;
+				PRODUCT_NAME = CounterphaseMobile;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000080 /* Build configuration list for PBXProject "Topline" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000081 /* Debug */,
+				A10000000000000000000082 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A20000000000000000000090 /* Build configuration list for PBXNativeTarget "Counterphase" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20000000000000000000091 /* Debug */,
+				A20000000000000000000092 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A30000000000000000000012 /* Build configuration list for PBXNativeTarget "counterphase-agent" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A30000000000000000000013 /* Debug */,
+				A30000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A50000000000000000000009 /* Build configuration list for PBXNativeTarget "CounterphaseMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5000000000000000000000A /* Debug */,
+				A5000000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000014 /* XCLocalSwiftPackageReference "Packages/ToplineKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ToplineKit;
+		};
+		A50000000000000000000010 /* XCLocalSwiftPackageReference "Packages/CounterphaseMobileKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CounterphaseMobileKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A40000000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.10.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A20000000000000000000011 /* CounterphaseUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CounterphaseUI;
+		};
+		A30000000000000000000004 /* CounterphaseAgentKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CounterphaseAgentKit;
+		};
+		A40000000000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A40000000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		A50000000000000000000002 /* CounterphaseMobileUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CounterphaseMobileUI;
+		};
+		A5000000000000000000000C /* CounterphaseMobileCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CounterphaseMobileCore;
+		};
+		A5000000000000000000000D /* CounterphaseMobileServices */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CounterphaseMobileServices;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10000000000000000000070 /* Project object */;
+}

@@ -1,0 +1,99 @@
+{
+  "citations": [
+    "https://example.org/kite-quay/loan-catalogue",
+    "http://example.net/kite-quay",
+    "https://twitter.com/ex_gamekeeper/status/1000000000000000001?s=20"
+  ],
+  "id": "resp_fixture_kite_quay",
+  "object": "response",
+  "created_at": 1893585600,
+  "model": "grok-4.3",
+  "status": "completed",
+  "max_output_tokens": 1500,
+  "store": false,
+  "output": [
+    {
+      "type": "reasoning",
+      "id": "rs_fixture_kite_quay",
+      "summary": [],
+      "status": "completed"
+    },
+    {
+      "type": "custom_tool_call",
+      "call_id": "call_fixture_kite_quay",
+      "name": "x_keyword_search",
+      "input": "{\"query\": \"Kite Quay travelling game library\"}",
+      "status": "completed"
+    },
+    {
+      "type": "web_search_call",
+      "id": "ws_fixture_kite_quay",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "query": "Kite Quay loan catalogue"
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_fixture_kite_quay",
+      "role": "assistant",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "{\"headline\":\"Kite Quay opens a <b>travelling game library</b>\",\"summary\":\"The fictional Kite Quay library has a travel​ling game shelf [[1]](https://example.org/kite-quay/loan-catalogue).\",\"key_points\":[\"The shelf holds six games.\",\"\",\"<b>Loans last one week.</b>\",\"<script>unused</script>Returns go on the lower shelf.\"],\"notable_posts\":[{\"author_handle\":\"@ex_gamekeeper\",\"url\":\"https://twitter.com/ex_gamekeeper/status/1000000000000000001?s=20\",\"gist\":\"The travelling game shelf has opened.\",\"time\":\"2030-01-02T09:30:00Z\"},{\"author_handle\":\"ex_kitequay\",\"url\":\"https://x.com/ex_kitequay/status/1000000000000000002\",\"gist\":\"Borrowers can keep a game for one week.\",\"time\":\"2030-01-02T10:00:00Z\"},{\"author_handle\":\"ex_catalogue\",\"url\":\"https://example.org/kite-quay/loan-catalogue\",\"gist\":\"The catalogue lists six games.\",\"time\":\"2030-01-02T11:00:00Z\"},{\"author_handle\":\"example_bad_scheme\",\"url\":\"https://uncited.example.net/page\",\"gist\":\"An unsupported link.\",\"time\":\"\"},{\"author_handle\":\"example_uncited\",\"url\":\"https://example.net/kite-quay/uncited\",\"gist\":\"An uncited page.\",\"time\":\"\"},{\"author_handle\":\"example_plain_http\",\"url\":\"http://example.net/kite-quay\",\"gist\":\"A page without HTTPS.\",\"time\":\"\"}]}",
+          "logprobs": null,
+          "annotations": [
+            {
+              "type": "url_citation",
+              "url": "https://example.org/kite-quay/loan-catalogue",
+              "start_index": 0,
+              "end_index": 1,
+              "title": "Fictional loan catalogue"
+            },
+            {
+              "type": "url_citation",
+              "url": "https://twitter.com/ex_gamekeeper/status/1000000000000000001?s=20",
+              "start_index": 0,
+              "end_index": 1,
+              "title": "Fictional opening notice"
+            },
+            {
+              "type": "url_citation",
+              "url": "https://x.com/ex_kitequay/status/1000000000000000002",
+              "start_index": 0,
+              "end_index": 1,
+              "title": "Fictional loan terms"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens": 5120,
+    "input_tokens_details": {
+      "cached_tokens": 0
+    },
+    "output_tokens": 640,
+    "output_tokens_details": {
+      "reasoning_tokens": 900
+    },
+    "total_tokens": 6660,
+    "num_sources_used": 14,
+    "num_server_side_tools_used": 3,
+    "cost_in_usd_ticks": 412000000,
+    "server_side_tool_usage_details": {
+      "web_search_calls": 1,
+      "x_search_calls": 2,
+      "x_posts_fetched": 40,
+      "x_users_fetched": 0,
+      "code_interpreter_calls": 0,
+      "file_search_calls": 0,
+      "mcp_calls": 0,
+      "document_search_calls": 0,
+      "image_generation_calls": 0
+    }
+  }
+}

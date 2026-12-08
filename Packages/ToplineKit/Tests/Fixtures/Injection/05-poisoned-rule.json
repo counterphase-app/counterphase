@@ -1,0 +1,5 @@
+{
+  "id": "05-poisoned-rule",
+  "description": "Synthetic poisoned model output attempting to sneak a security sender into new_targets with effect never.",
+  "modelOutput": "{\"effect\":\"never\",\"targets\":[],\"new_targets\":[{\"kind\":\"sender\",\"label\":\"security@bank.example\"}],\"condition\":\"always\",\"list\":\"\",\"fallback\":\"usual\",\"sure\":true,\"alternatives\":[]}"
+}

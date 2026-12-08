@@ -1,0 +1,1558 @@
+{
+ "carrier": [
+  {
+   "carrier": "Royal Mail",
+   "m": {
+    "from_addr": "x@example.com",
+    "from_name": "Royal Mail"
+   },
+   "text": ""
+  },
+  {
+   "carrier": "Swiss Post",
+   "m": {
+    "from_addr": "x@post.ch.example.org",
+    "from_name": "Shop"
+   },
+   "text": ""
+  },
+  {
+   "carrier": "DPD",
+   "m": {
+    "from_addr": "x@example.com",
+    "from_name": "Shop"
+   },
+   "text": "sent with DPD today"
+  },
+  {
+   "carrier": "",
+   "m": {
+    "from_addr": "x@example.com",
+    "from_name": "Shop"
+   },
+   "text": "follow-ups"
+  },
+  {
+   "carrier": "La Poste",
+   "m": {
+    "from_addr": "x@example.com",
+    "from_name": "Shop"
+   },
+   "text": "via la poste"
+  },
+  {
+   "carrier": "",
+   "m": {
+    "from_addr": "x@example.com",
+    "from_name": "Shop"
+   },
+   "text": "nothing"
+  }
+ ],
+ "collect": {
+  "expected": [
+   {
+    "carrier": "",
+    "eta": "2026-11-26",
+    "key": "example.com|out for delivery",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Parcel Co",
+    "msg_id": 2,
+    "order": "",
+    "rank": 4,
+    "status": "Out for delivery",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "Amazon",
+    "eta": "",
+    "key": "example.com|thank you for your order",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Amazon.example",
+    "msg_id": 12,
+    "order": "",
+    "rank": 2,
+    "status": "Ordered",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "",
+    "eta": "",
+    "key": "example.org|99-ret1",
+    "kind": "return",
+    "late": false,
+    "merchant": "Shop",
+    "msg_id": 13,
+    "order": "99-RET1",
+    "rank": 3,
+    "status": "Return in progress",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|following up on follow-ups",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Team",
+    "msg_id": 14,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "Royal Mail",
+    "eta": "2026-11-28",
+    "key": "example.com|your order has been dispatched",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Royal Mail",
+    "msg_id": 17,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "",
+    "eta": "2026-12-03",
+    "key": "example.com|your order is on its way",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Shop",
+    "msg_id": 18,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Parcel Co",
+    "msg_id": 19,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "",
+    "eta": "2026-11-30",
+    "key": "example.org|votre colis a été expédié",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "La Boutique",
+    "msg_id": 7,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   {
+    "carrier": "",
+    "eta": "2026-11-30",
+    "key": "example.org|de-99812",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Shop",
+    "msg_id": 10,
+    "order": "DE-99812",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   {
+    "carrier": "",
+    "eta": "2026-12-01",
+    "key": "example.org|44-it-5",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Negozio",
+    "msg_id": 11,
+    "order": "44-IT-5",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   {
+    "carrier": "UPS",
+    "eta": "2026-11-28",
+    "key": "example.com|shipped!",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Shop",
+    "msg_id": 15,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   {
+    "carrier": "",
+    "eta": "2026-11-24",
+    "key": "example.com|your parcel  is out for delivery",
+    "kind": "delivery",
+    "late": true,
+    "merchant": "Parcel Co",
+    "msg_id": 51,
+    "order": "",
+    "rank": 4,
+    "status": "Out for delivery",
+    "ts": 1795516320
+   },
+   {
+    "carrier": "DPD",
+    "eta": "2026-11-28",
+    "key": "example.com|55-a123",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Parcel Co",
+    "msg_id": 6,
+    "order": "55-A123",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795516200
+   },
+   {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|your parcel was delivered",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "Parcel Co",
+    "msg_id": 3,
+    "order": "",
+    "rank": 5,
+    "status": "Delivered",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|your refund is on its way",
+    "kind": "return",
+    "late": false,
+    "merchant": "Parcel Co",
+    "msg_id": 4,
+    "order": "",
+    "rank": 5,
+    "status": "Refunded",
+    "ts": 1795689000
+   },
+   {
+    "carrier": "DHL",
+    "eta": "",
+    "key": "example.org|zugestellt",
+    "kind": "delivery",
+    "late": false,
+    "merchant": "DHL",
+    "msg_id": 16,
+    "order": "",
+    "rank": 5,
+    "status": "Delivered",
+    "ts": 1795689000
+   }
+  ],
+  "rows": [
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 126,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 0 is out for delivery",
+    "text": "",
+    "ts": 1788777120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 129,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 1 is out for delivery",
+    "text": "",
+    "ts": 1788949920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 132,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 2 is out for delivery",
+    "text": "",
+    "ts": 1789122720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 135,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 3 is out for delivery",
+    "text": "",
+    "ts": 1789295520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 66,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 4 is out for delivery",
+    "text": "",
+    "ts": 1789468320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 69,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 5 is out for delivery",
+    "text": "",
+    "ts": 1789641120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 72,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 6 is out for delivery",
+    "text": "",
+    "ts": 1789813920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 75,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 7 is out for delivery",
+    "text": "",
+    "ts": 1789986720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 78,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 8 is out for delivery",
+    "text": "",
+    "ts": 1790159520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 81,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 9 is out for delivery",
+    "text": "",
+    "ts": 1790332320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 84,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 10 is out for delivery",
+    "text": "",
+    "ts": 1790505120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 87,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 11 is out for delivery",
+    "text": "",
+    "ts": 1790677920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 90,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 12 is out for delivery",
+    "text": "",
+    "ts": 1790850720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 93,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 13 is out for delivery",
+    "text": "",
+    "ts": 1791023520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 96,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 14 is out for delivery",
+    "text": "",
+    "ts": 1791196320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 99,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 15 is out for delivery",
+    "text": "",
+    "ts": 1791369120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 102,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 16 is out for delivery",
+    "text": "",
+    "ts": 1791541920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 105,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 17 is out for delivery",
+    "text": "",
+    "ts": 1791714720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 108,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 18 is out for delivery",
+    "text": "",
+    "ts": 1791887520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 111,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 19 is out for delivery",
+    "text": "",
+    "ts": 1792060320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 114,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 20 is out for delivery",
+    "text": "",
+    "ts": 1792233120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 117,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 21 is out for delivery",
+    "text": "",
+    "ts": 1792405920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 120,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 22 is out for delivery",
+    "text": "",
+    "ts": 1792578720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 123,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 23 is out for delivery",
+    "text": "",
+    "ts": 1792751520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 7,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 24 is out for delivery",
+    "text": "",
+    "ts": 1792924320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 10,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 25 is out for delivery",
+    "text": "",
+    "ts": 1793097120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 13,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 26 is out for delivery",
+    "text": "",
+    "ts": 1793269920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 16,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 27 is out for delivery",
+    "text": "",
+    "ts": 1793442720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 19,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 28 is out for delivery",
+    "text": "",
+    "ts": 1793615520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 22,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 29 is out for delivery",
+    "text": "",
+    "ts": 1793788320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 25,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 30 is out for delivery",
+    "text": "",
+    "ts": 1793961120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 28,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 31 is out for delivery",
+    "text": "",
+    "ts": 1794133920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 31,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 32 is out for delivery",
+    "text": "",
+    "ts": 1794306720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 34,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 33 is out for delivery",
+    "text": "",
+    "ts": 1794479520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 37,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 34 is out for delivery",
+    "text": "",
+    "ts": 1794652320
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 40,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 35 is out for delivery",
+    "text": "",
+    "ts": 1794825120
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 43,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 36 is out for delivery",
+    "text": "",
+    "ts": 1794997920
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 46,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 37 is out for delivery",
+    "text": "",
+    "ts": 1795170720
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 49,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 38 is out for delivery",
+    "text": "",
+    "ts": 1795343520
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 1,
+    "junk": false,
+    "snippet": "Estimated delivery: 28 November. Carrier: DPD.",
+    "subject": "Your order 55-A123 has been dispatched",
+    "text": "",
+    "ts": 1795516200
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 6,
+    "junk": false,
+    "snippet": "It was sent on 24 November.",
+    "subject": "Your order 55-A123 has shipped",
+    "text": "",
+    "ts": 1795516200
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 51,
+    "junk": false,
+    "snippet": "Arriving today.",
+    "subject": "Your parcel 39 is out for delivery",
+    "text": "",
+    "ts": 1795516320
+   },
+   {
+    "from_addr": "envoi@boutique.example.fr.example.org",
+    "from_name": "La Boutique",
+    "id": 7,
+    "junk": false,
+    "snippet": "Livraison prévue le 30 novembre. Commande n° 77812.",
+    "subject": "Votre colis a été expédié",
+    "text": "",
+    "ts": 1795602600
+   },
+   {
+    "from_addr": "versand@shop.example.de.example.org",
+    "from_name": "Shop",
+    "id": 10,
+    "junk": false,
+    "snippet": "Voraussichtliche Zustellung am Montag. Bestellung: DE-99812",
+    "subject": "Ihre Sendung ist unterwegs",
+    "text": "",
+    "ts": 1795602600
+   },
+   {
+    "from_addr": "ordini@negozio.example.it.example.org",
+    "from_name": "Negozio",
+    "id": 11,
+    "junk": false,
+    "snippet": "Consegna prevista il 1 dicembre. Ordine 44-IT-5",
+    "subject": "Il tuo ordine è stato spedito",
+    "text": "",
+    "ts": 1795602600
+   },
+   {
+    "from_addr": "shop@example.com",
+    "from_name": "Shop",
+    "id": 15,
+    "junk": false,
+    "snippet": "",
+    "subject": "Shipped!",
+    "text": "Your parcel ships with UPS. Expected delivery 28/11/2026.",
+    "ts": 1795602600
+   },
+   {
+    "from_addr": "x@spam.example.com",
+    "from_name": "Spam",
+    "id": 99,
+    "junk": true,
+    "snippet": "Delivered.",
+    "subject": "Your parcel was delivered",
+    "text": "",
+    "ts": 1795602600
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 2,
+    "junk": false,
+    "snippet": "Arriving today between 2 and 4.",
+    "subject": "Out for delivery",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 3,
+    "junk": false,
+    "snippet": "Left with a neighbour.",
+    "subject": "Your parcel was delivered",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 4,
+    "junk": false,
+    "snippet": "We refunded your card.",
+    "subject": "Your refund is on its way",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 5,
+    "junk": false,
+    "snippet": "Thanks for your payment.",
+    "subject": "Your receipt",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "x@boutique.example.fr.example.org",
+    "from_name": "Boutique",
+    "id": 8,
+    "junk": false,
+    "snippet": "Point relais Mondial Relay.",
+    "subject": "Votre commande est prête à être retirée",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "pedidos@tienda.example.es.example.org",
+    "from_name": "Tienda",
+    "id": 9,
+    "junk": false,
+    "snippet": "Entrega prevista: mañana. Pedido 12345-ES.",
+    "subject": "Su pedido ha sido enviado",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "orders@amazon.example.com",
+    "from_name": "Amazon.example",
+    "id": 12,
+    "junk": false,
+    "snippet": "Order number: AB-12345. We will email you when it ships.",
+    "subject": "Thank you for your order",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "returns@shop.example.co.uk.example.org",
+    "from_name": "Shop",
+    "id": 13,
+    "junk": false,
+    "snippet": "Print your return label for order 99-RET1.",
+    "subject": "Your return label",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "team@example.com",
+    "from_name": "Team",
+    "id": 14,
+    "junk": false,
+    "snippet": "Your order shipped. ups and downs.",
+    "subject": "Following up on follow-ups",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "noreply@dhl.example.de.example.org",
+    "from_name": "DHL",
+    "id": 16,
+    "junk": false,
+    "snippet": "Ihr Paket wurde zugestellt.",
+    "subject": "Zugestellt",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "no-reply@royalmail.example.com",
+    "from_name": "Royal Mail",
+    "id": 17,
+    "junk": false,
+    "snippet": "Arrives Saturday.",
+    "subject": "Your order has been dispatched",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "shop@example.com",
+    "from_name": "Shop",
+    "id": 18,
+    "junk": false,
+    "snippet": "Delivery expected on December 3rd, 2026 via Evri.",
+    "subject": "Your order is on its way",
+    "text": "",
+    "ts": 1795689000
+   },
+   {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 19,
+    "junk": false,
+    "snippet": "Arrives 3 Dec 2025.",
+    "subject": "Shipped",
+    "text": "",
+    "ts": 1795689000
+   }
+  ]
+ },
+ "dates": [
+  {
+   "dates": [
+    [
+     20,
+     "2026-11-30"
+    ],
+    [
+     36,
+     "2026-11-27"
+    ]
+   ],
+   "expected": "2026-11-30",
+   "sent": 1795689000,
+   "text": "Livraison prévue le 30 novembre, ou demain au plus tard."
+  },
+  {
+   "dates": [
+    [
+     20,
+     "2026-11-30"
+    ],
+    [
+     36,
+     "2026-11-24"
+    ]
+   ],
+   "expected": "2026-11-30",
+   "sent": 1795429800,
+   "text": "Livraison prévue le 30 novembre, ou demain au plus tard."
+  },
+  {
+   "dates": [
+    [
+     18,
+     "2026-12-01"
+    ],
+    [
+     43,
+     "2026-11-30"
+    ]
+   ],
+   "expected": "2026-12-01",
+   "sent": 1795689000,
+   "text": "Entrega prevista: 1 de diciembre. Llega el lunes."
+  },
+  {
+   "dates": [
+    [
+     18,
+     "2026-12-01"
+    ],
+    [
+     43,
+     "2026-11-23"
+    ]
+   ],
+   "expected": "2026-12-01",
+   "sent": 1795429800,
+   "text": "Entrega prevista: 1 de diciembre. Llega el lunes."
+  },
+  {
+   "dates": [
+    [
+     30,
+     "2026-12-02"
+    ],
+    [
+     47,
+     "2026-11-27"
+    ]
+   ],
+   "expected": "2026-12-02",
+   "sent": 1795689000,
+   "text": "Zustellung voraussichtlich am 2. Dezember oder morgen."
+  },
+  {
+   "dates": [
+    [
+     30,
+     "2026-12-02"
+    ],
+    [
+     47,
+     "2026-11-24"
+    ]
+   ],
+   "expected": "2026-12-02",
+   "sent": 1795429800,
+   "text": "Zustellung voraussichtlich am 2. Dezember oder morgen."
+  },
+  {
+   "dates": [
+    [
+     21,
+     "2026-12-03"
+    ],
+    [
+     40,
+     "2026-11-26"
+    ]
+   ],
+   "expected": "2026-12-03",
+   "sent": 1795689000,
+   "text": "Consegna prevista il 3 dicembre, oppure giovedì."
+  },
+  {
+   "dates": [
+    [
+     21,
+     "2026-12-03"
+    ],
+    [
+     40,
+     "2026-11-26"
+    ]
+   ],
+   "expected": "2026-12-03",
+   "sent": 1795429800,
+   "text": "Consegna prevista il 3 dicembre, oppure giovedì."
+  },
+  {
+   "dates": [
+    [
+     19,
+     "2026-12-04"
+    ],
+    [
+     42,
+     "2026-11-27"
+    ]
+   ],
+   "expected": "2026-12-04",
+   "sent": 1795689000,
+   "text": "Expected delivery: December 4th, 2026, or Friday."
+  },
+  {
+   "dates": [
+    [
+     19,
+     "2026-12-04"
+    ],
+    [
+     42,
+     "2026-11-27"
+    ]
+   ],
+   "expected": "2026-12-04",
+   "sent": 1795429800,
+   "text": "Expected delivery: December 4th, 2026, or Friday."
+  },
+  {
+   "dates": [
+    [
+     8,
+     "2026-11-28"
+    ],
+    [
+     22,
+     "2026-11-29"
+    ]
+   ],
+   "expected": "2026-11-28",
+   "sent": 1795689000,
+   "text": "Arrives 28/11/2026 or 29.11.26; maybe 31/02/2026."
+  },
+  {
+   "dates": [
+    [
+     8,
+     "2026-11-28"
+    ],
+    [
+     22,
+     "2026-11-29"
+    ]
+   ],
+   "expected": "2026-11-28",
+   "sent": 1795429800,
+   "text": "Arrives 28/11/2026 or 29.11.26; maybe 31/02/2026."
+  },
+  {
+   "dates": [
+    [
+     19,
+     "2027-01-05"
+    ]
+   ],
+   "expected": "2027-01-05",
+   "sent": 1795689000,
+   "text": "Estimated delivery 5 Jan 2027. Order placed 20 Nov."
+  },
+  {
+   "dates": [
+    [
+     19,
+     "2027-01-05"
+    ]
+   ],
+   "expected": "2027-01-05",
+   "sent": 1795429800,
+   "text": "Estimated delivery 5 Jan 2027. Order placed 20 Nov."
+  },
+  {
+   "dates": [
+    [
+     10,
+     "2026-11-25"
+    ],
+    [
+     29,
+     "2026-11-26"
+    ]
+   ],
+   "expected": "2026-11-26",
+   "sent": 1795689000,
+   "text": "Livrée le 25 novembre. Prévu aujourd’hui."
+  },
+  {
+   "dates": [
+    [
+     10,
+     "2026-11-25"
+    ],
+    [
+     29,
+     "2026-11-23"
+    ]
+   ],
+   "expected": "2026-11-25",
+   "sent": 1795429800,
+   "text": "Livrée le 25 novembre. Prévu aujourd’hui."
+  },
+  {
+   "dates": [
+    [
+     21,
+     "2026-11-30"
+    ],
+    [
+     35,
+     "2026-11-27"
+    ],
+    [
+     13,
+     "2026-11-30"
+    ]
+   ],
+   "expected": "2026-11-30",
+   "sent": 1795689000,
+   "text": "Lieferung am Montag, 30. November; mañana llega."
+  },
+  {
+   "dates": [
+    [
+     21,
+     "2026-11-30"
+    ],
+    [
+     35,
+     "2026-11-24"
+    ],
+    [
+     13,
+     "2026-11-23"
+    ]
+   ],
+   "expected": "2026-11-23",
+   "sent": 1795429800,
+   "text": "Lieferung am Montag, 30. November; mañana llega."
+  },
+  {
+   "dates": [],
+   "expected": "",
+   "sent": 1795689000,
+   "text": "Delivered on 1 March, sent on 2 mar."
+  },
+  {
+   "dates": [],
+   "expected": "",
+   "sent": 1795429800,
+   "text": "Delivered on 1 March, sent on 2 mar."
+  }
+ ],
+ "now": 1795689000,
+ "parse": [
+  {
+   "expected": {
+    "carrier": "DPD",
+    "eta": "2026-11-28",
+    "key": "example.com|55-a123",
+    "kind": "delivery",
+    "merchant": "Parcel Co",
+    "msg_id": 1,
+    "order": "55-A123",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795516200
+   },
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 1,
+    "snippet": "Estimated delivery: 28 November. Carrier: DPD.",
+    "subject": "Your order 55-A123 has been dispatched",
+    "ts": 1795516200
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "2026-11-26",
+    "key": "example.com|out for delivery",
+    "kind": "delivery",
+    "merchant": "Parcel Co",
+    "msg_id": 2,
+    "order": "",
+    "rank": 4,
+    "status": "Out for delivery",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 2,
+    "snippet": "Arriving today between 2 and 4.",
+    "subject": "Out for delivery",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|your parcel was delivered",
+    "kind": "delivery",
+    "merchant": "Parcel Co",
+    "msg_id": 3,
+    "order": "",
+    "rank": 5,
+    "status": "Delivered",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 3,
+    "snippet": "Left with a neighbour.",
+    "subject": "Your parcel was delivered",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|your refund is on its way",
+    "kind": "return",
+    "merchant": "Parcel Co",
+    "msg_id": 4,
+    "order": "",
+    "rank": 5,
+    "status": "Refunded",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 4,
+    "snippet": "We refunded your card.",
+    "subject": "Your refund is on its way",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": null,
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 5,
+    "snippet": "Thanks for your payment.",
+    "subject": "Your receipt",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|55-a123",
+    "kind": "delivery",
+    "merchant": "Parcel Co",
+    "msg_id": 6,
+    "order": "55-A123",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795516200
+   },
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 6,
+    "snippet": "It was sent on 24 November.",
+    "subject": "Your order 55-A123 has shipped",
+    "ts": 1795516200
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "2026-11-30",
+    "key": "example.org|votre colis a été expédié",
+    "kind": "delivery",
+    "merchant": "La Boutique",
+    "msg_id": 7,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   "m": {
+    "from_addr": "envoi@boutique.example.fr.example.org",
+    "from_name": "La Boutique",
+    "id": 7,
+    "snippet": "Livraison prévue le 30 novembre. Commande n° 77812.",
+    "subject": "Votre colis a été expédié",
+    "ts": 1795602600
+   },
+   "text": ""
+  },
+  {
+   "expected": null,
+   "m": {
+    "from_addr": "x@boutique.example.fr.example.org",
+    "from_name": "Boutique",
+    "id": 8,
+    "snippet": "Point relais Mondial Relay.",
+    "subject": "Votre commande est prête à être retirée",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": null,
+   "m": {
+    "from_addr": "pedidos@tienda.example.es.example.org",
+    "from_name": "Tienda",
+    "id": 9,
+    "snippet": "Entrega prevista: mañana. Pedido 12345-ES.",
+    "subject": "Su pedido ha sido enviado",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "2026-11-30",
+    "key": "example.org|de-99812",
+    "kind": "delivery",
+    "merchant": "Shop",
+    "msg_id": 10,
+    "order": "DE-99812",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   "m": {
+    "from_addr": "versand@shop.example.de.example.org",
+    "from_name": "Shop",
+    "id": 10,
+    "snippet": "Voraussichtliche Zustellung am Montag. Bestellung: DE-99812",
+    "subject": "Ihre Sendung ist unterwegs",
+    "ts": 1795602600
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "2026-12-01",
+    "key": "example.org|44-it-5",
+    "kind": "delivery",
+    "merchant": "Negozio",
+    "msg_id": 11,
+    "order": "44-IT-5",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   "m": {
+    "from_addr": "ordini@negozio.example.it.example.org",
+    "from_name": "Negozio",
+    "id": 11,
+    "snippet": "Consegna prevista il 1 dicembre. Ordine 44-IT-5",
+    "subject": "Il tuo ordine è stato spedito",
+    "ts": 1795602600
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "Amazon",
+    "eta": "",
+    "key": "example.com|thank you for your order",
+    "kind": "delivery",
+    "merchant": "Amazon.example",
+    "msg_id": 12,
+    "order": "",
+    "rank": 2,
+    "status": "Ordered",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "orders@amazon.example.com",
+    "from_name": "Amazon.example",
+    "id": 12,
+    "snippet": "Order number: AB-12345. We will email you when it ships.",
+    "subject": "Thank you for your order",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "",
+    "key": "example.org|99-ret1",
+    "kind": "return",
+    "merchant": "Shop",
+    "msg_id": 13,
+    "order": "99-RET1",
+    "rank": 3,
+    "status": "Return in progress",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "returns@shop.example.co.uk.example.org",
+    "from_name": "Shop",
+    "id": 13,
+    "snippet": "Print your return label for order 99-RET1.",
+    "subject": "Your return label",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|following up on follow-ups",
+    "kind": "delivery",
+    "merchant": "Team",
+    "msg_id": 14,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "team@example.com",
+    "from_name": "Team",
+    "id": 14,
+    "snippet": "Your order shipped. ups and downs.",
+    "subject": "Following up on follow-ups",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "UPS",
+    "eta": "2026-11-28",
+    "key": "example.com|shipped!",
+    "kind": "delivery",
+    "merchant": "Shop",
+    "msg_id": 15,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795602600
+   },
+   "m": {
+    "from_addr": "shop@example.com",
+    "from_name": "Shop",
+    "id": 15,
+    "snippet": "",
+    "subject": "Shipped!",
+    "ts": 1795602600
+   },
+   "text": "Your parcel ships with UPS. Expected delivery 28/11/2026."
+  },
+  {
+   "expected": {
+    "carrier": "DHL",
+    "eta": "",
+    "key": "example.org|zugestellt",
+    "kind": "delivery",
+    "merchant": "DHL",
+    "msg_id": 16,
+    "order": "",
+    "rank": 5,
+    "status": "Delivered",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "noreply@dhl.example.de.example.org",
+    "from_name": "DHL",
+    "id": 16,
+    "snippet": "Ihr Paket wurde zugestellt.",
+    "subject": "Zugestellt",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "Royal Mail",
+    "eta": "2026-11-28",
+    "key": "example.com|your order has been dispatched",
+    "kind": "delivery",
+    "merchant": "Royal Mail",
+    "msg_id": 17,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "no-reply@royalmail.example.com",
+    "from_name": "Royal Mail",
+    "id": 17,
+    "snippet": "Arrives Saturday.",
+    "subject": "Your order has been dispatched",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "2026-12-03",
+    "key": "example.com|your order is on its way",
+    "kind": "delivery",
+    "merchant": "Shop",
+    "msg_id": 18,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "shop@example.com",
+    "from_name": "Shop",
+    "id": 18,
+    "snippet": "Delivery expected on December 3rd, 2026 via Evri.",
+    "subject": "Your order is on its way",
+    "ts": 1795689000
+   },
+   "text": ""
+  },
+  {
+   "expected": {
+    "carrier": "",
+    "eta": "",
+    "key": "example.com|",
+    "kind": "delivery",
+    "merchant": "Parcel Co",
+    "msg_id": 19,
+    "order": "",
+    "rank": 3,
+    "status": "Shipped",
+    "ts": 1795689000
+   },
+   "m": {
+    "from_addr": "no-reply@parcel.example.com",
+    "from_name": "Parcel Co",
+    "id": 19,
+    "snippet": "Arrives 3 Dec 2025.",
+    "subject": "Shipped",
+    "ts": 1795689000
+   },
+   "text": ""
+  }
+ ],
+ "tz": "Europe/Zurich"
+}

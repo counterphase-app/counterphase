@@ -1,0 +1,10 @@
+// Sparkle 2 updates (docs/distribution.md → Updates). Committed; holds no secrets: the private EdDSA key stays in the
+// login Keychain (and a copy in a password manager), never here.
+
+// Where the app looks for updates. The one setting to change when the domain is decided: the release script derives
+// the site's address (downloads, the /download link) from it. xcconfig reads "//" as a comment, hence "/$()/".
+SPARKLE_FEED_URL = https:/$()/counterphase.app/appcast.xml
+
+// The EdDSA public key that update archives must be signed with. `make sparkle-keys` writes it; empty means this
+// build does not check for updates (and `make release` refuses to ship it).
+SPARKLE_PUBLIC_ED_KEY = nfyRqYbQp1uyGmzj4NT3MY59UVsnpC6XDNZVG/$()/flGA=

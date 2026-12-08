@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""counterphase-post: hand a post to Counterphase (counterphase.post/1). Python 3.8+, standard library only.
+
+  counterphase-post doctor                  check the setup, change nothing
+  counterphase-post submit [--file F]       validate, sign and drop one post (JSON on stdin, or F)
+  counterphase-post status <id>             what Counterphase did with a post (queued, accepted, held, expired, rejected)
+  counterphase-post feedback [--since ISO]  what the user said about your posts (useful, not_useful, muted, dismissed, answered)
+
+Environment:
+  COUNTERPHASE_AGENT      your agent id from Settings → Agents → Personal agents (e.g. hermes)
+  COUNTERPHASE_AGENT_KEY  the 64-hex-character key shown once at pairing (never print or log it)
+  COUNTERPHASE_AGENT_KEY_FILE
+                       instead of COUNTERPHASE_AGENT_KEY: a file holding only the key, readable by you alone (chmod 600)
+  COUNTERPHASE_POSTS      the posts folder Counterphase reads (posts are written to $COUNTERPHASE_POSTS/<agent>/)
+  COUNTERPHASE_OUT        optional: the counterphase-out folder Counterphase writes receipts to
+
+The ANTIPHASE_* names from before the rename still work when the COUNTERPHASE_* one is not set.
+
+Output is one JSON object on stdout. Exit status 0 on success, 1 on a problem, 2 on bad usage.
+"""
+
+import base64
+import datetime as _dt
+import hashlib
+import hmac
+import json
+import os
+import re
+import sys
+import tempfile
+
+SCHEMA_ID = "counterphase.post/1"
+# The same format under the app's former name (Antiphase, until 2 December 2026): accepted and rewritten to SCHEMA_ID.
+LEGACY_SCHEMA_IDS = ("antiphase.post/1",)
+MAX_BYTES = 65536
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def out(obj, code=0):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False, indent=2) + "\n")
+    sys.exit(code)
+
+
+def fail(message, **extra):
+    out(dict({"ok": False, "error": message}, **extra), 1)
+
+
+# ---- canonical bytes and signature ---------------------------------------------------------------------------------
+
+def _no_floats(value, path="$"):
+    if isinstance(value, bool) or value is None or isinstance(value, (int, str)):
+        return
+    if isinstance(value, float):
+        raise ValueError("%s: numbers must be integers" % path)
+    if isinstance(value, list):
+        for i, v in enumerate(value):
+            _no_floats(v, "%s[%d]" % (path, i))
+        return
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _no_floats(v, "%s.%s" % (path, k))
+        return
+    raise ValueError("%s: unsupported value" % path)
+
+
+def canonical(post):
+    """The bytes a signature covers: the post without `sig`, keys sorted, no whitespace, UTF-8, non-ASCII literal."""
+    body = {k: v for k, v in post.items() if k != "sig"}
+    _no_floats(body)
+    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def key_bytes(hex_key):
+    k = (hex_key or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", k):
+        raise ValueError("COUNTERPHASE_AGENT_KEY is not 64 hex characters")
+    return bytes.fromhex(k)
+
+
+def sign(post, hex_key):
+    mac = hmac.new(key_bytes(hex_key), canonical(post), hashlib.sha256).digest()
+    return base64.b64encode(mac).decode("ascii")
+
+
+# ---- validation against post.schema.json (the subset it uses) ------------------------------------------------------
+
+def load_schema():
+    with open(os.path.join(HERE, "post.schema.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _type_ok(value, t):
+    return {
+        "object": isinstance(value, dict),
+        "array": isinstance(value, list),
+        "string": isinstance(value, str),
+        "integer": isinstance(value, int) and not isinstance(value, bool),
+        "boolean": isinstance(value, bool),
+    }.get(t, True)
+
+
+def validate(value, schema, path="$"):
+    """Errors for `value` against a JSON Schema using: type, const, enum, required, properties,
+    additionalProperties, minProperties, items, minItems, maxItems, minLength, maxLength, pattern, allOf, if/then."""
+    errors = []
+    if "type" in schema and not _type_ok(value, schema["type"]):
+        return ["%s: expected %s" % (path, schema["type"])]
+    if "const" in schema and value != schema["const"]:
+        errors.append("%s: must be %s" % (path, json.dumps(schema["const"])))
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append("%s: must be one of %s" % (path, ", ".join(map(str, schema["enum"]))))
+    if isinstance(value, str):
+        n = len(value)  # code points, as in the schema
+        if "minLength" in schema and n < schema["minLength"]:
+            errors.append("%s: shorter than %d" % (path, schema["minLength"]))
+        if "maxLength" in schema and n > schema["maxLength"]:
+            errors.append("%s: longer than %d characters (%d)" % (path, schema["maxLength"], n))
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errors.append("%s: does not match %s" % (path, schema["pattern"]))
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            errors.append("%s: fewer than %d" % (path, schema["minItems"]))
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            errors.append("%s: more than %d" % (path, schema["maxItems"]))
+        if "items" in schema:
+            for i, v in enumerate(value):
+                errors += validate(v, schema["items"], "%s[%d]" % (path, i))
+    if isinstance(value, dict):
+        for r in schema.get("required", []):
+            if r not in value:
+                errors.append("%s: missing %s" % (path, r))
+        props = schema.get("properties", {})
+        if "minProperties" in schema and len(value) < schema["minProperties"]:
+            errors.append("%s: needs at least %d field(s)" % (path, schema["minProperties"]))
+        for k, v in value.items():
+            if k in props:
+                errors += validate(v, props[k], "%s.%s" % (path, k))
+            elif schema.get("additionalProperties") is False:
+                errors.append("%s: unknown field %s" % (path, k))
+    for sub in schema.get("allOf", []):
+        if "if" in sub:
+            if not validate(value, sub["if"], path):
+                errors += validate(value, sub.get("then", {}), path)
+        else:
+            errors += validate(value, sub, path)
+    return errors
+
+
+def extra_checks(post):
+    errors = []
+    keys = [i.get("key") for i in post.get("items", []) if isinstance(i, dict)]
+    if len(keys) != len(set(keys)):
+        errors.append("$.items: keys must be unique within a post")
+    ids = [o.get("id") for o in post.get("options", []) if isinstance(o, dict)]
+    if len(ids) != len(set(ids)):
+        errors.append("$.options: ids must be unique")
+    return errors
+
+
+# ---- environment ---------------------------------------------------------------------------------------------------
+
+def agent_key(required=True):
+    """The key from COUNTERPHASE_AGENT_KEY, else from the file named by COUNTERPHASE_AGENT_KEY_FILE (owner-only, chmod 600).
+    Never printed. Returns "" when neither is set and the key is not required."""
+    key = getenv("COUNTERPHASE_AGENT_KEY").strip()
+    if key:
+        return key
+    path = getenv("COUNTERPHASE_AGENT_KEY_FILE").strip()
+    if not path:
+        if required:
+            fail("COUNTERPHASE_AGENT_KEY or COUNTERPHASE_AGENT_KEY_FILE is not set", hint="Run: counterphase-post doctor")
+        return ""
+    try:
+        st = os.stat(path)
+        if st.st_mode & 0o077:
+            raise ValueError("COUNTERPHASE_AGENT_KEY_FILE is readable by others; run chmod 600 on it")
+        with open(path, encoding="ascii") as f:
+            return f.read().strip()
+    except OSError as e:
+        raise ValueError("COUNTERPHASE_AGENT_KEY_FILE cannot be read: %s" % e.strerror)
+    except UnicodeDecodeError:
+        raise ValueError("COUNTERPHASE_AGENT_KEY_FILE does not hold a hex key")
+
+
+def getenv(name):
+    """COUNTERPHASE_<X>, or ANTIPHASE_<X> from before the rename when the new one is not set."""
+    v = os.environ.get(name, "")
+    if not v.strip() and name.startswith("COUNTERPHASE_"):
+        v = os.environ.get("ANTIPHASE_" + name[len("COUNTERPHASE_"):], "")
+    return v
+
+
+def env(name, required=True):
+    v = getenv(name).strip()
+    if required and not v:
+        fail("%s is not set" % name, hint="Run: counterphase-post doctor")
+    return v
+
+
+def now_iso():
+    return _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def atomic_write(path, data):
+    """A private (0600) temporary file in the same folder, written, synced and closed, then renamed into place."""
+    folder = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".part", dir=folder)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+# ---- commands ------------------------------------------------------------------------------------------------------
+
+def cmd_doctor(_args):
+    checks = []
+
+    def check(name, ok, detail):
+        checks.append({"check": name, "ok": bool(ok), "detail": detail})
+
+    check("python", sys.version_info >= (3, 8), "Python %d.%d" % sys.version_info[:2])
+    agent = getenv("COUNTERPHASE_AGENT").strip()
+    check("COUNTERPHASE_AGENT", re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", agent or ""), agent or "not set")
+    source = "COUNTERPHASE_AGENT_KEY" if getenv("COUNTERPHASE_AGENT_KEY").strip() else "COUNTERPHASE_AGENT_KEY_FILE"
+    try:
+        key = agent_key(required=False)
+        if not key:
+            check("COUNTERPHASE_AGENT_KEY", False, "not set (COUNTERPHASE_AGENT_KEY or COUNTERPHASE_AGENT_KEY_FILE)")
+        else:
+            key_bytes(key)
+            check("COUNTERPHASE_AGENT_KEY", True, "set from %s (64 hex characters; not shown)" % source)
+    except ValueError as e:
+        check("COUNTERPHASE_AGENT_KEY", False, str(e))
+    posts = getenv("COUNTERPHASE_POSTS").strip()
+    if posts and agent:
+        folder = os.path.join(posts, agent)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=".doctor-", dir=folder)
+            os.close(fd)
+            os.unlink(tmp)
+            check("COUNTERPHASE_POSTS", True, "can write to %s" % folder)
+        except OSError as e:
+            check("COUNTERPHASE_POSTS", False, "cannot write to %s: %s" % (folder, e.strerror))
+    else:
+        check("COUNTERPHASE_POSTS", False, "not set" if not posts else "needs COUNTERPHASE_AGENT")
+    try:
+        load_schema()
+        check("schema", True, "post.schema.json found beside this script")
+    except (OSError, ValueError):
+        check("schema", False, "post.schema.json is missing beside this script")
+    out_dir = getenv("COUNTERPHASE_OUT").strip()
+    if out_dir and agent:
+        status = os.path.join(out_dir, agent, "status.json")
+        if os.path.exists(status):
+            try:
+                with open(status, encoding="utf-8") as f:
+                    s = json.load(f)
+                check("COUNTERPHASE_OUT", True, "receipts from Counterphase %s; %s posts left today" % (
+                    s.get("app_version", "?"), s.get("budget", {}).get("remaining_today", "?")))
+                if s.get("revoked"):
+                    check("paired", False, "this agent was revoked in Counterphase; posts are ignored")
+            except (OSError, ValueError):
+                check("COUNTERPHASE_OUT", False, "status.json could not be read")
+        else:
+            check("COUNTERPHASE_OUT", True, "no receipt yet (Counterphase writes one after its first scan)")
+    else:
+        check("COUNTERPHASE_OUT", True, "not set (optional; needed for status and feedback)")
+    ok = all(c["ok"] for c in checks)
+    out({"ok": ok, "checks": checks}, 0 if ok else 1)
+
+
+def read_input(args):
+    if "--file" in args:
+        i = args.index("--file")
+        if i + 1 >= len(args):
+            out({"ok": False, "error": "--file needs a path"}, 2)
+        with open(args[i + 1], "rb") as f:
+            return f.read()
+    return sys.stdin.buffer.read()
+
+
+def cmd_submit(args):
+    agent = env("COUNTERPHASE_AGENT")
+    try:
+        key = agent_key()
+    except ValueError as e:
+        fail(str(e), hint="Run: counterphase-post doctor")
+    posts = env("COUNTERPHASE_POSTS")
+    raw = read_input(args)
+    try:
+        post = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as e:
+        fail("not valid JSON: %s" % e)
+    if not isinstance(post, dict):
+        fail("a post is one JSON object")
+    post.pop("sig", None)
+    post.setdefault("schema", SCHEMA_ID)
+    if post.get("schema") in LEGACY_SCHEMA_IDS:
+        post["schema"] = SCHEMA_ID
+    post.setdefault("agent", agent)
+    post.setdefault("ts", now_iso())
+    if post.get("agent") != agent:
+        fail("agent %r does not match COUNTERPHASE_AGENT %r" % (post.get("agent"), agent))
+    if "id" not in post:
+        # Deterministic: the same content retried gets the same id, so Counterphase imports it once.
+        post["id"] = "p-" + hashlib.sha256(canonical(post)).hexdigest()[:24]
+    errors = validate(post, load_schema()) + extra_checks(post)
+    try:
+        post["sig"] = sign(post, key)
+    except ValueError as e:
+        errors.append(str(e))
+    if errors:
+        fail("the post does not match counterphase.post/1", errors=errors[:20])
+    data = json.dumps(post, ensure_ascii=False, sort_keys=True, indent=1).encode("utf-8") + b"\n"
+    if len(data) > MAX_BYTES:
+        fail("the post is %d bytes; at most %d" % (len(data), MAX_BYTES))
+    folder = os.path.join(posts, agent)
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, post["id"] + ".json")
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            existing = f.read()
+        try:
+            same = canonical(json.loads(existing.decode("utf-8"))) == canonical(post)
+        except ValueError:
+            same = False
+        if same:
+            out({"ok": True, "id": post["id"], "path": path, "note": "already submitted; nothing written"})
+        fail("id %s is already used for a different post; choose a new id" % post["id"], id=post["id"])
+    atomic_write(path, data)
+    out({"ok": True, "id": post["id"], "path": path, "status": "queued",
+         "note": "Counterphase imports it on its next scan (about every two minutes while awake). Check with: counterphase-post status %s" % post["id"]})
+
+
+def read_status(agent):
+    out_dir = getenv("COUNTERPHASE_OUT").strip()
+    if not out_dir:
+        return None
+    try:
+        with open(os.path.join(out_dir, agent, "status.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def cmd_status(args):
+    if not args:
+        out({"ok": False, "error": "usage: counterphase-post status <id>"}, 2)
+    post_id = args[0]
+    agent = env("COUNTERPHASE_AGENT")
+    posts = getenv("COUNTERPHASE_POSTS").strip()
+    status = read_status(agent)
+    if status:
+        for p in status.get("posts", []):
+            if p.get("id") == post_id or p.get("id", "").startswith(post_id + "#"):
+                res = {"ok": True, "id": post_id, "status": p.get("status"), "budget": status.get("budget")}
+                if p.get("reason"):
+                    res["reason"] = p["reason"]
+                if p.get("superseded"):
+                    res["superseded"] = True
+                out(res)
+    queued = posts and os.path.exists(os.path.join(posts, agent, post_id + ".json"))
+    if queued:
+        out({"ok": True, "id": post_id, "status": "queued",
+             "note": "written, not yet imported (Counterphase may be asleep or the folder not yet synced)"})
+    out({"ok": False, "id": post_id, "status": "unknown",
+         "note": "no such post in the posts folder or the receipts" + ("" if status else "; COUNTERPHASE_OUT has no status.json yet")}, 1)
+
+
+def cmd_feedback(args):
+    agent = env("COUNTERPHASE_AGENT")
+    out_dir = env("COUNTERPHASE_OUT")
+    since = None
+    if "--since" in args:
+        i = args.index("--since")
+        since = args[i + 1] if i + 1 < len(args) else None
+    events = []
+    try:
+        with open(os.path.join(out_dir, agent, "feedback.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if since and e.get("ts", "") < since:
+                    continue
+                events.append(e)
+    except OSError:
+        pass
+    muted = sorted({e["series"] for e in events if e.get("event") == "muted" and e.get("series")})
+    out({"ok": True, "events": events, "muted_series": muted})
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
+        sys.stdout.write(__doc__)
+        sys.exit(0 if len(argv) >= 2 else 2)
+    cmd, args = argv[1], argv[2:]
+    commands = {"doctor": cmd_doctor, "submit": cmd_submit, "status": cmd_status, "feedback": cmd_feedback}
+    if cmd not in commands:
+        out({"ok": False, "error": "unknown command %s" % cmd}, 2)
+    commands[cmd](args)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

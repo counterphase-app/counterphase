@@ -1,0 +1,22 @@
+{
+  "schema": "counterphase.post/1",
+  "agent": "hermes",
+  "id": "parcel-hose-delay-1",
+  "kind": "alert",
+  "title": "Garden hose delivery moved to tomorrow",
+  "ts": "2026-12-02T09:12:00Z",
+  "expires": "2026-12-04T00:00:00Z",
+  "items": [
+    {
+      "key": "parcel-EX123456789",
+      "title": "Garden hose delivery moved to tomorrow, 9:00–13:00",
+      "gist": "The courier reports a missed sort; nobody needs to be home, it can go in the safe place.",
+      "source": "web",
+      "from": "Example Couriers",
+      "ref": { "url": "https://track.example.com/parcel/EX123456789" },
+      "due": "2026-12-03T13:00:00Z",
+      "suggest": "none",
+      "why": "the delivery window changed"
+    }
+  ]
+}

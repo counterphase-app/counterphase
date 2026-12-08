@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keys Xcode cannot generate from INFOPLIST_KEY_ settings; Xcode merges them with the generated ones. Sparkle 2
+     (docs/distribution.md → Updates): the feed and public key come from Config/Sparkle.xcconfig. The Microsoft client id
+     ("Sign in with Microsoft", docs/outlook-oauth.md) comes from the untracked Config/Secrets.xcconfig; empty without it.
+     Podcast player (docs/proposals/2026-12-07-podcast-player-fable.md §5): NSAllowsArbitraryLoadsForMedia lets AVPlayer
+     stream a show that serves audio over http only, after https was tried; it covers media and nothing else.
+     Voice dictation (8 December 2026): macOS asks for the microphone and speech recognition only after the first click
+     on a microphone button, never at launch. -->
+<plist version="1.0">
+<dict>
+	<key>CounterphaseMicrosoftClientID</key>
+	<string>$(COUNTERPHASE_MS_CLIENT_ID)</string>
+	<key>SUFeedURL</key>
+	<string>$(SPARKLE_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(SPARKLE_PUBLIC_ED_KEY)</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Counterphase listens only while you click the microphone button. Audio is transcribed on this Mac and never leaves it.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Counterphase turns what you say into text only while you click the microphone button. Audio is transcribed on this Mac and never leaves it.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoadsForMedia</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

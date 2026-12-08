@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and discussion
+    url: https://github.com/counterphase-app/counterphase/discussions
+    about: Ask a question, share how you use Counterphase, or talk through a larger idea before opening an issue.
+  - name: Report a security problem
+    url: https://github.com/counterphase-app/counterphase/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue.

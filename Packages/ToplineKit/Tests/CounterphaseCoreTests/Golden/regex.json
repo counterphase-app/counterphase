@@ -1,0 +1,624 @@
+{
+ "cases": [
+  {
+   "flags": "i",
+   "pattern": "\\blivr[ée]e?\\b",
+   "spans": [
+    [
+     0,
+     6
+    ]
+   ],
+   "text": "Livrée"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\blivr[ée]e?\\b",
+   "spans": [],
+   "text": "livréex"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\blivr[ée]e?\\b",
+   "spans": [
+    [
+     5,
+     11
+    ]
+   ],
+   "text": "café-livrée"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\blivr[ée]e?\\b",
+   "spans": [
+    [
+     0,
+     6
+    ]
+   ],
+   "text": "LIVRÉE!"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\blivr[ée]e?\\b",
+   "spans": [],
+   "text": "xlivrée"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\blivr[ée]e?\\b",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "text": "livrée"
+  },
+  {
+   "flags": "",
+   "pattern": "\\blivre\\b",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "text": "livrée"
+  },
+  {
+   "flags": "",
+   "pattern": "\\blivre\\b",
+   "spans": [],
+   "text": "livre_e"
+  },
+  {
+   "flags": "",
+   "pattern": "\\blivre\\b",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "text": "livre-e"
+  },
+  {
+   "flags": "",
+   "pattern": "\\blivre\\b",
+   "spans": [],
+   "text": "livre²"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\b(été|ete)\\b",
+   "spans": [
+    [
+     0,
+     3,
+     "ÉTÉ"
+    ]
+   ],
+   "text": "ÉTÉ"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\b(été|ete)\\b",
+   "spans": [
+    [
+     0,
+     3,
+     "Été"
+    ]
+   ],
+   "text": "Été"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\b(été|ete)\\b",
+   "spans": [
+    [
+     4,
+     7,
+     "été"
+    ]
+   ],
+   "text": "cet été-là"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\b(été|ete)\\b",
+   "spans": [],
+   "text": "été"
+  },
+  {
+   "flags": "i",
+   "pattern": "strasse|straße",
+   "spans": [
+    [
+     0,
+     7
+    ]
+   ],
+   "text": "STRASSE"
+  },
+  {
+   "flags": "i",
+   "pattern": "strasse|straße",
+   "spans": [
+    [
+     0,
+     6
+    ]
+   ],
+   "text": "Straße"
+  },
+  {
+   "flags": "i",
+   "pattern": "strasse|straße",
+   "spans": [
+    [
+     0,
+     6
+    ]
+   ],
+   "text": "STRAẞE"
+  },
+  {
+   "flags": "i",
+   "pattern": "straße",
+   "spans": [],
+   "text": "STRASSE"
+  },
+  {
+   "flags": "i",
+   "pattern": "straße",
+   "spans": [],
+   "text": "strasse"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\bkelvin\\b",
+   "spans": [
+    [
+     0,
+     6
+    ]
+   ],
+   "text": "KELVIN"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\bkelvin\\b",
+   "spans": [
+    [
+     0,
+     6
+    ]
+   ],
+   "text": "KELVIN"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\bpost\\b",
+   "spans": [],
+   "text": "ſT"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\bpost\\b",
+   "spans": [
+    [
+     0,
+     4
+    ]
+   ],
+   "text": "Poſt"
+  },
+  {
+   "flags": "i",
+   "pattern": "\\bpost\\b",
+   "spans": [
+    [
+     0,
+     4
+    ]
+   ],
+   "text": "POST"
+  },
+  {
+   "flags": "",
+   "pattern": "\\w+",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "text": "a_b²c"
+  },
+  {
+   "flags": "",
+   "pattern": "\\w+",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "text": "naïve"
+  },
+  {
+   "flags": "",
+   "pattern": "\\w+",
+   "spans": [
+    [
+     0,
+     1
+    ]
+   ],
+   "text": "é"
+  },
+  {
+   "flags": "",
+   "pattern": "\\w+",
+   "spans": [
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "text": "x‍y"
+  },
+  {
+   "flags": "",
+   "pattern": "\\w+",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     7
+    ]
+   ],
+   "text": "٣٤٥ abc"
+  },
+  {
+   "flags": "",
+   "pattern": "\\w+",
+   "spans": [
+    [
+     0,
+     5
+    ]
+   ],
+   "text": "ǅemal"
+  },
+  {
+   "flags": "",
+   "pattern": "\\s+",
+   "spans": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "text": "a\u001cb c d​e"
+  },
+  {
+   "flags": "",
+   "pattern": "\\s+",
+   "spans": [
+    [
+     1,
+     2
+    ]
+   ],
+   "text": "ab"
+  },
+  {
+   "flags": "",
+   "pattern": "\\s+",
+   "spans": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "text": "a\u000bb\fc"
+  },
+  {
+   "flags": "",
+   "pattern": "[^\\W\\d_]+",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "text": "Zoë2_x"
+  },
+  {
+   "flags": "",
+   "pattern": "[^\\W\\d_]+",
+   "spans": [
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "text": "O'Brien"
+  },
+  {
+   "flags": "",
+   "pattern": "[^\\W\\d_]+",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     11
+    ]
+   ],
+   "text": "Ünal-Öztürk"
+  },
+  {
+   "flags": "",
+   "pattern": "a.c",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ],
+   "text": "a\rc"
+  },
+  {
+   "flags": "",
+   "pattern": "a.c",
+   "spans": [],
+   "text": "a\nc"
+  },
+  {
+   "flags": "",
+   "pattern": "a.c",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ],
+   "text": "a c"
+  },
+  {
+   "flags": "",
+   "pattern": "a.c",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ],
+   "text": "ac"
+  },
+  {
+   "flags": "",
+   "pattern": "(?m)^x.*$",
+   "spans": [
+    [
+     0,
+     3
+    ],
+    [
+     4,
+     8
+    ],
+    [
+     9,
+     11
+    ]
+   ],
+   "text": "x1\r\nx2\ry\nx3"
+  },
+  {
+   "flags": "",
+   "pattern": "end$",
+   "spans": [
+    [
+     4,
+     7
+    ]
+   ],
+   "text": "the end\n"
+  },
+  {
+   "flags": "",
+   "pattern": "end$",
+   "spans": [],
+   "text": "the end\r\n"
+  },
+  {
+   "flags": "",
+   "pattern": "end$",
+   "spans": [
+    [
+     4,
+     7
+    ]
+   ],
+   "text": "the end"
+  },
+  {
+   "flags": "",
+   "pattern": "(?<!\\d)\\d{1,2}h\\b",
+   "spans": [
+    [
+     0,
+     3
+    ]
+   ],
+   "text": "17h"
+  },
+  {
+   "flags": "",
+   "pattern": "(?<!\\d)\\d{1,2}h\\b",
+   "spans": [],
+   "text": "117h"
+  },
+  {
+   "flags": "",
+   "pattern": "(?<!\\d)\\d{1,2}h\\b",
+   "spans": [],
+   "text": "9h30"
+  },
+  {
+   "flags": "",
+   "pattern": "(?<!\\d)\\d{1,2}h\\b",
+   "spans": [
+    [
+     0,
+     2
+    ]
+   ],
+   "text": "٩h"
+  },
+  {
+   "flags": "",
+   "pattern": "(?is)<(style|script)\\b.*?(</\\1>|$)",
+   "spans": [
+    [
+     0,
+     18,
+     "style",
+     "</style>"
+    ],
+    [
+     19,
+     30,
+     "SCRIPT",
+     ""
+    ]
+   ],
+   "text": "<style>p{}</style>x<SCRIPT a>y"
+  },
+  {
+   "flags": "",
+   "pattern": "(?is)<(style|script)\\b.*?(</\\1>|$)",
+   "spans": [
+    [
+     0,
+     11,
+     "style",
+     ""
+    ]
+   ],
+   "text": "<style>\ncut"
+  },
+  {
+   "flags": "",
+   "pattern": "\\b(lundi|lunes|montag|lunedi|monday)\\b",
+   "spans": [
+    [
+     0,
+     5,
+     "lundi"
+    ]
+   ],
+   "text": "lundi 30"
+  },
+  {
+   "flags": "",
+   "pattern": "\\b(lundi|lunes|montag|lunedi|monday)\\b",
+   "spans": [
+    [
+     3,
+     8,
+     "lunes"
+    ]
+   ],
+   "text": "el lunes"
+  },
+  {
+   "flags": "",
+   "pattern": "\\b(lundi|lunes|montag|lunedi|monday)\\b",
+   "spans": [
+    [
+     3,
+     9,
+     "montag"
+    ]
+   ],
+   "text": "am montag"
+  },
+  {
+   "flags": "",
+   "pattern": "\\b(lundi|lunes|montag|lunedi|monday)\\b",
+   "spans": [],
+   "text": "lunedì"
+  },
+  {
+   "flags": "",
+   "pattern": "\\b(lundi|lunes|montag|lunedi|monday)\\b",
+   "spans": [
+    [
+     0,
+     6,
+     "monday"
+    ]
+   ],
+   "text": "monday"
+  },
+  {
+   "flags": "",
+   "pattern": "[A-ZÀ-Þ][\\w]*",
+   "spans": [
+    [
+     0,
+     4
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     11,
+     13
+    ],
+    [
+     14,
+     17
+    ]
+   ],
+   "text": "Éric Ñandú ×x Þór ßeta"
+  }
+ ]
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Counterphase</title>
+  <meta name="description" content="What Counterphase keeps on your Mac, what leaves it and how it treats untrusted text.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Privacy · Counterphase">
+  <meta property="og:description" content="What Counterphase keeps on your Mac, what leaves it and how it treats untrusted text.">
+  <meta property="og:url" content="https://counterphase.app/privacy.html">
+  <meta property="og:image" content="https://counterphase.app/img/brief.webp">
+  <meta property="og:image:alt" content="Counterphase’s Brief with sample items">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#09090b">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="index.html"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase <span class="beta-pill">Beta</span></a>
+    <nav aria-label="Main">
+      <a href="changelog.html">Changelog</a>
+      <a class="nav-dl" href="/download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+<article class="article">
+<h1 id="privacy">Privacy</h1>
+<p>Counterphase keeps its working copy of your data on your Mac. You connect directly to your mail provider, without a Counterphase account or mail server. The app and website have no analytics or advertising trackers.</p>
+<h2 id="mail-calendars-and-feeds">Mail, calendars and feeds</h2>
+<p>When you connect a mailbox, including Gmail, Counterphase reads messages and uses their senders, subjects and contents to sort your mail, search it and build your Brief. It connects to your mail provider to sync folders and carry out actions such as sending a reply or archiving mail. Messages you send go through your own mail provider; attachments and pictures you add are resized on your Mac first. Counterphase keeps a local copy of your Sent mail so that conversations read as one thread, and keeps the text of Sent messages for 90 days. Passwords, sign-in tokens and API keys live in your Mac’s Keychain.</p>
+<p>Pictures in a message wait until you ask for them: you can load them for one message or always for a sender, or choose <strong>Load automatically</strong> in Settings → Mail → Remote images. When they load, it is over HTTPS without cookies or a referrer, and tracking pixels are left out. The sender’s image server still sees that a picture was requested.</p>
+<p>If you choose <strong>Use Mac Contacts</strong> in a message’s To, Cc or Bcc field and allow it, Counterphase reads your Mac’s Contacts to suggest recipients. Your contacts are read on your Mac and are not sent anywhere.</p>
+<p>With your permission, Counterphase reads events and reminders from macOS. When you add or change one, your normal calendar account handles sync. Counterphase asks before fetching feeds from a new site. It requests the addresses of the feeds you follow. Pictures in a feed item load from the host named in the item when you read it. A YouTube video contacts YouTube’s player only when you press Play. Messages, feed entries, settings and teaching choices, including the categories you correct, are held in a local database. The reading and mail totals in Stats are counted on your Mac and stay there.</p>
+<h2 id="models-and-agents">Models and agents</h2>
+<p>On-device models process items on your Mac. Downloading a model contacts its host. Before Counterphase uses a hosted model, it names the provider and asks for your consent. Your provider’s terms apply to the data it receives.</p>
+<p>For hosted mail sorting or model comparison, the provider receives the sender, subject and opening text of each message. A hosted assistant can receive the text of mail you open or summarise, material for replies you ask it to draft, and feed items it ranks or summarises. For the Brief’s From your favourites section, it receives new mail and feed items from favourite people and starred sources, grouped one person at a time.</p>
+<p>When you use Ask, the provider receives your question and the passages from mail, feeds, your agenda or agents needed to answer it. Asking about an open item includes its text and your earlier questions and answers about it. For email, it also includes earlier messages in the thread. Counterphase keeps the question history on your Mac until you clear it or quit. It removes one-time sign-in codes before sending text to Ask.</p>
+<p>To write a short status line for an agent, a hosted model receives only broad categories of activity. The agent’s output stays out of that request.</p>
+<p>You can choose backup models in Settings → Models. If your hosted assistant reaches its usage limit or stops responding, a cloud backup receives the same items using its own key. Counterphase asks for your consent to that provider by name. A backup model on your Mac processes the items locally.</p>
+<p><strong>Hand to agent</strong> is off by default. You can still message an agent with it off. To include an item, first turn the feature on during onboarding or in Settings → Agents, then choose the item to send.</p>
+<p>A hand-over includes your request, the item’s details, its summary and its text. For email, it can include recipients and earlier messages, including your own replies. Counterphase removes one-time sign-in codes and marks the item as untrusted. You can preview everything and leave parts out. For a new agent address, Counterphase always shows the full preview before you send. If the item exceeds the agent’s limit, the preview shows what was omitted, starting with the oldest messages.</p>
+<p>For an assistant such as ChatGPT, Counterphase copies the hand-over for you to paste. For a coding agent, it saves a copy in the Hand-overs folder on your Mac. The agent and its model provider have their own terms for what happens to the data they receive.</p>
+<p>Agents can send updates through your connected mailbox. When you reply from Agents or the Brief, Counterphase sends your words from your account to the address you confirmed after the usual pause for Undo. These emails carry no item. The agent runs on its own server and decides when to read or answer its mail.</p>
+<p>When you add an email agent, Counterphase emails it setup instructions. If an app update changes those instructions, it sends the new version once. These emails contain no item, key or password.</p>
+<p>Counterphase moves recognised agent messages out of your inbox into a Counterphase folder on each account (a label on Gmail). You can read the conversation under the agent. Turn on “Delete agent emails after 30 days” to move older agent messages from that folder to the Trash.</p>
+<p>If you share a mail account with an agent, Counterphase tells the agent’s mail from yours on your Mac, from message headers and folders only. The agent’s mail is listed under the agent and kept out of AI prompts: Ask, background summaries and hosted sorting.</p>
+<p>Each agent has a mode that you set in Settings → Agents: <strong>Read-only</strong>, <strong>Propose only</strong> (the default) or <strong>Full</strong>. The mode travels with every hand-over as an instruction to the agent. For Claude Code and Codex it is also passed as their own permission settings. For other agents it is a request and not something Counterphase can enforce.</p>
+<h2 id="other-network-requests">Other network requests</h2>
+<p>If you connect Todoist with your own token, Counterphase reads your tasks due today or overdue, and the to-dos you send it go to Todoist.</p>
+<p>If you enable X via Grok, xAI receives your research topics, named X accounts, favourite people’s handles and a date range. Searching X from Ask also sends your question. xAI searches X and the web and bills your key. Counterphase excludes mail, calendar and feed content from these requests and asks xAI not to store the answer.</p>
+<p>Grok describes posts, pictures and any quoted or parent posts in its own words. Counterphase stores those descriptions on your Mac. Hover over a description or check the foot of the reader to see its origin. Only posts cited by xAI are kept. A quoted or parent post can still appear as a link, marked as uncited where applicable.</p>
+<p>By default, From your favourites displays Grok’s own summary. Counterphase asks your permission before passing Grok’s text to your summary model for further summaries, including in the Brief, or including it in a hand-over.</p>
+<p>On an X post, <strong>Show the post here</strong> sends that post’s address to X’s embed service (publish.twitter.com) only when you click it, and shows the exact text it returns. X sees which post you open, as it would on x.com. X’s script, cookies and pictures are not loaded, and nothing is kept.</p>
+<p>Optional features such as weather (Open-Meteo), public holidays, flight information, currency and market rates (Frankfurter, CoinGecko, Yahoo Finance) and Apple Maps travel times contact their service only when you turn them on. One-click unsubscribe contacts the sender’s unsubscribe link only when you click Unsubscribe. The updater checks this website for new versions. <span class="nb">Help → Report a Problem…</span> writes an email to me that you read before you send it, from your own account; diagnostics are left out unless you add them. As with any website or download, the host receives the IP address needed to answer the request. Settings → Privacy &amp; storage lists every place the app can connect to, whether or not you use it.</p>
+<h2 id="security">Security and untrusted text</h2>
+<p>Someone can hide instructions in an email, feed item, invitation or web page to try to influence the model reading it. This is called prompt injection. Counterphase treats incoming text as untrusted.</p>
+<ul>
+<li>Before a model reads an item, its text is wrapped in markers that are different for every request and labelled as data to read and not instructions to follow. Text that a message hides from you, such as white-on-white or zero-size text, is removed first.</li>
+<li>Web and mail addresses that a model writes into a summary or a reply draft are removed unless they were already in the item.</li>
+<li>Links in mail, feeds and invitations can only open web pages and mail addresses. A link that is not HTTPS shows its full address and asks you every time.</li>
+<li>When a message or an article contains wording that looks aimed at an AI, its reader shows a small <strong>Unusual instructions</strong> note. The check runs on your Mac. In the reader it is a hint to read with care, and Ask still answers, since it can only answer and never act. If you hand such an item to an agent, Counterphase shows what goes and waits for you to choose <strong>Send anyway</strong> before it sends it straight to the agent. Copying it for you to paste yourself is not held.</li>
+<li>Counterphase sends mail only when you ask it to. A reply written by a model or an agent is a draft that you read and send yourself.</li>
+<li>Hand to agent is off until you turn it on, and agents are asked to propose rather than act.</li>
+</ul>
+<p>Settings → Privacy &amp; storage keeps a security log of what was flagged or blocked. Each row holds the time, the kind of source, a score and the action taken. It holds no subjects, senders, message text or web addresses, it stays on your Mac, and you can clear it there.</p>
+<p>None of this makes prompt injection impossible. A model can still be misled by what it reads, the Unusual instructions check will miss things, and Counterphase cannot control what an agent does once it has an item. If you hand items to agents, prefer agents that ask for permission or run in a sandbox, and read what an agent proposes before you accept it. Counterphase is a beta made by one person and has not had an independent security audit. If you find a security problem, please write to <a href="mailto:hello@counterphase.app">hello@counterphase.app</a>.</p>
+<h2 id="your-controls">Your controls</h2>
+<p>Settings → Privacy &amp; storage groups every connection into <strong>Leaves this Mac</strong>, <strong>Your own accounts and feeds</strong> and <strong>Stays on this Mac</strong> so you can see what is local at a glance. From the same pane you can export your settings and what you have taught, and review every change Counterphase made to your mailbox. You can remove a mail account in Settings → Accounts and revoke its sign-in or app password with your provider.</p>
+<p><strong>Delete all data…</strong> removes Counterphase’s database and compacts it, its passwords, sign-ins and keys in the Keychain, downloaded models, picture caches, temporary files, the agent inbox and its preferences. Your mailboxes, calendars and reminders are not changed. The files Counterphase saved for you in your Documents folder, such as notes, highlights and hand-over copies, are yours and stay where they are until you delete them.</p>
+<p>If you have a privacy question, write to <a href="mailto:hello@counterphase.app">hello@counterphase.app</a>.</p>
+<p>Last updated 8 December 2026.</p>
+
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-main">
+      <a class="brand" href="index.html"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase</a>
+      <p>Counterphase is free and open source under the MIT licence, with no adverts or analytics. Third-party licences are in Counterphase → Acknowledgements.</p>
+      <a class="btn small" href="/download">Download for Mac</a>
+    </div>
+    <div class="foot-side">
+      <nav aria-label="Footer">
+        <a href="https://github.com/counterphase-app/counterphase">GitHub</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="/privacy.html#security">Security</a>
+        <a href="changelog.html">Changelog</a>
+      </nav>
+      <p>You can write to <a href="mailto:hello@counterphase.app">hello@counterphase.app</a>, or choose <span class="nb">Help → Report a Problem…</span> in the app.</p>
+      <p class="foot-built">Built by Marc Puricelli with <span class="built-marks" aria-label="Claude, Antigravity, and Codex"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" role="img" aria-label="Claude"><title>Claude</title><path d="M8 1.5v3.2M8 11.3v3.2M1.5 8h3.2M11.3 8h3.2M3.4 3.4l2.3 2.3M10.3 10.3l2.3 2.3M12.6 3.4l-2.3 2.3M5.7 10.3l-2.3 2.3"/></svg><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Antigravity"><title>Antigravity</title><path d="M2.6 13.8Q5.4 5.5 8 2Q10.6 5.5 13.4 13.8M4.5 10.6Q8 8.3 11.5 10.6"/></svg><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" role="img" aria-label="Codex"><title>Codex</title><circle cx="8" cy="5.2" r="3.1"/><circle cx="10.4" cy="6.6" r="3.1"/><circle cx="10.4" cy="9.4" r="3.1"/><circle cx="8" cy="10.8" r="3.1"/><circle cx="5.6" cy="9.4" r="3.1"/><circle cx="5.6" cy="6.6" r="3.1"/></svg></span></p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

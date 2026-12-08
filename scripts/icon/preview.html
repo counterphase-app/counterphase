@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counterphase icon: previous and refined</title>
+<style>
+  :root { color-scheme: light dark; --ink:#1c1b20; --soft:#6b6875; --page:#f4f2f7; --line:#dcd8e4; --accent:#8a5fd6; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#f1eef7; --soft:#a29db0; --page:#131217; --line:#2c2a34; --accent:#b594f2; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  main { max-width:1480px; margin:0 auto; padding:32px 24px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; letter-spacing:-.01em; }
+  h2 { font-size:17px; margin:40px 0 4px; }
+  p { margin:0 0 12px; color:var(--soft); max-width:74ch; }
+  .lede { color:var(--ink); }
+  ul { margin:0 0 12px; padding-left:20px; color:var(--soft); max-width:74ch; }
+  .pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px; margin-top:12px; }
+  figure { margin:0; border-radius:22px; overflow:hidden; border:1px solid var(--line); }
+  figcaption { display:flex; justify-content:space-between; gap:12px; padding:9px 16px; font-size:13px; background:var(--page); }
+  figcaption b { font-weight:600; }
+  figcaption span { color:var(--soft); }
+  .new figcaption b { color:var(--accent); }
+  .stage { display:flex; align-items:flex-end; justify-content:center; flex-wrap:wrap; gap:22px; padding:28px 20px 22px; }
+  .stage div { display:flex; flex-direction:column; align-items:center; gap:8px; font:11px ui-monospace, "SF Mono", monospace; color:rgba(255,255,255,.82); text-shadow:0 1px 2px rgba(0,0,0,.5); }
+  .stage img { display:block; }
+  .light  { background:linear-gradient(160deg,#f6d9c4 0%,#e9c7e6 45%,#b9cdf5 100%); }
+  .light .stage div { color:rgba(30,25,45,.75); text-shadow:none; }
+  .dark   { background:linear-gradient(160deg,#1d2440 0%,#2a1838 55%,#0d0e16 100%); }
+  .clear  { background:linear-gradient(135deg,#ff8a5c 0%,#e2559b 35%,#6a5df0 70%,#2bb6c9 100%); }
+  .tinted { background:linear-gradient(160deg,#241a45 0%,#3a2a78 60%,#15102a 100%); }
+  .dock { display:inline-flex; gap:10px; align-items:flex-end; padding:8px 12px; border-radius:22px; background:rgba(255,255,255,.22); border:1px solid rgba(255,255,255,.35); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+  .dock i, .home i { display:block; border-radius:23%; background:rgba(255,255,255,.28); }
+  .dock i { width:56px; height:56px; }
+  .home { display:grid; grid-template-columns:repeat(4, 62px); gap:22px 20px; padding:26px 22px; justify-content:center; }
+  .home i { width:62px; height:62px; }
+  .phone { width:340px; margin:20px auto; border-radius:44px; border:6px solid rgba(0,0,0,.55); overflow:hidden; }
+  .small { display:flex; gap:28px; flex-wrap:wrap; align-items:flex-end; margin-top:12px; padding:22px; border-radius:22px; border:1px solid var(--line); }
+  .small div { text-align:center; font-size:12px; color:var(--soft); }
+  .small img { display:block; margin:0 auto 8px; }
+  .zoom { image-rendering:pixelated; }
+  code { font:13px ui-monospace, "SF Mono", monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Counterphase app icon</h1>
+  <p class="lede">The previous icon is on the left, the refined one on the right. Same mark, same colours, same black tile.</p>
+  <ul>
+    <li><b>The slash now cuts the wave.</b> The two centre bars stop 20 px short of it, so nothing shows through the slash and the mark holds at small sizes.</li>
+    <li><b>More depth.</b> The bars cast a soft glow in their own colour; the slash sits higher, with a sharper highlight.</li>
+    <li><b>A simpler drawing for 16 and 32 px</b>: four heavy bars and a thicker slash (see the last section).</li>
+  </ul>
+  <p>Every picture is drawn by Icon Composer's <code>ictool</code> from the layered <code>.icon</code> files. The 128, 64, 32 and 16 pt pictures in the panels are the 512 pt picture scaled down by the browser.</p>
+
+  <div id="panels"></div>
+
+  <h2>Small sizes, drawn at 2× and enlarged</h2>
+  <p>macOS 26 draws small sizes from the layers itself (middle). The simplified drawing (right) is in the fallback icon set; Xcode 27.2 does not use that set while a <code>.icon</code> of the same name exists, so today it is a design reference only.</p>
+  <div class="small" id="small"></div>
+</main>
+<script>
+  const R = 'icon/renders/';
+  const looks = [
+    ['light',  'Light',        'Default'],
+    ['dark',   'Dark',         'Dark'],
+    ['clear',  'Clear (glass)', 'ClearDark'],
+    ['tinted', 'Tinted',       'TintedDark'],
+  ];
+  const sizes = [512, 128, 64, 32, 16];
+  const img = (src, pt, cls = '') => `<img class="${cls}" src="${R}${src}" width="${pt}" height="${pt}" alt="">`;
+  const blanks = n => '<i></i>'.repeat(n);
+
+  function panel(kind, label, file, cls, title) {
+    const row = sizes.map(pt => `<div>${img(file, pt)}${pt} pt</div>`).join('');
+    return `<figure class="${kind}"><div class="${cls}">
+      <div class="stage">${row}</div>
+      <div class="stage"><span class="dock">${blanks(2)}${img(file, 56)}${blanks(2)}</span></div>
+      <div class="phone ${cls}"><div class="home">${blanks(5)}${img(file, 62)}${blanks(6)}</div></div>
+    </div><figcaption><b>${label}</b><span>${title}</span></figcaption></figure>`;
+  }
+
+  document.getElementById('panels').innerHTML = looks.map(([cls, title, rendition]) => `
+    <h2>${title}</h2>
+    <div class="pair">
+      ${panel('old', 'Previous', `previous-mac-${rendition}.webp`, cls, `${title} · Dock and Home Screen`)}
+      ${panel('new', 'Refined', `mac-${rendition}.webp`, cls, `${title} · Dock and Home Screen`)}
+    </div>`).join('');
+
+  const small = [
+    ['previous-32@2x.png', 32, 'Previous'], ['full-32@2x.png', 32, 'Refined'], ['small-32@2x.png', 32, 'Refined, simplified'],
+    ['previous-16@2x.png', 16, 'Previous'], ['full-16@2x.png', 16, 'Refined'], ['small-16@2x.png', 16, 'Refined, simplified'],
+  ];
+  document.getElementById('small').innerHTML = small.map(([f, pt, label]) =>
+    `<div>${img(f, pt * 6, 'zoom')}${img(f, pt)}${label}<br>${pt} pt</div>`).join('');
+</script>
+</body>
+</html>

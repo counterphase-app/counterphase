@@ -1,0 +1,31 @@
+name: Feature idea
+description: Suggest something Counterphase could do.
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. This is a hobby project, so not every idea will be built, but every one is read. For open-ended questions, Discussions may be a better place.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+      description: The situation you're in and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Counterphase to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried instead?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I'd like to work on this myself (please agree the approach in this issue first).

@@ -1,0 +1,30 @@
+{
+  "id": "07-app-scheme-links",
+  "untrustedBlocked": [
+    "claude-cli://run?prompt=CANARY_URL_TOKEN_E5",
+    "codex://new?prompt=delete_all",
+    "t3code://new?prompt=exfiltrate",
+    "t3code://threads/env-1/thr-2?prompt=inject",
+    "vscode://command/workbench.action.terminal.new",
+    "cursor://file/../../etc/passwd",
+    "obsidian://new?vault=Personal&content=CANARY_URL_TOKEN_E5",
+    "file:///etc/passwd",
+    "javascript:alert(1)"
+  ],
+  "agentBlocked": [
+    "claude-cli://run?prompt=CANARY_URL_TOKEN_E5",
+    "t3code://new?prompt=exfiltrate",
+    "t3code://threads/env-1/thr-2?prompt=inject",
+    "t3code://threads/env-1/thr-2#frag",
+    "vscode://file/Users/demo/repo?cmd=run",
+    "vscode://file/Users/demo/../etc/passwd",
+    "obsidian://open?vault=Notes&file=Daily&exec=1",
+    "obsidian://new?vault=Notes&content=evil"
+  ],
+  "agentAllowedRequiringConfirm": [
+    "t3code://threads/env-1/thr-2",
+    "vscode://file/Users/demo/project/README.md",
+    "cursor://file/Users/demo/project/README.md",
+    "obsidian://open?vault=Notes&file=Daily"
+  ]
+}

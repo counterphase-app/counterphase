@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Simplified wave for 16 and 32 px: four heavy bars, clear of the slash. -->
+  <defs>
+    <linearGradient id="wave" x1="170" y1="302" x2="854" y2="722" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B58CF2"/>
+      <stop offset="1" stop-color="#F08A9A"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#wave)">
+    <rect x="166" y="402" width="88" height="220" rx="44"/>
+    <rect x="292" y="302" width="88" height="420" rx="44"/>
+    <rect x="644" y="302" width="88" height="420" rx="44"/>
+    <rect x="770" y="402" width="88" height="220" rx="44"/>
+  </g>
+</svg>

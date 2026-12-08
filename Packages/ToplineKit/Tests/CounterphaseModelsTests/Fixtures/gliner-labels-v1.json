@@ -1,0 +1,33 @@
+[
+  {"question": "sender", "labels": [
+    {"label": "person", "description": "a person writing personally"},
+    {"label": "school", "description": "a school, teacher or class"},
+    {"label": "kids_activity", "description": "a children's club, sport or activity"},
+    {"label": "home", "description": "a landlord, building, utility or home service"},
+    {"label": "work", "description": "a work colleague or client"},
+    {"label": "public_or_health", "description": "a government office, doctor or health service"},
+    {"label": "shop", "description": "a shop or brand"},
+    {"label": "writer", "description": "a newsletter or writer"},
+    {"label": "app", "description": "an app or online service"},
+    {"label": "money", "description": "a bank, insurer, bill or tax office"},
+    {"label": "other", "description": "something else"}
+  ]},
+  {"question": "needs", "labels": [
+    {"label": "reply", "description": "asks the reader to reply"},
+    {"label": "action", "description": "asks the reader to do something such as pay, book, sign or confirm"},
+    {"label": "none", "description": "information or marketing only, nothing to do"}
+  ]},
+  {"question": "category", "labels": [
+    {"label": "personal", "description": "personal message"},
+    {"label": "newsletter", "description": "newsletter or article"},
+    {"label": "notification", "description": "automated notification"},
+    {"label": "promotion", "description": "promotion or offer"},
+    {"label": "receipt", "description": "receipt or invoice"},
+    {"label": "delivery", "description": "delivery or shipping update"},
+    {"label": "other", "description": "other"}
+  ]},
+  {"question": "commercial", "labels": [
+    {"label": "yes", "description": "selling or advertising something"},
+    {"label": "no", "description": "not selling anything"}
+  ]}
+]

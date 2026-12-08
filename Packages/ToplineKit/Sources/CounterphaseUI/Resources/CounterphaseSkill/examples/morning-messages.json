@@ -1,0 +1,51 @@
+{
+  "schema": "counterphase.post/1",
+  "agent": "hermes",
+  "id": "morning-messages-2026-12-02",
+  "kind": "brief",
+  "series": "morning-messages",
+  "replaces": "series-day",
+  "title": "Four messages overnight, two need a reply",
+  "ts": "2026-12-02T07:05:00Z",
+  "expires": "2026-12-03T07:00:00Z",
+  "items": [
+    {
+      "key": "tg-anna-saturday-lunch",
+      "title": "Anna asks about Saturday lunch",
+      "gist": "Suggests 12:30 at the usual café and asks for a yes or no by tonight.",
+      "source": "telegram",
+      "from": "Anna Example",
+      "time": "2026-12-01T21:40:00Z",
+      "due": "2026-12-02T20:00:00Z",
+      "hint": "high",
+      "suggest": "reply",
+      "why": "she asked for an answer by tonight"
+    },
+    {
+      "key": "mail-club-fees",
+      "title": "Swim club termly fee is due on Friday",
+      "gist": "£45 by bank transfer; the reference is in the mail.",
+      "source": "mail",
+      "from": "Riverside Swim Club",
+      "ref": { "message_id": "<fees-1@swim.example.org>" },
+      "due": "2026-12-04",
+      "suggest": "pay"
+    },
+    {
+      "key": "sig-plumber-thursday",
+      "title": "Plumber confirms Thursday at 8 am",
+      "gist": "Asks for the side gate to be left open.",
+      "source": "signal",
+      "from": "Example Plumbing",
+      "suggest": "reply"
+    },
+    {
+      "key": "tg-ben-walk-photos",
+      "title": "Ben shared photos from Sunday's walk",
+      "source": "telegram",
+      "from": "Ben Example",
+      "hint": "low",
+      "suggest": "read"
+    }
+  ]
+}

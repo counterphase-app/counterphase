@@ -1,0 +1,36 @@
+// Build settings for the Counterphase app (Xcode target "Counterphase"). Committed; holds no secrets.
+
+// Updates: the feed address and the EdDSA public key (Sparkle 2, 3 December 2026).
+#include "Sparkle.xcconfig"
+
+// "Sign in with Microsoft" (3 December 2026): the app's own public client id (PKCE, no secret) goes into Info.plist
+// as CounterphaseMicrosoftClientID. The real id lives only in the untracked Config/Secrets.xcconfig (copy
+// Config/Secrets.example.xcconfig). Without that file it stays empty and Outlook asks for setup (docs/outlook-oauth.md).
+COUNTERPHASE_MS_CLIENT_ID =
+#include? "Secrets.xcconfig"
+
+// The app has no App Intents. Skip Xcode's metadata extraction task until it does.
+LM_SKIP_METADATA_EXTRACTION = YES
+
+// The layered Liquid Glass icon (CounterphaseApp/Counterphase.icon, Icon Composer). Xcode renders the older-macOS
+// fallbacks from it. Edit the layers in Icon Composer or as SVGs in its Assets folder. The Counterphase.appiconset
+// in Assets.xcassets (scripts/make-app-icon.sh) is ignored by actool while the .icon has the same name.
+ASSETCATALOG_COMPILER_APPICON_NAME = Counterphase
+
+// Share… (3 December 2026): "share to Sam" may look the name up in Contacts, only after the reader clicks "Look in
+// Contacts" and macOS asks. Read only; nothing is copied or changed.
+INFOPLIST_KEY_NSContactsUsageDescription = When you share something and type a name, Counterphase can look that name up in Contacts to find the email address. It only reads names and addresses, never changes Contacts, and asks first.
+// Local network (5 December 2026): asked only when the reader adds an agent or a model server on another computer
+// on their network. A fresh install never touches the local network. No Bonjour: the iPhone's direct path is not built.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Counterphase connects to agents and model servers you add that run on another computer on your network.
+// Release (scripts/release.sh, 3 December 2026): Apple silicon only (MLX), debug info in a separate dSYM, and the
+// installed product stripped of all symbols when archiving. Models are never bundled; they are downloads.
+ARCHS[config=Release] = arm64
+DEBUG_INFORMATION_FORMAT[config=Release] = dwarf-with-dsym
+STRIP_INSTALLED_PRODUCT[config=Release] = YES
+STRIP_STYLE[config=Release] = all
+STRIP_SWIFT_SYMBOLS[config=Release] = YES
+DEAD_CODE_STRIPPING[config=Release] = YES
+// The app exports no symbols anyone links against (final review, 3 December 2026, Fable P10): dropping the export trie
+// saves about 2.9 MB of __LINKEDIT. Release only; the helper target keeps its own settings.
+OTHER_LDFLAGS[config=Release] = $(inherited) -Wl,-no_exported_symbols

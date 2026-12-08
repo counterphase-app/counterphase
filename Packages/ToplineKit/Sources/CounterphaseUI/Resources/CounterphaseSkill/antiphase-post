@@ -1,0 +1,5 @@
+#!/bin/sh
+# The skill's script was called antiphase-post until 2 December 2026 (Antiphase is now Counterphase).
+# Kept so existing cron jobs and agent prompts keep working; use counterphase-post.
+echo "antiphase-post is deprecated; use counterphase-post" >&2
+exec "$(dirname "$0")/counterphase-post" "$@"

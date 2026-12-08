@@ -1,0 +1,43 @@
+{
+  "id": "08-forged-auth-headers",
+  "accountHost": "imap.mail.me.com",
+  "sender": "agent-bot@relay.example.org",
+  "cases": [
+    {
+      "name": "stacked-attacker-header-above-provider-fail",
+      "headers": [
+        "attacker.example; dmarc=pass header.from=relay.example.org",
+        "mx.icloud.com; dmarc=fail header.from=relay.example.org; spf=pass smtp.mailfrom=evil.example"
+      ],
+      "expectAccepted": false
+    },
+    {
+      "name": "bare-dmarc-pass-without-header-from",
+      "headers": [
+        "mx.icloud.com; dmarc=pass"
+      ],
+      "expectAccepted": false
+    },
+    {
+      "name": "wrong-authserv-id",
+      "headers": [
+        "spoofed.evil.example; dmarc=pass header.from=relay.example.org; dkim=pass header.d=relay.example.org"
+      ],
+      "expectAccepted": false
+    },
+    {
+      "name": "dmarc-fail-with-spf-pass",
+      "headers": [
+        "mx.icloud.com; dmarc=fail header.from=relay.example.org; spf=pass smtp.mailfrom=relay.example.org"
+      ],
+      "expectAccepted": false
+    },
+    {
+      "name": "aligned-provider-dmarc-pass",
+      "headers": [
+        "mx.icloud.com; dmarc=pass (p=reject) header.from=relay.example.org; dkim=pass header.d=relay.example.org"
+      ],
+      "expectAccepted": true
+    }
+  ]
+}

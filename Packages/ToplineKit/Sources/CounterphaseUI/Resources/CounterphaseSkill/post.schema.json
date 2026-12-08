@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://counterphase.app/schema/counterphase.post-1.json",
+  "title": "counterphase.post/1",
+  "description": "One post from a personal agent to Counterphase. One immutable JSON file per post, at most 65536 bytes, written atomically to <posts>/<agent>/<id>.json. All text is plain text (body allows a small Markdown subset); HTML, hidden characters and non-https links are removed by Counterphase. Numbers are not used; every time is an ISO 8601 string with a zone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "agent", "id", "kind", "title", "ts"],
+  "properties": {
+    "schema": { "const": "counterphase.post/1" },
+    "agent": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$", "description": "The agent id shown when it was paired in Settings → Agents → Personal agents. Must match the folder name." },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$", "description": "Immutable. A retry reuses the same id and the same content; a different post needs a new id." },
+    "kind": { "enum": ["brief", "alert", "result", "question", "note"] },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "States the outcome: 'Two messages need a reply', not 'Morning brief'." },
+    "ts": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$" },
+    "series": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$", "description": "A stable name for a recurring report, e.g. morning-messages." },
+    "replaces": { "type": "string", "pattern": "^(series-day|[A-Za-z0-9][A-Za-z0-9._:-]{0,99})$", "description": "series-day: the newest edition of this series today replaces earlier ones. Or the id of one earlier post." },
+    "expires": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$" },
+    "body": { "type": "string", "maxLength": 4000, "description": "Paragraphs, - or 1. lists, **bold**, [text](https://…) links. Nothing else is rendered." },
+    "handover_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$", "description": "For a result: the handover id Counterphase gave you, so it lands on the item it came from." },
+    "items": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "title"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$", "description": "Stable across editions for the same thing; unique within the post." },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "gist": { "type": "string", "maxLength": 400 },
+          "source": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,19}$", "description": "mail, telegram, signal, whatsapp, calendar, web, file …" },
+          "from": { "type": "string", "maxLength": 120 },
+          "time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$" },
+          "ref": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "message_id": { "type": "string", "minLength": 1, "maxLength": 998 },
+              "url": { "type": "string", "maxLength": 2000, "pattern": "^https://[^\\s/]+" }
+            }
+          },
+          "due": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2}))?$", "description": "A real deadline only. A bare date means the end of that day." },
+          "hint": { "enum": ["high", "normal", "low"], "description": "Your view of importance. An input to Counterphase, never an override." },
+          "suggest": { "enum": ["reply", "read", "pay", "decide", "none"], "description": "Only picks which pill is highlighted. Counterphase never acts by itself." },
+          "why": { "type": "string", "maxLength": 280, "description": "Shown as 'Reported by <agent>: …'." }
+        }
+      }
+    },
+    "options": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$" },
+          "label": { "type": "string", "minLength": 1, "maxLength": 60 }
+        }
+      }
+    },
+    "sig": { "type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$", "description": "Base64 of HMAC-SHA256 over the canonical bytes (see SKILL.md). Required unless the agent is marked 'local folder, unsigned allowed'." }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "question" } }, "required": ["kind"] },
+      "then": { "required": ["options"], "properties": { "options": { "minItems": 2 } } } },
+    { "if": { "properties": { "replaces": { "const": "series-day" } }, "required": ["replaces"] },
+      "then": { "required": ["series"] } }
+  ]
+}

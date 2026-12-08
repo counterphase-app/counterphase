@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The wave. The two centre bars stop short of the slash, so the slash reads as a clean cut (20 px clear each side). -->
+  <defs>
+    <linearGradient id="wave" x1="230" y1="324" x2="800" y2="704" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A77BEA"/>
+      <stop offset="1" stop-color="#E97A8C"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#wave)">
+    <rect x="230" y="437" width="52" height="150" rx="26"/>
+    <rect x="332" y="372" width="52" height="280" rx="26"/>
+    <rect x="640" y="372" width="52" height="280" rx="26"/>
+    <rect x="742" y="437" width="52" height="150" rx="26"/>
+  </g>
+  <g fill="url(#wave)" stroke="url(#wave)" stroke-width="12" stroke-linejoin="round">
+    <path d="M440 338 A20 20 0 0 1 480 338 L480 449 L440 580 Z"/>
+    <path d="M584 686 A20 20 0 0 1 544 686 L544 575 L584 444 Z"/>
+  </g>
+</svg>

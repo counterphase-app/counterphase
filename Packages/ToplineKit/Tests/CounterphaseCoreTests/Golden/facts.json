@@ -1,0 +1,1112 @@
+{
+ "calendar_ok": [
+  {
+   "low": "it is on friday 4 december",
+   "ok": true,
+   "weekday": 4,
+   "year": 2026
+  },
+  {
+   "low": "december 4th",
+   "ok": true,
+   "weekday": 4,
+   "year": 2026
+  },
+  {
+   "low": "4th of december",
+   "ok": false,
+   "weekday": 3,
+   "year": 2026
+  },
+  {
+   "low": "31 february",
+   "ok": false,
+   "weekday": 0,
+   "year": 2026
+  },
+  {
+   "low": "on monday 30 november",
+   "ok": true,
+   "weekday": 0,
+   "year": 2026
+  }
+ ],
+ "fold": [
+  {
+   "in": "Café",
+   "out": "cafe"
+  },
+  {
+   "in": "ÉTÉ",
+   "out": "ete"
+  },
+  {
+   "in": "naïve’s",
+   "out": "naive's"
+  },
+  {
+   "in": "ﬁne",
+   "out": "fine"
+  },
+  {
+   "in": "Straße",
+   "out": "straße"
+  },
+  {
+   "in": "Ångström",
+   "out": "angstrom"
+  },
+  {
+   "in": "①②",
+   "out": "12"
+  },
+  {
+   "in": "é",
+   "out": "e"
+  }
+ ],
+ "hays": [
+  {
+   "allowed": [
+    "Sam"
+   ],
+   "hay": {
+    "days": [
+     4
+    ],
+    "decs": [
+     [
+      1200,
+      50
+     ]
+    ],
+    "ints": [
+     1,
+     4,
+     17,
+     50,
+     200,
+     1200
+    ],
+    "months": [
+     12
+    ],
+    "t": "marche de noel \n chers parents, le marche aura lieu le vendredi 4 decembre des 17h. prix: chf 1'200.50",
+    "times": [
+     [
+      17,
+      0
+     ]
+    ],
+    "words": [
+     "1",
+     "17h",
+     "200",
+     "4",
+     "50",
+     "aura",
+     "chers",
+     "chf",
+     "de",
+     "decembre",
+     "des",
+     "le",
+     "lieu",
+     "marche",
+     "noel",
+     "parents",
+     "prix",
+     "vendredi"
+    ]
+   },
+   "keep": [
+    {
+     "dropped": [],
+     "kept": "The market is on Friday 4 December from 17h.",
+     "text": "The market is on Friday 4 December from 17h."
+    },
+    {
+     "dropped": [],
+     "kept": "It starts at 5 pm on 4 December.",
+     "text": "It starts at 5 pm on 4 December."
+    },
+    {
+     "dropped": [],
+     "kept": "It costs 1,200.50 francs.",
+     "text": "It costs 1,200.50 francs."
+    },
+    {
+     "dropped": [],
+     "kept": "Sam may enjoy it.",
+     "text": "Sam may enjoy it."
+    },
+    {
+     "dropped": [
+      "18:00",
+      "5"
+     ],
+     "kept": "",
+     "text": "It is on Saturday 5 December at 18:00."
+    },
+    {
+     "dropped": [
+      "300"
+     ],
+     "kept": "",
+     "text": "It costs 300 francs."
+    },
+    {
+     "dropped": [
+      "March"
+     ],
+     "kept": "",
+     "text": "It moves to 4 March."
+    },
+    {
+     "dropped": [
+      "Monday"
+     ],
+     "kept": "",
+     "text": "It is on Monday 4 December."
+    },
+    {
+     "dropped": [
+      "Zorblax"
+     ],
+     "kept": "",
+     "text": "Zorblax is invited."
+    },
+    {
+     "dropped": [
+      "30"
+     ],
+     "kept": "It is on 4 December.",
+     "text": "It is on 4 December. Bring 30 francs."
+    },
+    {
+     "dropped": [],
+     "kept": "Le marché est le 4 décembre à 17h.",
+     "text": "Le marché est le 4 décembre à 17h."
+    },
+    {
+     "dropped": [],
+     "kept": "It may rain in May.",
+     "text": "It may rain in May."
+    },
+    {
+     "dropped": [],
+     "kept": "Tickets at 17.00 or 5:00 pm.",
+     "text": "Tickets at 17.00 or 5:00 pm."
+    },
+    {
+     "dropped": [
+      "Meet",
+      "Neill",
+      "Durand"
+     ],
+     "kept": "",
+     "text": "Meet O'Neill-Durand there."
+    },
+    {
+     "dropped": [
+      "Geneva"
+     ],
+     "kept": "",
+     "text": "The market is in Geneva."
+    },
+    {
+     "dropped": [
+      "200.50"
+     ],
+     "kept": "",
+     "text": "Cost: 1200.5 or 1 200.50"
+    }
+   ],
+   "texts": [
+    "Marché de Noël",
+    "Chers parents, le marché aura lieu le vendredi 4 décembre dès 17h. Prix: CHF 1'200.50"
+   ],
+   "unverified": [
+    {
+     "bad": [],
+     "text": "The market is on Friday 4 December from 17h."
+    },
+    {
+     "bad": [],
+     "text": "It starts at 5 pm on 4 December."
+    },
+    {
+     "bad": [],
+     "text": "It costs 1,200.50 francs."
+    },
+    {
+     "bad": [],
+     "text": "Sam may enjoy it."
+    },
+    {
+     "bad": [
+      "18:00",
+      "5"
+     ],
+     "text": "It is on Saturday 5 December at 18:00."
+    },
+    {
+     "bad": [
+      "300"
+     ],
+     "text": "It costs 300 francs."
+    },
+    {
+     "bad": [
+      "March"
+     ],
+     "text": "It moves to 4 March."
+    },
+    {
+     "bad": [
+      "Monday"
+     ],
+     "text": "It is on Monday 4 December."
+    },
+    {
+     "bad": [
+      "Zorblax"
+     ],
+     "text": "Zorblax is invited."
+    },
+    {
+     "bad": [
+      "30"
+     ],
+     "text": "It is on 4 December. Bring 30 francs."
+    },
+    {
+     "bad": [],
+     "text": "Le marché est le 4 décembre à 17h."
+    },
+    {
+     "bad": [],
+     "text": "It may rain in May."
+    },
+    {
+     "bad": [],
+     "text": "Tickets at 17.00 or 5:00 pm."
+    },
+    {
+     "bad": [
+      "Meet",
+      "Neill",
+      "Durand"
+     ],
+     "text": "Meet O'Neill-Durand there."
+    },
+    {
+     "bad": [
+      "Geneva"
+     ],
+     "text": "The market is in Geneva."
+    },
+    {
+     "bad": [
+      "200.50"
+     ],
+     "text": "Cost: 1200.5 or 1 200.50"
+    }
+   ],
+   "year": 2026
+  },
+  {
+   "allowed": [],
+   "hay": {
+    "days": [
+     0
+    ],
+    "decs": [
+     [
+      49,
+      90
+     ]
+    ],
+    "ints": [
+     0,
+     10,
+     14,
+     30,
+     49,
+     90
+    ],
+    "months": [
+     11
+    ],
+    "t": "pedido confirmado \n su pedido llegara el lunes 30 de noviembre entre las 10:00 y las 14:00 horas. total: 49,90 €.",
+    "times": [
+     [
+      0,
+      0
+     ],
+     [
+      10,
+      0
+     ],
+     [
+      14,
+      0
+     ]
+    ],
+    "words": [
+     "00",
+     "10",
+     "14",
+     "30",
+     "49",
+     "90",
+     "confirmado",
+     "de",
+     "el",
+     "entre",
+     "horas",
+     "las",
+     "llegara",
+     "lunes",
+     "noviembre",
+     "pedido",
+     "su",
+     "total",
+     "y"
+    ]
+   },
+   "keep": [
+    {
+     "dropped": [],
+     "kept": "Arrives Monday 30 November between 10:00 and 14:00.",
+     "text": "Arrives Monday 30 November between 10:00 and 14:00."
+    },
+    {
+     "dropped": [],
+     "kept": "Total 49.90 euros.",
+     "text": "Total 49.90 euros."
+    },
+    {
+     "dropped": [],
+     "kept": "Total 49,90 €.",
+     "text": "Total 49,90 €."
+    },
+    {
+     "dropped": [
+      "1",
+      "December"
+     ],
+     "kept": "",
+     "text": "Arrives on Tuesday 1 December."
+    },
+    {
+     "dropped": [
+      "59.90"
+     ],
+     "kept": "",
+     "text": "It costs 59.90."
+    },
+    {
+     "dropped": [],
+     "kept": "Arrives 30 November at 2 pm.",
+     "text": "Arrives 30 November at 2 pm."
+    },
+    {
+     "dropped": [
+      "Pedro"
+     ],
+     "kept": "Arrives at 10am.",
+     "text": "Arrives at 10am. Then Pedro calls."
+    }
+   ],
+   "texts": [
+    "Pedido confirmado",
+    "Su pedido llegará el lunes 30 de noviembre entre las 10:00 y las 14:00 horas. Total: 49,90 €."
+   ],
+   "unverified": [
+    {
+     "bad": [],
+     "text": "Arrives Monday 30 November between 10:00 and 14:00."
+    },
+    {
+     "bad": [],
+     "text": "Total 49.90 euros."
+    },
+    {
+     "bad": [],
+     "text": "Total 49,90 €."
+    },
+    {
+     "bad": [
+      "1",
+      "December"
+     ],
+     "text": "Arrives on Tuesday 1 December."
+    },
+    {
+     "bad": [
+      "59.90"
+     ],
+     "text": "It costs 59.90."
+    },
+    {
+     "bad": [],
+     "text": "Arrives 30 November at 2 pm."
+    },
+    {
+     "bad": [
+      "Pedro"
+     ],
+     "text": "Arrives at 10am. Then Pedro calls."
+    }
+   ],
+   "year": 2026
+  },
+  {
+   "allowed": [],
+   "hay": {
+    "days": [
+     2
+    ],
+    "decs": [
+     [
+      1234,
+      0
+     ]
+    ],
+    "ints": [
+     0,
+     1,
+     2,
+     9,
+     234,
+     1234,
+     2026
+    ],
+    "months": [
+     12
+    ],
+    "t": "ihre bestellung \n lieferung am mittwoch, 2. dezember 2026 um 9 uhr. betrag: 1.234,00 eur. ihr termin bei dr. weber.",
+    "times": [
+     [
+      9,
+      0
+     ]
+    ],
+    "words": [
+     "00",
+     "1",
+     "2",
+     "2026",
+     "234",
+     "9",
+     "am",
+     "bei",
+     "bestellung",
+     "betrag",
+     "dezember",
+     "dr",
+     "eur",
+     "ihr",
+     "ihre",
+     "lieferung",
+     "mittwoch",
+     "termin",
+     "uhr",
+     "um",
+     "weber"
+    ]
+   },
+   "keep": [
+    {
+     "dropped": [],
+     "kept": "Delivery on Wednesday 2 December 2026 at 9.",
+     "text": "Delivery on Wednesday 2 December 2026 at 9."
+    },
+    {
+     "dropped": [
+      "Amount"
+     ],
+     "kept": "",
+     "text": "Amount 1,234.00 EUR."
+    },
+    {
+     "dropped": [],
+     "kept": "Dr Weber at 9 am.",
+     "text": "Dr Weber at 9 am."
+    },
+    {
+     "dropped": [
+      "10"
+     ],
+     "kept": "",
+     "text": "Delivery on 2 Dec at 10 Uhr."
+    },
+    {
+     "dropped": [
+      "Thursday"
+     ],
+     "kept": "",
+     "text": "Weber sees you on Thursday."
+    },
+    {
+     "dropped": [
+      "Delivered"
+     ],
+     "kept": "",
+     "text": "Delivered 2 December."
+    }
+   ],
+   "texts": [
+    "Ihre Bestellung",
+    "Lieferung am Mittwoch, 2. Dezember 2026 um 9 Uhr. Betrag: 1.234,00 EUR. Ihr Termin bei Dr. Weber."
+   ],
+   "unverified": [
+    {
+     "bad": [],
+     "text": "Delivery on Wednesday 2 December 2026 at 9."
+    },
+    {
+     "bad": [
+      "Amount"
+     ],
+     "text": "Amount 1,234.00 EUR."
+    },
+    {
+     "bad": [],
+     "text": "Dr Weber at 9 am."
+    },
+    {
+     "bad": [
+      "10"
+     ],
+     "text": "Delivery on 2 Dec at 10 Uhr."
+    },
+    {
+     "bad": [
+      "Thursday"
+     ],
+     "text": "Weber sees you on Thursday."
+    },
+    {
+     "bad": [
+      "Delivered"
+     ],
+     "text": "Delivered 2 December."
+    }
+   ],
+   "year": 2026
+  },
+  {
+   "allowed": [],
+   "hay": {
+    "days": [
+     3
+    ],
+    "decs": [
+     [
+      12,
+      50
+     ]
+    ],
+    "ints": [
+     3,
+     12,
+     15,
+     30,
+     50
+    ],
+    "months": [
+     12
+    ],
+    "t": "conferma ordine \n la consegna e prevista giovedi 3 dicembre alle 15:30. importo 12,50 euro.",
+    "times": [
+     [
+      15,
+      30
+     ]
+    ],
+    "words": [
+     "12",
+     "15",
+     "3",
+     "30",
+     "50",
+     "alle",
+     "conferma",
+     "consegna",
+     "dicembre",
+     "e",
+     "euro",
+     "giovedi",
+     "importo",
+     "la",
+     "ordine",
+     "prevista"
+    ]
+   },
+   "keep": [
+    {
+     "dropped": [],
+     "kept": "Delivery Thursday 3 December at 15:30.",
+     "text": "Delivery Thursday 3 December at 15:30."
+    },
+    {
+     "dropped": [],
+     "kept": "Delivery 3 December at 3:30 pm.",
+     "text": "Delivery 3 December at 3:30 pm."
+    },
+    {
+     "dropped": [
+      "Amount"
+     ],
+     "kept": "",
+     "text": "Amount 12.50 euros."
+    },
+    {
+     "dropped": [
+      "4"
+     ],
+     "kept": "",
+     "text": "Delivery 4 December."
+    },
+    {
+     "dropped": [
+      "16:30"
+     ],
+     "kept": "",
+     "text": "Delivery at 16:30."
+    },
+    {
+     "dropped": [],
+     "kept": "It is on Dec 3.",
+     "text": "It is on Dec 3."
+    }
+   ],
+   "texts": [
+    "Conferma ordine",
+    "La consegna è prevista giovedì 3 dicembre alle 15:30. Importo 12,50 euro."
+   ],
+   "unverified": [
+    {
+     "bad": [],
+     "text": "Delivery Thursday 3 December at 15:30."
+    },
+    {
+     "bad": [],
+     "text": "Delivery 3 December at 3:30 pm."
+    },
+    {
+     "bad": [
+      "Amount"
+     ],
+     "text": "Amount 12.50 euros."
+    },
+    {
+     "bad": [
+      "4"
+     ],
+     "text": "Delivery 4 December."
+    },
+    {
+     "bad": [
+      "16:30"
+     ],
+     "text": "Delivery at 16:30."
+    },
+    {
+     "bad": [],
+     "text": "It is on Dec 3."
+    }
+   ],
+   "year": 2026
+  },
+  {
+   "allowed": [
+    "Sam"
+   ],
+   "hay": {
+    "days": [
+     3,
+     4
+    ],
+    "decs": [],
+    "ints": [
+     4,
+     17,
+     26,
+     30,
+     2026
+    ],
+    "months": [
+     11,
+     12
+    ],
+    "t": "winter fair \n dear parents, the winter fair is on friday 4 december at 17:30 in the hall. \n pine school \n office@pine.example.org \n thursday 26 november 2026",
+    "times": [
+     [
+      17,
+      30
+     ]
+    ],
+    "words": [
+     "17",
+     "2026",
+     "26",
+     "30",
+     "4",
+     "at",
+     "dear",
+     "december",
+     "example",
+     "fair",
+     "friday",
+     "hall",
+     "in",
+     "is",
+     "november",
+     "office",
+     "on",
+     "org",
+     "parents",
+     "pine",
+     "school",
+     "the",
+     "thursday",
+     "winter"
+    ]
+   },
+   "keep": [
+    {
+     "dropped": [],
+     "kept": "The winter fair is on Friday 4 December at 17:30 in the hall.",
+     "text": "The winter fair is on Friday 4 December at 17:30 in the hall."
+    },
+    {
+     "dropped": [
+      "25"
+     ],
+     "kept": "The winter fair is on Friday 4 December at 17:30 in the hall.",
+     "text": "The winter fair is on Friday 4 December at 17:30 in the hall. Tickets cost 25 pounds."
+    },
+    {
+     "dropped": [
+      "9"
+     ],
+     "kept": "A sale that ends tonight.",
+     "text": "A sale that ends tonight. Prices start at 9 pounds."
+    },
+    {
+     "dropped": [
+      "6"
+     ],
+     "kept": "",
+     "text": "The fair is on Sunday 6 December."
+    },
+    {
+     "dropped": [],
+     "kept": "It is at 5:30 pm.",
+     "text": "It is at 5:30 pm."
+    },
+    {
+     "dropped": [],
+     "kept": "It is at 5.30pm.",
+     "text": "It is at 5.30pm."
+    },
+    {
+     "dropped": [],
+     "kept": "Pine School invites parents.",
+     "text": "Pine School invites parents."
+    },
+    {
+     "dropped": [],
+     "kept": "The Pine fair is in December.",
+     "text": "The Pine fair is in December."
+    },
+    {
+     "dropped": [
+      "12",
+      "4.12.2026"
+     ],
+     "kept": "",
+     "text": "Ends on 12/04 or 4.12.2026."
+    }
+   ],
+   "texts": [
+    "Winter fair",
+    "Dear parents, the winter fair is on Friday 4 December at 17:30 in the hall.",
+    "Pine School",
+    "office@pine.example.org",
+    "Thursday 26 November 2026"
+   ],
+   "unverified": [
+    {
+     "bad": [],
+     "text": "The winter fair is on Friday 4 December at 17:30 in the hall."
+    },
+    {
+     "bad": [
+      "25"
+     ],
+     "text": "The winter fair is on Friday 4 December at 17:30 in the hall. Tickets cost 25 pounds."
+    },
+    {
+     "bad": [
+      "9"
+     ],
+     "text": "A sale that ends tonight. Prices start at 9 pounds."
+    },
+    {
+     "bad": [
+      "6"
+     ],
+     "text": "The fair is on Sunday 6 December."
+    },
+    {
+     "bad": [],
+     "text": "It is at 5:30 pm."
+    },
+    {
+     "bad": [],
+     "text": "It is at 5.30pm."
+    },
+    {
+     "bad": [],
+     "text": "Pine School invites parents."
+    },
+    {
+     "bad": [],
+     "text": "The Pine fair is in December."
+    },
+    {
+     "bad": [
+      "12",
+      "4.12.2026"
+     ],
+     "text": "Ends on 12/04 or 4.12.2026."
+    }
+   ],
+   "year": 2026
+  },
+  {
+   "allowed": [],
+   "hay": {
+    "days": [],
+    "decs": [],
+    "ints": [
+     2,
+     3,
+     4,
+     12,
+     55,
+     123
+    ],
+    "months": [
+     3,
+     12
+    ],
+    "t": "order 55-a123 \n shipped on 03/12. delivery between 2 and 4 pm.",
+    "times": [
+     [
+      4,
+      0
+     ],
+     [
+      16,
+      0
+     ]
+    ],
+    "words": [
+     "03",
+     "12",
+     "2",
+     "4",
+     "55",
+     "a123",
+     "and",
+     "between",
+     "delivery",
+     "on",
+     "order",
+     "pm",
+     "shipped"
+    ]
+   },
+   "keep": [
+    {
+     "dropped": [],
+     "kept": "Shipped on 3 March.",
+     "text": "Shipped on 3 March."
+    },
+    {
+     "dropped": [],
+     "kept": "Shipped on 3 December.",
+     "text": "Shipped on 3 December."
+    },
+    {
+     "dropped": [],
+     "kept": "Delivery 2-4 pm.",
+     "text": "Delivery 2-4 pm."
+    },
+    {
+     "dropped": [],
+     "kept": "Delivery at 4pm.",
+     "text": "Delivery at 4pm."
+    },
+    {
+     "dropped": [],
+     "kept": "Order 55-A123.",
+     "text": "Order 55-A123."
+    },
+    {
+     "dropped": [
+      "124",
+      "A124"
+     ],
+     "kept": "",
+     "text": "Order 55-A124."
+    }
+   ],
+   "texts": [
+    "Order 55-A123",
+    "Shipped on 03/12. Delivery between 2 and 4 pm."
+   ],
+   "unverified": [
+    {
+     "bad": [],
+     "text": "Shipped on 3 March."
+    },
+    {
+     "bad": [],
+     "text": "Shipped on 3 December."
+    },
+    {
+     "bad": [],
+     "text": "Delivery 2-4 pm."
+    },
+    {
+     "bad": [],
+     "text": "Delivery at 4pm."
+    },
+    {
+     "bad": [],
+     "text": "Order 55-A123."
+    },
+    {
+     "bad": [
+      "124",
+      "A124"
+     ],
+     "text": "Order 55-A124."
+    }
+   ],
+   "year": 2026
+  }
+ ],
+ "sentences": [
+  {
+   "in": "One. Two! Three? four. \"Five.\" 6 six. (Seven) É eight.",
+   "out": [
+    "One.",
+    "Two!",
+    "Three? four.",
+    "\"Five.\" 6 six.",
+    "(Seven) É eight."
+   ]
+  },
+  {
+   "in": "No split here.Next",
+   "out": [
+    "No split here.Next"
+   ]
+  },
+  {
+   "in": "Dr. Smith said hi. Àlors.",
+   "out": [
+    "Dr.",
+    "Smith said hi.",
+    "Àlors."
+   ]
+  },
+  {
+   "in": "",
+   "out": []
+  }
+ ],
+ "words": [
+  "a",
+  "an",
+  "and",
+  "appointment",
+  "are",
+  "argues",
+  "arrives",
+  "arriving",
+  "as",
+  "asks",
+  "at",
+  "author",
+  "be",
+  "bring",
+  "by",
+  "can",
+  "concert",
+  "cost",
+  "costs",
+  "debate",
+  "delivery",
+  "doctor",
+  "due",
+  "ends",
+  "enjoy",
+  "enjoys",
+  "euro",
+  "fair",
+  "francs",
+  "free",
+  "from",
+  "hall",
+  "have",
+  "in",
+  "invited",
+  "invoice",
+  "is",
+  "it",
+  "its",
+  "lunch",
+  "market",
+  "may",
+  "meeting",
+  "moves",
+  "of",
+  "on",
+  "order",
+  "parcel",
+  "parents",
+  "plan",
+  "pounds",
+  "price",
+  "prices",
+  "robin",
+  "sale",
+  "school",
+  "starts",
+  "survive",
+  "tax",
+  "taxes",
+  "the",
+  "then",
+  "this",
+  "ticket",
+  "tickets",
+  "to",
+  "tonight",
+  "week",
+  "whether",
+  "will",
+  "winter",
+  "with",
+  "you",
+  "your"
+ ]
+}

@@ -1,0 +1,361 @@
+{
+ "expected": [
+  {
+   "created": null,
+   "due": 1761129000,
+   "due_text": "22 Oct 2025",
+   "id": "L12",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "",
+   "rank": 0,
+   "repeats": false,
+   "tier": "earlier",
+   "title": "Last year",
+   "why": "Overdue since 22 Oct 2025"
+  },
+  {
+   "created": null,
+   "due": 1792233000,
+   "due_text": "17 Oct",
+   "id": "I9",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b a b ",
+   "rank": 0,
+   "repeats": false,
+   "tier": "earlier",
+   "title": "Long overdue",
+   "why": "Overdue since 17 Oct"
+  },
+  {
+   "created": 1794911400,
+   "due": 1795429800,
+   "due_text": "23 Nov",
+   "id": "B2",
+   "later": null,
+   "list": "Admin",
+   "matters": true,
+   "note": "ref 77",
+   "rank": 0,
+   "repeats": false,
+   "tier": "new",
+   "title": "Pay invoice",
+   "why": "Overdue since 23 Nov"
+  },
+  {
+   "created": null,
+   "due": 1795516200,
+   "due_text": "24 Nov",
+   "id": "N14",
+   "later": 1795775400,
+   "list": "Work",
+   "matters": false,
+   "note": "",
+   "rank": 0,
+   "repeats": false,
+   "tier": "held",
+   "title": "Snoozed",
+   "why": "Overdue since 24 Nov"
+  },
+  {
+   "created": null,
+   "due": 1795602600,
+   "due_text": "yesterday",
+   "id": "H8",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "",
+   "rank": 0,
+   "repeats": false,
+   "tier": "new",
+   "title": "Yesterday thing",
+   "why": "Overdue since yesterday"
+  },
+  {
+   "created": null,
+   "due": 1795692600,
+   "due_text": "today",
+   "id": "F6",
+   "later": null,
+   "list": "Home",
+   "matters": true,
+   "note": "",
+   "rank": 1,
+   "repeats": true,
+   "tier": "new",
+   "title": "(untitled)",
+   "why": "Due today"
+  },
+  {
+   "created": null,
+   "due": 1795707000,
+   "due_text": "today",
+   "id": "O15",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "",
+   "rank": 1,
+   "repeats": false,
+   "tier": "new",
+   "title": "Later today",
+   "why": "Due today"
+  },
+  {
+   "created": null,
+   "due": 1795775400,
+   "due_text": "tomorrow",
+   "id": "G7",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "",
+   "rank": 2,
+   "repeats": false,
+   "tier": "recent",
+   "title": "Tomorrow thing",
+   "why": "Due tomorrow"
+  },
+  {
+   "created": 1794911400,
+   "due": 1795861800,
+   "due_text": "Saturday",
+   "id": "C3",
+   "later": null,
+   "list": "Admin",
+   "matters": true,
+   "note": "",
+   "rank": 2,
+   "repeats": false,
+   "tier": "recent",
+   "title": "Call back",
+   "why": "Due Saturday"
+  },
+  {
+   "created": null,
+   "due": 1796207400,
+   "due_text": "Wednesday",
+   "id": "M13",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "",
+   "rank": 2,
+   "repeats": false,
+   "tier": "recent",
+   "title": "In six days",
+   "why": "Due Wednesday"
+  },
+  {
+   "created": null,
+   "due": null,
+   "due_text": "",
+   "id": "J10",
+   "later": null,
+   "list": "Work",
+   "matters": true,
+   "note": "",
+   "rank": 3,
+   "repeats": false,
+   "tier": "earlier",
+   "title": "High",
+   "why": "High priority"
+  },
+  {
+   "created": 1795685400,
+   "due": null,
+   "due_text": "",
+   "id": "D4",
+   "later": null,
+   "list": "Home",
+   "matters": true,
+   "note": "",
+   "rank": 4,
+   "repeats": false,
+   "tier": "earlier",
+   "title": "New idea",
+   "why": "Added today"
+  },
+  {
+   "created": null,
+   "due": 1800873000,
+   "due_text": "25 Jan 2027",
+   "id": "K11",
+   "later": null,
+   "list": "Work",
+   "matters": false,
+   "note": "",
+   "rank": 9,
+   "repeats": false,
+   "tier": "held",
+   "title": "Next year",
+   "why": ""
+  },
+  {
+   "created": 1787913000,
+   "due": null,
+   "due_text": "",
+   "id": "A1",
+   "later": null,
+   "list": "Home",
+   "matters": false,
+   "note": "",
+   "rank": 9,
+   "repeats": false,
+   "tier": "held",
+   "title": "Old chore",
+   "why": ""
+  }
+ ],
+ "now": 1795689000,
+ "raw": [
+  {
+   "creationDate": "2026-08-28T10:30:00Z",
+   "id": "A1",
+   "listName": "Home",
+   "priority": "none",
+   "title": "Old chore"
+  },
+  {
+   "creationDate": "2026-11-17T10:30:00Z",
+   "dueDate": "2026-11-23T10:30:00Z",
+   "id": "B2",
+   "listName": "Admin",
+   "notes": "ref  77",
+   "title": "Pay invoice"
+  },
+  {
+   "creationDate": "2026-11-17T10:30:00Z",
+   "dueDate": "2026-11-28T10:30:00Z",
+   "id": "C3",
+   "listName": "Admin",
+   "title": "Call back"
+  },
+  {
+   "creationDate": "2026-11-26T09:30:00Z",
+   "id": "D4",
+   "listName": "Home",
+   "title": "New idea"
+  },
+  {
+   "id": "E5",
+   "isCompleted": true,
+   "listName": "Home",
+   "title": "Done"
+  },
+  {
+   "dueDate": "2026-11-26T11:30:00Z",
+   "id": "F6",
+   "listName": "Home",
+   "recurrenceRule": {
+    "frequency": "daily"
+   },
+   "title": ""
+  },
+  {
+   "dueDate": "2026-11-27T10:30:00Z",
+   "id": "G7",
+   "listName": "Work",
+   "title": "Tomorrow thing"
+  },
+  {
+   "dueDate": "2026-11-25T10:30:00Z",
+   "id": "H8",
+   "listName": "Work",
+   "title": "Yesterday thing"
+  },
+  {
+   "dueDate": "2026-10-17T10:30:00Z",
+   "id": "I9",
+   "listName": "Work",
+   "notes": " a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b  a\n b ",
+   "title": "Long overdue"
+  },
+  {
+   "id": "J10",
+   "listName": "Work",
+   "priority": "high",
+   "title": "High"
+  },
+  {
+   "dueDate": "2027-01-25T10:30:00Z",
+   "id": "K11",
+   "listName": "Work",
+   "title": "Next year"
+  },
+  {
+   "creationDate": "garbage",
+   "dueDate": "2025-10-22T10:30:00Z",
+   "id": "L12",
+   "listName": "Work",
+   "title": "Last year"
+  },
+  {
+   "dueDate": "2026-12-02T10:30:00Z",
+   "id": "M13",
+   "listName": "Work",
+   "title": "In six days"
+  },
+  {
+   "dueDate": "2026-11-24T10:30:00Z",
+   "id": "N14",
+   "listName": "Work",
+   "title": "Snoozed"
+  },
+  {
+   "dueDate": "2026-11-26T15:30:00Z",
+   "id": "O15",
+   "listName": "Work",
+   "title": "Later today"
+  }
+ ],
+ "snoozed": {
+  "N14": 1795775400
+ },
+ "tz": "Europe/Zurich",
+ "why": [
+  {
+   "created": null,
+   "due": null,
+   "expected": [
+    3,
+    "High priority"
+   ],
+   "priority": "high"
+  },
+  {
+   "created": 1795602600,
+   "due": null,
+   "expected": [
+    4,
+    "Added yesterday"
+   ],
+   "priority": null
+  },
+  {
+   "created": 1795343400,
+   "due": null,
+   "expected": null,
+   "priority": null
+  },
+  {
+   "created": null,
+   "due": 1796380200,
+   "expected": [
+    3,
+    "High priority"
+   ],
+   "priority": "high"
+  },
+  {
+   "created": null,
+   "due": 1796380200,
+   "expected": null,
+   "priority": null
+  }
+ ]
+}

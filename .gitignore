@@ -1,0 +1,42 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/
+*.ipa
+*.dSYM.zip
+*.dSYM
+.env
+Secrets.xcconfig
+# The real Microsoft client id and other local build secrets; Config/Secrets.example.xcconfig is the committed template.
+Config/Secrets.xcconfig
+.claude/worktrees/
+
+# Screenshots, snapshot renders and design exports stay out of Git (owner decision, 2 December 2026: they had grown
+# the repository by ~141 MB). App icons under CounterphaseApp/Assets.xcassets are the only committed images.
+docs/screenshots/
+docs/design/
+docs/**/*.png
+docs/**/*.jpg
+docs/**/*.jpeg
+docs/**/*.gif
+docs/**/*.mov
+docs/**/*.mp4
+docs/**/*.pdf
+*.snapshot.png
+__Snapshots__/
+
+# Release output (scripts/release.sh): dmg, zip, dSYMs, checksums and notary logs.
+dist/
+
+# Release files staged for the website (scripts/release.sh, RELEASE_HOST=site): deployed with Netlify, never in Git.
+site/downloads/
+
+# Local Netlify folder
+.netlify
+
+# Local tooling (netlify-cli installed at the repo root)
+node_modules/
+package.json
+package-lock.json

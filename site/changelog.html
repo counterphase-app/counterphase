@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelog · Counterphase</title>
+  <meta name="description" content="Release notes for Counterphase.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Changelog · Counterphase">
+  <meta property="og:description" content="Release notes for Counterphase.">
+  <meta property="og:url" content="https://counterphase.app/changelog.html">
+  <meta property="og:image" content="https://counterphase.app/img/brief.webp">
+  <meta property="og:image:alt" content="Counterphase’s Brief with sample items">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#09090b">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="index.html"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase <span class="beta-pill">Beta</span></a>
+    <nav aria-label="Main">
+      <a href="changelog.html">Changelog</a>
+      <a class="nav-dl" href="/download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+<article class="article">
+<h1 id="changelog">Changelog</h1>
+<h2 id="next">0.1.0, the public beta</h2>
+<p>Changes since the private beta (build 830).</p>
+<ul>
+<li><strong>Unified Search or ask (⌘K).</strong> One omnibar across Mail, Feeds, Agenda and Reading list: type to filter the list live, or press Return to ask a question or trigger Reply, Forward, New email, Add event or Add reminder. Ask about an item (A) can also email an article or post to someone with its title, gist and link.</li>
+<li><strong>Inline clickable dates.</strong> Dates mentioned in emails, feed articles and Reading list items (in English, French and German) carry a quiet underline — click any date to add it straight to Calendar or Reminders.</li>
+<li><strong>Podcasts.</strong> Find shows by name or link and listen with chapters, playback speed controls and a sleep timer. The player stays with you as you move around the app (and stays dismissed when you close it, with a discreet headphones pill to bring it back). Use the publisher’s transcript or turn on transcription on your Mac. The audio stays on your device. Ask about an episode or summarise it, then click a timestamp to hear the passage.</li>
+<li><strong>Local voice dictation &amp; in-app Parakeet.</strong> A quiet microphone in Ask, search, agents and Mail transcribes your voice on your Mac, tidies away “um”s and stutters, and works with Apple’s built-in speech model, Parakeet TDT running directly inside Counterphase on the Neural Engine (auto-detecting existing local copies or downloading in one click), or your own local Whisper or Parakeet server.</li>
+<li><strong>Brief.</strong> A short plain-language overview at the top summarises what needs you with clickable source pills, and the header notes upcoming weather changes. Click any favourite or feed pick to preview it inline, open items with a Return to Brief bar at the top, refresh manually, archive with one click and Undo, or navigate the whole Brief from the keyboard.</li>
+<li><strong>Ask learning &amp; Forwarding.</strong> Tell Ask to remember facts or preferred email addresses, pick from multiple matching emails when replying or forwarding, and choose Reply, Forward, New email, Add event or Add reminder beneath an answer. Forwarded messages show a subtle Forwarded indicator in the list and reader, and you always decide when to send or save.</li>
+<li><strong>Local model memory &amp; Mini calendar.</strong> Built-in local AI and Parakeet dictation automatically unload after an idle period scaled to your Mac’s RAM (configurable in Settings → AI &amp; Usage). An optional Mini calendar widget is available in the side panel, and timezone changes update live when travelling.</li>
+<li><strong>What Counterphase learnt.</strong> A new card explains how your reading, stars and archive choices affect what you see. Even within a busy feed, Counterphase can put the posts you usually read first.</li>
+<li><strong>Agents.</strong> Hermes updates and messages from each email agent now appear as a conversation. You can clear older messages by age and undo that change. Claude Code, Codex and T3 Code retain their session pages.</li>
+<li><strong>Read later.</strong> Podcasts, videos, articles and mail each have their own look, so you can tell them apart at a glance.</li>
+<li><strong>Settings.</strong> The sidebar now has ten panes and a filter to help you find a setting.</li>
+<li><strong>Bonsai.</strong> The tree in the side panel reflects the weather with sunshine, rain or snow. Leaves fall in autumn. Turn on Reduce Motion to keep it still.</li>
+<li><strong>Ask about this item.</strong> Press A in an email, article or Reading list item to ask a question beneath its summary. Choose a prompt such as What should I do? or write your own. Follow-ups stay with the item until you clear them or quit.</li>
+<li><strong>Ask.</strong> Answers in Mail, Feeds, the Agenda and the Brief cite the items they draw on, including archived mail. You can ask follow-up questions. Opening another message hides the previous message’s answer.</li>
+<li><strong>A fresh look.</strong> Raised cards distinguish Matters now in Mail, Favourites and Trending in Feeds, and the top of the Brief. A blue outline marks the selected item in each list.</li>
+<li><strong>Brief.</strong> The mail waiting on you is now called <strong>Needs you</strong>.</li>
+<li><strong>Backup models.</strong> If your cloud provider rejects its key, reaches its usage limit or stops responding, Counterphase can use a backup you’ve chosen. This can be another cloud key you’ve approved or a model on your Mac. Settings → Models shows which backup is answering and why.</li>
+<li><strong>Mail.</strong> Once you have replied, a conversation moves to Earlier and rises again when an answer arrives, and your reply shows in the thread straight away. <strong>Send &amp; archive</strong> (⇧⌘↩) sends and tidies in one step, with Undo. With more than one account, each message shows which account it belongs to and you can filter by account. Contacts, recent correspondents and your agents are suggested in To, Cc and Bcc.</li>
+<li><strong>Mail fixes.</strong> Settings → Accounts no longer says “Not synced yet” for accounts that are syncing, a single refused Outlook sign-in no longer raises a warning, and writers’ newsletters are no longer labelled as shopping. In a conversation, your own replies now show their text, and the thread box is only as tall as its messages. You can also correct a category with a click, and the model’s reading of a message now outweighs fixed rules.</li>
+<li><strong>X via Grok.</strong> Follow people on X with your own xAI key. Read posts individually or grouped by person. Replies include the post they answer. Choose <strong>Show the post here</strong> to load its text from X. Topic searches now cover more posts and include descriptions of pictures. You can also search X from Ask.</li>
+<li><strong>Reddit.</strong> Counterphase no longer fetches Reddit feeds. Posts you saved or highlighted stay in your Reading list and Highlights.</li>
+<li><strong>Hand to agent.</strong> It now opens under the item itself in Mail, Feeds, the Brief and the Agenda, and the agent’s answer comes back in the same place. It is <strong>off by default</strong> for new installs, with a plain warning when you turn it on. Each agent has a mode (Read-only, Propose only or Full), and Propose only is the default.</li>
+<li><strong>Security.</strong> Text from mail, feeds and the web is marked as untrusted before a model reads it, and text hidden in a message is removed. Links that are not HTTPS ask first. Readers show an “Unusual instructions” note on suspicious items, and Settings → Privacy &amp; storage has a security log that keeps no content. The <a href="privacy.html#security">privacy page</a> explains what this does and does not protect against.</li>
+<li><strong>Agents.</strong> When an agent reports its model, its page shows the name. Finished helpers disappear from view, and you can message an agent from its page.</li>
+<li><strong>Stats.</strong> See your reading time and how much mail you’ve sent and archived. Choose today, the past week or the past 30 days. These figures stay on your Mac.</li>
+<li><strong>Speed.</strong> The Brief, Ask and the mail reader do more of their loading in the background, so the window stays responsive.</li>
+<li><strong>Acknowledgements.</strong> The licences of the open-source parts Counterphase uses are in the app, under Counterphase → Acknowledgements.</li>
+</ul>
+<h2 id="010">0.1.0, build 830</h2>
+<p>The first private beta.</p>
+<ul>
+<li><strong>Brief &amp; Ask.</strong> See upcoming meetings, reminders, parcels and feed picks. Ask a question about them and follow up from the Brief.</li>
+<li><strong>Mail.</strong> Counterphase sorts iCloud, Gmail and Outlook mail into Matters now, Worth reading and Held back on your Mac, with drag-and-drop teaching, dark reading mode, one-click Unsubscribe and Block newsletters (keeping order confirmations).</li>
+<li><strong>Feeds &amp; Reading list.</strong> Read RSS, newsletters, YouTube, Mastodon and Bluesky in one ranked list. Follow favourite people across Mail and Feeds, filter by title or subject, save items for later and export highlights to Obsidian.</li>
+<li><strong>Agents &amp; Agenda.</strong> Check on Claude Code, Codex, T3 Code and Hermes or hand them an item. See meetings and tasks from Apple Calendar, Reminders, Things and Todoist in date order.</li>
+<li><strong>Extras &amp; privacy.</strong> The side panel holds parcel tracking, spending totals, a focus timer, ambient sound, notes, clocks, weather, markets, reading stats and a bonsai. Privacy settings show which data leaves your Mac.</li>
+<li><strong>Updates.</strong> Counterphase checks for a new version once a day. Turn on automatic updates in Settings → General, or choose <strong>Check for Updates…</strong> in the Counterphase menu.</li>
+</ul>
+
+</article>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-main">
+      <a class="brand" href="index.html"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase</a>
+      <p>Counterphase is free and open source under the MIT licence, with no adverts or analytics. Third-party licences are in Counterphase → Acknowledgements.</p>
+      <a class="btn small" href="/download">Download for Mac</a>
+    </div>
+    <div class="foot-side">
+      <nav aria-label="Footer">
+        <a href="https://github.com/counterphase-app/counterphase">GitHub</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="privacy.html#security">Security</a>
+        <a href="changelog.html">Changelog</a>
+      </nav>
+      <p>You can write to <a href="mailto:hello@counterphase.app">hello@counterphase.app</a>, or choose <span class="nb">Help → Report a Problem…</span> in the app.</p>
+      <p class="foot-built">Built by Marc Puricelli with <span class="built-marks" aria-label="Claude, Antigravity, and Codex"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" role="img" aria-label="Claude"><title>Claude</title><path d="M8 1.5v3.2M8 11.3v3.2M1.5 8h3.2M11.3 8h3.2M3.4 3.4l2.3 2.3M10.3 10.3l2.3 2.3M12.6 3.4l-2.3 2.3M5.7 10.3l-2.3 2.3"/></svg><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Antigravity"><title>Antigravity</title><path d="M2.6 13.8Q5.4 5.5 8 2Q10.6 5.5 13.4 13.8M4.5 10.6Q8 8.3 11.5 10.6"/></svg><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" role="img" aria-label="Codex"><title>Codex</title><circle cx="8" cy="5.2" r="3.1"/><circle cx="10.4" cy="6.6" r="3.1"/><circle cx="10.4" cy="9.4" r="3.1"/><circle cx="8" cy="10.8" r="3.1"/><circle cx="5.6" cy="9.4" r="3.1"/><circle cx="5.6" cy="6.6" r="3.1"/></svg></span></p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

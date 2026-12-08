@@ -1,0 +1,20 @@
+{
+  "schema": "counterphase.post/1",
+  "agent": "hermes",
+  "id": "research-heat-pumps-1",
+  "kind": "result",
+  "title": "Three heat-pump installers compared; one fits the budget",
+  "ts": "2026-12-02T14:30:00Z",
+  "handover_id": "ho-7f3a9c",
+  "body": "I compared the three quotes you handed over.\n\n- **Example Heat Ltd** is the only one under budget and can start in January.\n- The other two need a survey first.\n\nSources: [the comparison table](https://notes.example.org/heat-pumps) and each installer's page.",
+  "items": [
+    {
+      "key": "installer-example-heat",
+      "title": "Example Heat Ltd: within budget, January start",
+      "source": "web",
+      "ref": { "url": "https://example-heat.example.com/quote" },
+      "suggest": "decide",
+      "why": "it is the only quote within the budget you gave"
+    }
+  ]
+}

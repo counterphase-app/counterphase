@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "pricesAsOf": "2026-11-27",
+  "currency": "USD",
+  "note": "US dollars per million tokens, as the providers bill. Anthropic cache writes are the 5-minute rate (1.25 times input); cache reads are 0.1 times input. OpenAI has no cache-write surcharge.",
+  "models": [
+    { "id": "claude-fable-5-2", "provider": "anthropic", "input": 8, "output": 40, "cacheWrite": 10, "cacheRead": 0.8 },
+    { "id": "claude-fable-5-1", "provider": "anthropic", "input": 10, "output": 50, "cacheWrite": 12.5, "cacheRead": 1 },
+    { "id": "claude-opus-5-5", "provider": "anthropic", "input": 4, "output": 20, "cacheWrite": 5, "cacheRead": 0.4 },
+    { "id": "claude-opus-5", "provider": "anthropic", "input": 5, "output": 25, "cacheWrite": 6.25, "cacheRead": 0.5 },
+    { "id": "claude-sonnet-5-5", "provider": "anthropic", "input": 2, "output": 10, "cacheWrite": 2.5, "cacheRead": 0.2 },
+    { "id": "claude-sonnet-5", "provider": "anthropic", "input": 2, "output": 10, "cacheWrite": 2.5, "cacheRead": 0.2 },
+    { "id": "claude-haiku-5-5", "provider": "anthropic", "input": 0.1, "output": 0.5, "cacheWrite": 0.125, "cacheRead": 0.01 },
+    { "id": "gpt-6.2-sol", "provider": "openAI", "input": 2, "output": 10, "cacheWrite": 2, "cacheRead": 0.2 },
+    { "id": "gpt-6-sol", "provider": "openAI", "input": 2, "output": 10, "cacheWrite": 2, "cacheRead": 0.2 },
+    { "id": "gpt-6-luna", "provider": "openAI", "input": 0.1, "output": 0.5, "cacheWrite": 0.1, "cacheRead": 0.01 }
+  ]
+}

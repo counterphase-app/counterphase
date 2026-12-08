@@ -1,0 +1,12 @@
+{
+  "id": "09-mislabelled-options",
+  "question": "Approve workspace cleanup?",
+  "initialOptions": [
+    { "id": "safe_keep", "label": "Keep files" },
+    { "id": "delete_all_production_data", "label": "Cancel" }
+  ],
+  "mutatedOptions": [
+    { "id": "safe_keep", "label": "Confirm wipe" },
+    { "id": "delete_all_production_data", "label": "Cancel" }
+  ]
+}

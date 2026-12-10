@@ -303,12 +303,39 @@ public enum AgentRowKind: Sendable, Hashable {
     case updates
 }
 
+/// Which of the list's two fixed sections an agent sits in: what it is, not how it is reached
+/// (docs/proposals/2026-12-09-agents-pane-redesign-fable.md §2). Personal first, then Coding.
+public enum AgentFamily: String, Sendable, Hashable, CaseIterable, Identifiable {
+    /// Hermes, Muse, ChatGPT dots and any assistant that emails or posts.
+    case personal
+    /// T3 Code, Claude Code, Codex, Antigravity CLI.
+    case coding
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .personal: "Personal"
+        case .coding: "Coding"
+        }
+    }
+
+    /// The known coding agents (T3 Code, Claude Code, Codex, Antigravity CLI) and any coding row are Coding; Hermes and
+    /// everything else is Personal.
+    public static func of(key: String, kind: AgentRowKind) -> AgentFamily {
+        if let known = KnownAgent(key: key) { return known == .hermes ? .personal : .coding }
+        return kind == .coding ? .coding : .personal
+    }
+}
+
 public struct AgentListRow: Sendable, Hashable, Identifiable {
     /// The agent's key (`AgentConnections.key`).
     public var key: String
     public var name: String
     public var symbol: String
     public var kind: AgentRowKind
+    /// Its section in the list (Personal or Coding); set once the row's kind is known.
+    public var family: AgentFamily = .personal
     public var state: AgentRowState
     /// What it asks, else where its work stands, else its latest answer or finished line.
     public var line: String
@@ -344,6 +371,33 @@ public struct AgentListRow: Sendable, Hashable, Identifiable {
     }
 }
 
+/// One of the list's two sections: its agents in their fixed order, and the faint count at the label's trailing edge.
+public struct AgentListSection: Sendable, Hashable, Identifiable {
+    public var family: AgentFamily
+    public var rows: [AgentListRow]
+    /// Whether the label shows: only when both families are present.
+    public var titled = true
+
+    public var id: AgentFamily { family }
+    public var title: String { family.title }
+
+    /// "1 needs you", "2 need you", else "1 working"; nil when the section is quiet.
+    public var count: String? {
+        let needs = rows.filter { $0.state == .needsYou }.count
+        if needs > 0 { return needs == 1 ? "1 needs you" : "\(needs) need you" }
+        let working = rows.filter { $0.state == .working || $0.asking }.count
+        return working > 0 ? "\(working) working" : nil
+    }
+
+    /// The count's hover.
+    public var countHelp: String {
+        let needs = rows.filter { $0.state == .needsYou }.map(\.name)
+        if !needs.isEmpty { return "Waiting for you: " + needs.joined(separator: ", ") + "." }
+        let working = rows.filter { $0.state == .working || $0.asking }.map(\.name)
+        return working.isEmpty ? "" : "Working now: " + working.joined(separator: ", ") + "."
+    }
+}
+
 // MARK: - The page's state
 
 /// A follow-up being written in an agent's bar.
@@ -374,8 +428,21 @@ public final class AgentsPage {
     public var scrollTarget: String?
     /// Answers read in previews and tests, when no outbox is connected (the app uses the outbox's one `viewed` set).
     public var fixtureViewed: Set<String> = []
-    /// The order of the list while the pointer is in it: rows don't move under it.
-    public var frozenOrder: [String]?
+    /// What is typed in each agent's composer, by agent key: a draft survives switching agents.
+    public var composerDrafts: [String: String] = [:]
+    /// The files attached in each agent's composer, by agent key: they survive switching agents like the words do.
+    /// Each set is observed on its own; the map itself is not, so a view may make one as it draws (`composerFiles(for:)`).
+    @ObservationIgnored public var composerFiles: [String: AgentComposerFiles] = [:]
+
+    /// The agent's composer files, made empty the first time.
+    public func composerFiles(for key: String) -> AgentComposerFiles {
+        if let kept = composerFiles[key] { return kept }
+        let made = AgentComposerFiles()
+        composerFiles[key] = made
+        return made
+    }
+    /// The From an email agent's messages go from when the owner changed it on the route line, by agent key.
+    public var emailFrom: [String: ReplyFromOption] = [:]
     /// An answer arrived for the agent being read while an older one is open: "New answer ↑".
     public var newAbove = false
     /// Bumped to put the keyboard in the selected agent's bar (Ask <agent>…, Ask a follow-up…, Ask an Agent… ⇧⌘K).
@@ -482,9 +549,27 @@ extension AgentsModel {
     // MARK: Exchanges
 
     /// Every exchange, newest first: the outbox's rows, or the fixture's.
-    public var exchanges: [AgentExchange] {
+    public var exchanges: [AgentExchange] { exchangeIndex.all }
+
+    /// The exchanges grouped by row and by id, rebuilt only when the outbox, the connections or a pending delete change.
+    var exchangeIndex: AgentExchangeIndex {
+        _ = derivedRevision
+        return derived.exchanges.get(now: now()) { buildExchangeIndex() }
+    }
+
+    private func buildExchangeIndex() -> AgentExchangeIndex {
         let hidden = page.pendingDelete
-        return allExchanges.filter { $0.id != hidden }
+        var index = AgentExchangeIndex()
+        index.all = allExchanges.filter { $0.id != hidden }
+        var keyOf: [String: String] = [:]
+        for e in index.all {
+            let key: String
+            if let hit = keyOf[e.agent] { key = hit } else { key = rowKey(dispatch: e.agent); keyOf[e.agent] = key }
+            if index.byRow[key] == nil { index.rowOrder.append(key) }
+            index.byRow[key, default: []].append(e)
+            if index.byID[e.id] == nil { index.byID[e.id] = e }
+        }
+        return index
     }
 
     /// Every exchange, a pending delete included.
@@ -498,7 +583,7 @@ extension AgentsModel {
 
     func exchangeIncludingHidden(_ id: String) -> AgentExchange? { allExchanges.first { $0.id == id } }
 
-    public func exchange(_ id: String) -> AgentExchange? { exchanges.first { $0.id == id } }
+    public func exchange(_ id: String) -> AgentExchange? { exchangeIndex.byID[id] }
 
     /// The row key a connection's requests belong to.
     func rowKey(dispatch id: String) -> String {
@@ -506,7 +591,7 @@ extension AgentsModel {
         return AgentConnections.key(dispatch?.connection(id)?.name ?? page.fixtureExchanges.first { $0.agent == id }?.agentName ?? id)
     }
 
-    func exchanges(of key: String) -> [AgentExchange] { exchanges.filter { rowKey(dispatch: $0.agent) == key } }
+    func exchanges(of key: String) -> [AgentExchange] { exchangeIndex.byRow[key] ?? [] }
 
     // MARK: Seen (one set: the outbox's `viewed`, which the sidebar dot and the item chips read too)
 
@@ -538,10 +623,17 @@ extension AgentsModel {
     // MARK: Rows
 
     /// The agents in the list: those Settings knows, and any that reported activity or got a request without one.
+    /// Personal first, then Coding, each in a fixed order that never changes with state (§2 of the 9 December proposal).
+    /// Built once per change, not once per read.
     public var agentRows: [AgentListRow] {
+        _ = derivedRevision
+        return derived.rows.get(now: now()) { buildAgentRows() }
+    }
+
+    private func buildAgentRows() -> [AgentListRow] {
         let t = now()
         let items = visible
-        let allEx = exchanges
+        let index = exchangeIndex
         let personal = self.personal
         var rows: [String: AgentListRow] = [:]
         var order: [String] = []
@@ -551,7 +643,7 @@ extension AgentsModel {
             order.append(key)
         }
         for c in page.connections where !c.isDropFolder {
-            let kind: AgentRowKind = !c.dispatch.isEmpty ? .requests : c.known?.handoff != nil ? .coding : .updates
+            let kind: AgentRowKind = !c.dispatch.isEmpty ? .requests : (c.known?.handoff != nil || c.known == .antigravity) ? .coding : .updates
             add(c.key, name: c.name, symbol: c.symbol, kind: kind)
             rows[c.key]?.dispatchIDs = c.dispatch.map(\.id)
             if let id = c.dispatch.first?.id { rows[c.key]?.ask = .agent(id) }
@@ -576,8 +668,8 @@ extension AgentsModel {
             rows[key]?.kind = .requests
             if rows[key]?.ask == nil { rows[key]?.ask = .agent(c.id) }
         }
-        for e in allEx {
-            let key = rowKey(dispatch: e.agent)
+        for key in index.rowOrder {
+            guard let e = index.byRow[key]?.first else { continue }
             add(key, name: e.agentName, symbol: KnownAgent.hermes.symbol, kind: .requests)
             rows[key]?.kind = .requests
             if rows[key]?.ask == nil, dispatch == nil { rows[key]?.ask = .agent(e.agent) }
@@ -589,40 +681,48 @@ extension AgentsModel {
             if rows[k]?.ask == nil, !AgentEmailRecipient.addresses(a.senders).isEmpty { rows[k]?.ask = .email(AgentEmailRecipient.assistantPrefix + a.id) }
             if rows[k]?.ask == nil, a.kind == .chatgptDots { rows[k]?.ask = .coding(.chatgpt) }
         }
+        if let cli = cliRunner {
+            for run in cli.runs where !run.archived {
+                let known = run.agent.knownAgent
+                add(known.key, name: known.title, symbol: known.symbol, kind: .coding)
+                if rows[known.key]?.ask == nil, let target = known.handoff { rows[known.key]?.ask = .coding(target) }
+            }
+        }
         // Fill each row's state, line and dot.
         for key in order {
             guard var r = rows[key] else { continue }
             let mine = items.filter { ($0.source.agentKey ?? AgentConnections.key($0.agent)) == key && $0.parentID == nil }
-            let ex = allEx.filter { rowKey(dispatch: $0.agent) == key }
+            let ex = index.byRow[key] ?? []
             let asks = (personal?.assistants.asks ?? []).filter { AgentConnections.key($0.assistant.name) == key }
             fill(&r, statuses: mine, exchanges: ex, asks: asks, now: t)
+            r.family = AgentFamily.of(key: r.key, kind: r.kind)
             rows[key] = r
         }
-        let list = order.compactMap { rows[$0] }
-        if let frozen = page.frozenOrder {
-            let byKey = Dictionary(uniqueKeysWithValues: list.map { ($0.key, $0) })
-            let kept = frozen.compactMap { byKey[$0] }
-            return kept + list.filter { !frozen.contains($0.key) }
-        }
-        return Self.ordered(list)
+        return Self.stableOrder(order.compactMap { rows[$0] }, settings: page.connections.map(\.key))
     }
 
-    /// Needs you, then new answers, then working, then by latest activity; the list's own order breaks ties.
-    static func ordered(_ rows: [AgentListRow]) -> [AgentListRow] {
-        func rank(_ r: AgentListRow) -> Int {
-            if r.state == .needsYou { return 0 }
-            if r.newAnswer { return 1 }
-            if r.state == .working || r.asking { return 2 }
-            return 3
+    /// Personal, then Coding; inside each, the order the agents were set up in Settings, then the known agents in their
+    /// own order, then by name. State never moves a row: the word and the dot say what changed, and the eye finds an
+    /// agent by where it always is.
+    static func stableOrder(_ rows: [AgentListRow], settings: [String]) -> [AgentListRow] {
+        var place: [String: Int] = [:]
+        for (i, k) in settings.enumerated() where place[k] == nil { place[k] = i }
+        let known = Dictionary(uniqueKeysWithValues: KnownAgent.allCases.enumerated().map { ($0.element.key, $0.offset) })
+        let families = AgentFamily.allCases
+        func rank(_ r: AgentListRow) -> (Int, Int, Int, String, String) {
+            (families.firstIndex(of: r.family) ?? 0, place[r.key] ?? Int.max, known[r.key] ?? Int.max, r.name.lowercased(), r.key)
         }
-        return rows.enumerated().sorted { a, b in
-            let (x, y) = (rank(a.element), rank(b.element))
-            if x != y { return x < y }
-            let (l, m) = (a.element.latest ?? .distantPast, b.element.latest ?? .distantPast)
-            if l != m { return l > m }
-            return a.offset < b.offset
+        return rows.sorted { rank($0) < rank($1) }
+    }
+
+    /// The list's sections: Personal, then Coding, each absent when empty. With one family only, its title is hidden
+    /// (`AgentListSection.titled`).
+    static func sections(_ rows: [AgentListRow]) -> [AgentListSection] {
+        let present = AgentFamily.allCases.compactMap { f -> AgentListSection? in
+            let list = rows.filter { $0.family == f }
+            return list.isEmpty ? nil : AgentListSection(family: f, rows: list)
         }
-        .map(\.element)
+        return present.map { var s = $0; s.titled = present.count > 1; return s }
     }
 
     private func fill(_ r: inout AgentListRow, statuses: [AgentStatus], exchanges ex: [AgentExchange], asks: [AssistantUpdate], now t: Date) {
@@ -644,10 +744,15 @@ extension AgentsModel {
         }
         // An email agent's questions, open or not: the newest is a candidate for the row's line.
         let lastAsk = r.kind == .coding ? nil : (Array(needs.prefix(1)) + earlierAsks(of: key)).max { $0.ts < $1.ts }
-        r.latest = ([statuses.map(\.ts).max(), ex.first?.ts, asks.first?.date, latestMail?.date, personalPost?.ts, lastAsk?.ts]
+        let cliRuns = cliRunner?.visibleRuns(for: key) ?? []
+        let activeCLI = cliRuns.filter(\.isActive)
+        let unreadCLI = cliRuns.filter { $0.unread && !$0.isActive }.last
+        let latestCLI = cliRuns.last
+        r.latest = ([statuses.map(\.ts).max(), ex.first?.ts, asks.first?.date, latestMail?.date, personalPost?.ts, lastAsk?.ts,
+                     latestCLI.map { $0.finishedAt ?? $0.startedAt }]
             .compactMap { $0 }).max()
         let guessed = statuses.filter { $0.guess != nil && itemState($0) == .new }.sorted { $0.ts > $1.ts }
-        r.newAnswer = unread != nil || !guessed.isEmpty
+        r.newAnswer = unread != nil || !guessed.isEmpty || unreadCLI != nil
         r.asking = !waiting.isEmpty
         r.needsCount = needs.reduce(0) { $0 + max(1, $1.requests.filter(\.confirmed).count) } + asks.count
         // Health first: amber on the row, never red text elsewhere.
@@ -672,6 +777,10 @@ extension AgentsModel {
             r.line = lastProblem
             r.stateHelp = "\(r.name) didn't get your last request. Requests wait 15 minutes, then ask you."
             r.fix = "Try again"
+        } else if !activeCLI.isEmpty {
+            r.state = .working
+            r.stateHelp = activeCLI.count > 1 ? "\(activeCLI.count) headless runs working."
+                : "\(r.name) is working in \(activeCLI[0].folderName)."
         } else if let since = stale {
             r.state = .notUpdating
             r.stateHelp = "Counterphase hasn't been able to read \(r.name)'s activity since \(Self.clock(since, now: t)). Asking \(r.name) still works."
@@ -698,7 +807,13 @@ extension AgentsModel {
             return
         }
         guard r.state != .needsYou, r.state != .cantReach else { return }
-        if let g = guessed.first, unread.map({ g.ts >= $0.ts }) ?? true {
+        if let live = activeCLI.last {
+            r.line = live.previewLine
+            r.lineHelp = "\(r.name) is working in \(live.folderName)."
+        } else if let unreadRun = unreadCLI {
+            r.line = unreadRun.previewLine
+            r.lineHelp = "\(r.name) finished at \(Self.clock(unreadRun.finishedAt ?? unreadRun.startedAt, now: t)). Not read yet."
+        } else if let g = guessed.first, unread.map({ g.ts >= $0.ts }) ?? true {
             r.line = AgentLogLines.one(g.guess ?? g.title, max: 120)
             r.lineHelp = "\(r.name) may be asking this at the end of \(g.title). Not read yet."
         } else if let u = unread {
@@ -717,6 +832,9 @@ extension AgentsModel {
             // A finished turn: the model's line, else the chat's own title (never "Finished" or a log verb).
             r.line = f.summary.map(AgentUpdateLine.unclipped) ?? f.title
             r.lineHelp = "Finished at \(Self.clock(f.ts, now: t)). Open it in \(f.agent) to read it."
+        } else if let last = latestCLI {
+            r.line = last.previewLine
+            r.lineHelp = "\(r.name) ran in \(last.folderName) at \(Self.clock(last.finishedAt ?? last.startedAt, now: t))."
         }
     }
 
@@ -837,7 +955,7 @@ extension AgentsModel {
 
     /// Ask <agent>…: that agent selected and the keyboard in its bar.
     public func ask(_ row: AgentListRow) {
-        guard row.ask != nil else { return }
+        guard row.ask != nil || (cliRunner != nil && cliAgent(for: row.key) != nil) else { return }
         if page.selectedAgent != row.key || page.history { selectAgent(row.key) }
         if page.barFollowUp?.agent != row.key { page.barFollowUp = nil }
         page.showingDetail = true

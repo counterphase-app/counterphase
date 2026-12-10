@@ -72,7 +72,7 @@ extension FeedStore {
     public func awayCandidates(now: Date, limit: Int = FeedRelevancePrompt.perRefresh) throws -> [SocialItem] {
         let cutoff = Date(timeIntervalSince1970: TimeInterval(try db.read { FeedRetention.cutoff(days: FeedRetention.days($0), now: now) }))
         return Array(try items().filter { i in
-            i.published < cutoff && !i.seen && !i.saved && i.relevance == nil && i.aiBlocked == nil && !i.commercial
+            i.published < cutoff && !i.seen && !i.saved && i.relevance == nil && i.automaticAIAllowed && !i.commercial
                 && i.source != .grokResearch
         }.prefix(limit))
     }

@@ -33,13 +33,14 @@ struct AgentChip: View {
     var body: some View { CategoryChip(name, hue: .violet).help("Reported by \(name), one of your personal agents") }
 }
 
-/// Paragraphs, lists, headings, bold, code and links (with their domain). Nothing else is rendered: no images, no HTML.
+/// Paragraphs, lists, headings, bold, code, web links and local file links.
 struct PostBodyView: View {
     @Environment(\.apPalette) private var p
     var blocks: [AgentPostBody.Block]
     /// 13.5 in cards; 14 for an answer read in full.
     var size: CGFloat = 13.5
     var open: (URL) -> Void
+    @State private var fileNotice: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: size > 13.5 ? 9 : 6) {
@@ -58,16 +59,59 @@ struct PostBodyView: View {
                     .background(RoundedRectangle(cornerRadius: APRadius.tile, style: .continuous).fill(p.card2))
                 case .bullets(let list):
                     ForEach(Array(list.enumerated()), id: \.offset) { _, runs in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) { Text("•").foregroundStyle(p.faint); line(runs) }
+                        if runs.count == 1, case .localFile(let label, let path, let isImage) = runs[0] {
+                            HStack(alignment: .center, spacing: 6) {
+                                Text("•").foregroundStyle(p.faint)
+                                LocalAgentFileCard(label: label, path: path, isImage: isImage, inlineOnly: true)
+                            }
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) { Text("•").foregroundStyle(p.faint); line(runs) }
+                        }
                     }
                 case .numbered(let list):
                     ForEach(Array(list.enumerated()), id: \.offset) { n, runs in
                         HStack(alignment: .firstTextBaseline, spacing: 6) { Text("\(n + 1).").foregroundStyle(p.faint).monospacedDigit(); line(runs) }
                     }
+                case .localFile(let label, let path, let isImage):
+                    LocalAgentFileCard(label: label, path: path, isImage: isImage, inlineOnly: false)
                 }
             }
+            if let notice = fileNotice {
+                HStack(spacing: 5) {
+                    Image(systemName: "folder")
+                        .font(.system(size: 10.5, weight: .medium))
+                    Text(notice)
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .foregroundStyle(p.agents)
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.agents.opacity(0.08)))
+                .transition(.opacity)
+            }
         }
-        .environment(\.openURL, OpenURLAction { url in open(url); return .handled })
+        .environment(\.openURL, OpenURLAction { url in
+            if url.isFileURL {
+                openLocalFile(url)
+                return .handled
+            }
+            open(url)
+            return .handled
+        })
+    }
+
+    private func openLocalFile(_ url: URL) {
+        let path = url.path
+        guard path.hasPrefix("/"), !path.contains("..") else { return }
+        if LocalAgentFileSafety.canOpenDirectly(url), NSWorkspace.shared.open(url) { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+        let name = url.lastPathComponent
+        fileNotice = "Revealed \(name) in Finder · Path copied"
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.6))
+            if fileNotice?.contains(name) == true { fileNotice = nil }
+        }
     }
 
     private func line(_ runs: [AgentPostBody.Inline], weight: Font.Weight = .regular, color: Color? = nil) -> some View {
@@ -92,9 +136,142 @@ struct PostBodyView: View {
                 var d = AttributedString(" (\(domain))")
                 d.foregroundColor = p.faint
                 s += d
+            case .localFile(let label, let path, let isImage):
+                let name = (path as NSString).lastPathComponent
+                var a = AttributedString("\(isImage ? "🖼 " : "📄 ")\(label)")
+                a.font = .system(size: size - 0.5, weight: .medium)
+                a.foregroundColor = p.agents
+                a.link = URL(fileURLWithPath: path)
+                s += a
+                if label != name {
+                    var fn = AttributedString(" (\(name))")
+                    fn.font = .system(size: size - 1.5, design: .monospaced)
+                    fn.foregroundColor = p.faint
+                    s += fn
+                }
             }
         }
         return Text(s).font(.system(size: size, weight: weight)).foregroundStyle(color ?? p.text).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Guardrail for local file links in agent output: never launches executables, apps, bundles, installers or scripts
+/// via `NSWorkspace.shared.open`; reveals them safely in Finder instead.
+enum LocalAgentFileSafety {
+    private static let blockedExtensions: Set<String> = [
+        "command", "tool", "terminal", "workflow", "pkg", "mpkg", "dmg", "app", "scpt", "scptd", "applescript",
+        "jar", "sh", "bash", "zsh", "csh", "fish", "py", "rb", "pl", "js", "mjs", "cjs", "ts", "php", "osascript",
+        "action", "inetloc", "webloc", "fileloc", "url", "prefpane", "qlgenerator", "kext", "plugin", "bundle",
+        "xpc", "dylib", "so", "exe", "bat", "cmd", "vbs", "ps1", "msi",
+    ]
+
+    static func canOpenDirectly(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+        let path = url.path
+        guard path.hasPrefix("/"), !path.contains("..") else { return false }
+        let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+        let ext = resolved.pathExtension.lowercased()
+        let rawExt = url.pathExtension.lowercased()
+        if blockedExtensions.contains(ext) || blockedExtensions.contains(rawExt) { return false }
+        let values = try? resolved.resourceValues(forKeys: [.isApplicationKey, .isPackageKey, .isExecutableKey, .isDirectoryKey])
+        if values?.isApplication == true || values?.isPackage == true { return false }
+        let isDir = values?.isDirectory == true
+        if !isDir && (values?.isExecutable == true || FileManager.default.isExecutableFile(atPath: resolved.path)) {
+            return false
+        }
+        return true
+    }
+
+    static func openOrReveal(_ url: URL) {
+        if canOpenDirectly(url), NSWorkspace.shared.open(url) { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+}
+
+/// Renders a local image (inline preview when readable inside granted folders) or a clean file pill with Open / Copy path.
+private struct LocalAgentFileCard: View {
+    @Environment(\.apPalette) private var p
+    var label: String
+    var path: String
+    var isImage: Bool
+    var inlineOnly: Bool
+
+    @State private var copied = false
+
+    private var filename: String { (path as NSString).lastPathComponent }
+    private var fileURL: URL { URL(fileURLWithPath: path) }
+    private var readable: Bool { FileManager.default.isReadableFile(atPath: path) }
+    private var canOpen: Bool { readable && LocalAgentFileSafety.canOpenDirectly(fileURL) }
+    private var loadedImage: NSImage? {
+        guard isImage, !inlineOnly, canOpen else { return nil }
+        return NSImage(contentsOfFile: path)
+    }
+
+    var body: some View {
+        if let nsImage = loadedImage {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 460, maxHeight: 260, alignment: .leading)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(p.line, lineWidth: 1))
+                    .onTapGesture { LocalAgentFileSafety.openOrReveal(fileURL) }
+                filePill
+            }
+            .padding(.vertical, 2)
+        } else {
+            filePill
+        }
+    }
+
+    private var filePill: some View {
+        HStack(spacing: 6) {
+            Image(systemName: isImage ? "photo" : "doc.text")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(p.agents)
+            Text(label)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(p.ink)
+                .lineLimit(1)
+            if label != filename {
+                Text(filename)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(p.faint)
+                    .lineLimit(1)
+            }
+            if canOpen {
+                Button("Open") {
+                    LocalAgentFileSafety.openOrReveal(fileURL)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(p.agents)
+            } else {
+                Button("Reveal") {
+                    NSWorkspace.shared.activateFileViewerSelecting([fileURL])
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(p.agents)
+            }
+            Button(copied ? "Copied" : "Copy path") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(path, forType: .string)
+                copied = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.8))
+                    copied = false
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(copied ? p.today : p.dim)
+        }
+        .padding(.horizontal, 9).padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(p.card2))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(p.line, lineWidth: 1))
+        .apHelp(path)
     }
 }
 
@@ -125,14 +302,16 @@ struct PersonalEntryRow: View {
                 if let due = entry.due {
                     Text(PersonalText.due(due, now: now, calendar: calendar)).font(APType.chip).foregroundStyle(due < now ? p.overdue : p.today)
                         .lineLimit(1).fixedSize()
+                } else if let ts = entry.ts {
+                    Text(AgeText.short(ts, now: now)).font(APType.time).foregroundStyle(p.faint).lineLimit(1).fixedSize()
                 }
             }
             HStack(spacing: 6) {
-                Text(entry.title).font(APType.row).foregroundStyle(p.ink).lineLimit(2)
+                Text(entry.title).font(APType.row).foregroundStyle(p.ink).lineLimit(entry.replied ? 3 : 2)
                 if model.writingLines.contains(entry.agent + ":" + entry.postID) { WorkingDots().help("Writing a short line for it…") }
             }
             if let gist = entry.gist, !gist.isEmpty {
-                Text(gist).font(APType.snippet).foregroundStyle(p.text).lineLimit(2)
+                Text(gist).font(APType.snippet).foregroundStyle(entry.replied ? p.ink : p.text).lineLimit(entry.replied ? 3 : 2)
             }
             Text(entry.why).font(.system(size: 12)).foregroundStyle(p.voice).lineLimit(1)
                 .help("Why this is here. Agent text is shown as reported, not checked.")
@@ -414,7 +593,7 @@ struct NoiseChip: View {
 
     var body: some View {
         let label = reason.split(separator: ":").first.map(String.init) ?? reason
-        CategoryChip(label, hue: label == "Alert" ? .amber : label == "Done" ? .teal : label == "Priority" ? .blue : .violet).help(reason)
+        CategoryChip(label, hue: label == "Alert" ? .amber : (label == "Done" || label == "Replied") ? .teal : label == "Priority" ? .blue : .violet).help(reason)
     }
 }
 
@@ -482,30 +661,44 @@ struct BriefPersonalPanel: View {
                 }
             }
             ForEach(brief.digests.prefix(PersonalBrief.cap)) { d in
-                selectable(d.id, agentName: d.agentName) {
-                    PersonalDigestRow(digest: d, model: model, now: now, openAgent: openAgent)
+                let postIDs = d.entries.map(\.postID)
+                let openDigest: (String) -> Void = { name in
+                    model.markSeenOnBrief(postIDs: postIDs)
+                    if let openAgent { openAgent(name) } else { openTab() }
+                }
+                selectable(d.id, agentName: d.agentName, onOpen: { openDigest(d.agentName) }) {
+                    PersonalDigestRow(digest: d, model: model, now: now, openAgent: openDigest)
                 }
             }
             ForEach(brief.done.prefix(PersonalBrief.cap)) { e in
-                selectable(e.id, agentName: e.agentName) {
-                    PersonalEntryRow(entry: e, now: now, calendar: model.calendar, model: model, openAgent: openAgent)
+                let openEntry: (String) -> Void = { name in
+                    model.markSeenOnBrief(postIDs: [e.postID])
+                    if let openAgent { openAgent(name) } else { openTab() }
+                }
+                selectable(e.id, agentName: e.agentName, onOpen: { openEntry(e.agentName) }) {
+                    PersonalEntryRow(entry: e, now: now, calendar: model.calendar, model: model, openAgent: openEntry)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func selectable<V: View>(_ rawID: String, agentName: String, @ViewBuilder content: () -> V) -> some View {
+    private func selectable<V: View>(_ rawID: String, agentName: String, onOpen: (() -> Void)? = nil, @ViewBuilder content: () -> V) -> some View {
         let key = BriefModel.personalAgentID(rawID)
         let selected = selectedID == key
         content()
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(selected ? p.agents.opacity(0.75) : Color.clear, lineWidth: 1.5))
             .id(key)
-            .simultaneousGesture(TapGesture(count: 2).onEnded {
-                onSelect?(key)
-                if let openAgent { openAgent(agentName) } else { openTab() }
-            })
-            .simultaneousGesture(TapGesture().onEnded { onSelect?(key) })
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            // Single tap only: a count-2 recogniser would delay every first click while it waits.
+            // First click selects; a click on the already-selected card opens the agent.
+            .onTapGesture {
+                if selected {
+                    if let onOpen { onOpen() } else if let openAgent { openAgent(agentName) } else { openTab() }
+                } else {
+                    onSelect?(key)
+                }
+            }
     }
 }

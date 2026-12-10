@@ -141,13 +141,16 @@ public struct BriefInputs: Sendable, Hashable {
     /// Set when Reminders could not be read; the reason shows as a quiet line under Today.
     public var remindersError: String?
     public var calendar: BriefCalendar
+    /// A quiet line under Today beside the events shown, e.g. "Calendar access is off" while Counterphase's own
+    /// (local) events still show.
+    public var calendarNote: String?
     /// Delivery and receipt mail for the side panel's trackers.
     public var trackerMail: [TrackerMail]
 
     public init(mail: [MailItem] = [], reminders: [ReminderItem] = [], remindersError: String? = nil,
-                calendar: BriefCalendar = .events([]), trackerMail: [TrackerMail] = []) {
+                calendar: BriefCalendar = .events([]), calendarNote: String? = nil, trackerMail: [TrackerMail] = []) {
         self.mail = mail; self.reminders = reminders; self.remindersError = remindersError; self.calendar = calendar
-        self.trackerMail = trackerMail
+        self.calendarNote = calendarNote; self.trackerMail = trackerMail
     }
 }
 

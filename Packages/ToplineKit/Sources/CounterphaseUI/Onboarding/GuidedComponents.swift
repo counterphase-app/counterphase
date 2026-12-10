@@ -345,19 +345,83 @@ struct GuidedCheck: View {
     }
 }
 
-/// An on/off switch drawn as a capsule.
+/// An on/off setting that takes effect at once: the native small macOS switch, with a spoken label.
+///
+/// Colour rule: the system accent by default (`tint: nil`); `ConsentBox.warm` only when switching on
+/// sends something off this Mac or lowers a safeguard. In screenshots and snapshot tests
+/// (`apStaticRendering`) a capsule of the same size is drawn instead of the AppKit control.
 struct GuidedSwitch: View {
     @Environment(\.apPalette) private var p
-    var tint: Color
+    @Environment(\.apStaticRendering) private var staticRendering
+    /// Spoken by VoiceOver; not drawn. Usually the row's title.
+    let label: String
+    /// nil: the accent. `ConsentBox.warm` when switching on sends something off this Mac.
+    let tint: Color?
     @Binding var on: Bool
+
+    init(_ label: String, tint: Color? = nil, on: Binding<Bool>) {
+        self.label = label
+        self.tint = tint
+        self._on = on
+    }
+
+    /// The size of the native small switch, used by the drawn fallback.
+    static let drawnSize = CGSize(width: 30, height: 17)
+
     var body: some View {
-        Button { withAnimation(.easeOut(duration: 0.12)) { on.toggle() } } label: {
-            Capsule().fill(on ? tint : p.line)
-                .frame(width: 34, height: 20)
+        if staticRendering {
+            drawn
+        } else {
+            Toggle(label, isOn: $on)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+                .tint(tint)
+        }
+    }
+
+    private var drawn: some View {
+        Button { on.toggle() } label: {
+            Capsule().fill(on ? (tint ?? Color.accentColor) : p.line)
+                .frame(width: Self.drawnSize.width, height: Self.drawnSize.height)
                 .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 0.5) }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
         .accessibilityValue(Text(on ? "on" : "off"))
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// A row for an on/off setting: title on the left, an optional one-line note under it, the switch at the right.
+/// Dims with the row when disabled (a setting that depends on another stays visible, not hidden).
+struct GuidedSwitchRow: View {
+    @Environment(\.apPalette) private var p
+    @Environment(\.isEnabled) private var isEnabled
+    let title: String
+    var note: String?
+    var tint: Color?
+    var size: CGFloat
+    @Binding var on: Bool
+
+    init(_ title: String, note: String? = nil, tint: Color? = nil, size: CGFloat = 13, on: Binding<Bool>) {
+        self.title = title
+        self.note = note
+        self.tint = tint
+        self.size = size
+        self._on = on
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: size)).foregroundStyle(isEnabled ? p.text : p.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let note { GuidedNote(note) }
+            }
+            Spacer(minLength: 8)
+            GuidedSwitch(title, tint: tint, on: $on)
+        }
     }
 }
 

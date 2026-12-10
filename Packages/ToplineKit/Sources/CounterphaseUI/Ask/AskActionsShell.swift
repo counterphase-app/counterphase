@@ -19,6 +19,12 @@ extension ShellModel {
             }
             ask.services.actionPeople = { [weak self] cited in await self?.askActionPeople(cited) ?? AskActionPeople() }
             ask.services.quickAdd = { [weak self] in self?.upcoming.quickAdd }
+            // A brain-dump from any page's bar opens the window's one review sheet (Upcoming/AgendaReviewModel.swift).
+            ask.services.brainDump = { [weak self] text, fallback in
+                guard let review = self?.upcoming.agendaReview else { return false }
+                review.startDump(text, fallback: fallback)
+                return true
+            }
             ask.services.composeEmail = { [weak self, weak ask] text, mode in
                 guard let self, let ask else { return }
                 await self.handleDirectEmail(text: text, mode: mode, ask: ask)
@@ -124,9 +130,13 @@ extension ShellModel {
             }
             return
         }
-        if pending.recipientAddress == nil, let hint = pending.recipientHint, !hasTopic {
+        if pending.recipientAddress == nil, let hint = pending.recipientHint {
             ask.pendingEmail = pending
-            ask.showComposeQuestion("I couldn't find an email address for \(hint) in your history. What's their address, and what would you like to say?")
+            if hasTopic {
+                ask.showComposeQuestion("I couldn't find an email address for \(hint). What address should I use?")
+            } else {
+                ask.showComposeQuestion("I couldn't find an email address for \(hint) in your history. What's their address, and what would you like to say?")
+            }
             return
         }
         if !hasTopic {
@@ -325,6 +335,9 @@ extension ShellModel {
             var people: [AskContact] = []
             if let m = mail.items.first(where: { $0.id == id }) ?? mail.storeItems.first(where: { $0.id == id }) {
                 people = [AskContact(name: m.from, address: m.addr)] + AskContact.list(m.toLine)
+                if m.toLine.isEmpty, let hit = try? await mail.searchIndex?.stored(id: id) {
+                    people += AskContact.list(hit.toAddrs) + AskContact.list(hit.ccAddrs)
+                }
             } else if let hit = try? await mail.searchIndex?.stored(id: id) {
                 people = [AskContact(name: hit.fromName, address: hit.fromAddr)]
                     + AskContact.list(hit.toAddrs) + AskContact.list(hit.ccAddrs)

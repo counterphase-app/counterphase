@@ -240,7 +240,7 @@ extension BriefModel {
             picks.append(BriefOverviewEntry(key: "fav:\(row.group.id)|" + row.group.modelItems.map(\.id).sorted().joined(separator: ","),
                                             title: first.title, who: row.group.name, detail: detail))
         }
-        for pick in feedPicks where pick.item.aiBlocked == nil {
+        for pick in feedPicks where pick.item.automaticAIAllowed {
             guard picks.count < BriefOverviewInput.caps.picks else { break }
             switch pick.item.source {
             case .telegramChannel, .telegramMessages: continue

@@ -124,12 +124,12 @@ extension SocialItem {
 
 /// The background pass after a fetch: which items to ask about, what the prompt says about the reader, and the calls.
 public enum FeedRelevanceRun {
-    /// Items worth a score: from the last week, not adverts or over budget, AI allowed, not yet scored; unread
+    /// Items worth a score: from the last week, not adverts or over budget, AI allowed and summaries on, not yet scored; unread
     /// non-favourites first (they are what For you is chosen from), newest first, at most `limit`.
     public static func candidates(_ items: [SocialItem], favourites: FeedFavourites, now: Date,
                                   limit: Int = FeedRelevancePrompt.perRefresh) -> [SocialItem] {
         let pool = items.filter { i in
-            i.relevance == nil && i.aiBlocked == nil && !i.commercial && !i.overBudget && i.source != .grokResearch && !i.backCatalogue
+            i.relevance == nil && i.automaticAIAllowed && !i.commercial && !i.overBudget && i.source != .grokResearch && !i.backCatalogue
                 && now.timeIntervalSince(i.published) < FeedRanking.earlierWindow
         }
         func band(_ i: SocialItem) -> Int { (FeedRanking.isNew(i, now: now) ? 0 : 2) + (favourites.contains(i) ? 1 : 0) }
@@ -175,7 +175,7 @@ public enum FeedRelevanceRun {
             // A link-only item without a gist: the start of its article, read now within the pass's page budget (the
             // gist pass after it reuses the page), else its listing.
             for (n, i) in items[batch..<min(batch + FeedRelevancePrompt.batch, items.count)].enumerated() where i.gist.isEmpty {
-                guard let pointer = i.linked, i.aiBlocked == nil else { continue }
+                guard let pointer = i.linked, i.automaticAIAllowed else { continue }
                 var article = await reader.cached(pointer.url)
                 if article == nil, pages > 0, !(await reader.isSettled(pointer.url)) {
                     pages -= 1

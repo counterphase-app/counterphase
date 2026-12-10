@@ -82,7 +82,7 @@ struct KnownStyleSection: View {
                                                    : "Learn again from the replies you send")
                 Spacer(minLength: 0)
                 Text("Learn from my Sent mail").font(.system(size: 12.5)).foregroundStyle(model.styleSettings.learning ? p.text : p.faint)
-                GuidedSwitch(tint: tint, on: Binding(get: { model.learnsFromSent }, set: { model.setLearnsFromSent($0) }))
+                GuidedSwitch("Learn from my Sent mail", on: Binding(get: { model.learnsFromSent }, set: { model.setLearnsFromSent($0) }))
                     .disabled(!model.styleSettings.learning)
             }
             .help("Reads your newest 200 sent messages, your own words only, on this Mac. On by default only when your assistant model runs on this Mac")

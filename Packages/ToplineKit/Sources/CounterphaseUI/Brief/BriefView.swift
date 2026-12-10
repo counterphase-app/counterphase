@@ -6,6 +6,7 @@
 import SwiftUI
 import CounterphaseConfig
 import AppKit
+import Combine
 import CounterphaseCore
 
 public struct BriefView: View {
@@ -14,6 +15,8 @@ public struct BriefView: View {
     @Environment(\.apStaticRendering) private var staticRendering
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: BriefModel
+    @State private var initialRevealDone = false
+    @State private var fallbackQuickAddOpen = false
 
     public init(model: BriefModel) { self.model = model }
 
@@ -41,7 +44,23 @@ public struct BriefView: View {
                     model.noteVisit(); model.activated()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in model.noteVisit() }
+                .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+                    model.reloadCalmness()
+                }
                 .task {
+                    // Safety cap on first cold load: never hold the Brief longer than 5 s if an upstream server is slow.
+                    if !initialRevealDone {
+                        let deadline = ContinuousClock.now + .seconds(5)
+                        while !Task.isCancelled && !initialRevealDone {
+                            if !model.isWaitingOnSources || ContinuousClock.now >= deadline {
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                                    initialRevealDone = true
+                                }
+                                break
+                            }
+                            try? await Task.sleep(for: .milliseconds(250))
+                        }
+                    }
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .seconds(120))
                         if Task.isCancelled { break }
@@ -76,22 +95,47 @@ public struct BriefView: View {
                     Button("Ask") { model.ask.focus() }.keyboardShortcut("k", modifiers: .command)
                         .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 }
+                .popover(isPresented: $fallbackQuickAddOpen, arrowEdge: .bottom) {
+                    if let quick = model.quickAdd {
+                        QuickAddBar(model: quick)
+                            .padding(14)
+                            .frame(width: 460)
+                    }
+                }
+                .onChange(of: model.ask.quickAddRequest) { _, _ in
+                    // If the Today section isn't mounted (e.g. zero events/reminders today), open Quick Add here
+                    // so creating a calendar event from the Brief Omnibar never fails silently.
+                    if !c.showsToday && pb.today.isEmpty && model.dayRows(now: now).isEmpty {
+                        fallbackQuickAddOpen = true
+                    }
+                }
+            let holdingInitialLoad = !staticRendering && !initialRevealDone && model.isWaitingOnSources
+            if holdingInitialLoad {
+                FirstLoadCard(
+                    tint: p.voice,
+                    title: "Your brief is in the oven…",
+                    detail: "Hang tight — pulling together your mail, feeds, and what matters."
+                )
+                .padding(.top, 36)
+                .transition(.opacity)
+            }
+
             // The PA's note on the day (BriefOverview.swift): only with a model, items and text (or the first one
             // being written); never an empty box.
-            if BriefOverviewCard.shows(model.overview, staticRendering: staticRendering) {
+            if !holdingInitialLoad, BriefOverviewCard.shows(model.overview, staticRendering: staticRendering) {
                 let overviewSources = model.overview.text.map { model.overviewSources(for: $0) } ?? []
                 BriefOverviewCard(model: model.overview, sources: overviewSources)
                     .padding(.top, 14)
                     .transition(.opacity)
             }
             // Attention first: an agent waiting on a decision shows before the day's agenda.
-            if let agents = model.agents, BriefAgentsNeedYou.shows(agents) {
+            if !holdingInitialLoad, let agents = model.agents, BriefAgentsNeedYou.shows(agents) {
                 BriefAgentsNeedYou(agents: agents, brief: model) { model.navigate(.agentsTab) }
                     .padding(.top, 30)
             }
 
             let dayRows = model.dayRows(now: now)
-            if c.showsToday || !pb.today.isEmpty || !dayRows.isEmpty {
+            if !holdingInitialLoad, c.showsToday || !pb.today.isEmpty || !dayRows.isEmpty {
                 let heading = TileHeading.compute(events: c.events, reminders: c.reminders.count, now: stamp, calendar: model.calendar)
                 VStack(alignment: .leading, spacing: 0) {
                     ClearableHeader(model: model, section: .today) {
@@ -133,9 +177,16 @@ public struct BriefView: View {
             // Below Today the feed is lazy (final review P2): cards out of sight are neither built nor laid out on each
             // frame of a resize. To process's cards are direct children with their ids, so the keyboard's scroll finds
             // one that has not been built yet. The spacing is the section's 12 pt, as padding.
+            if !holdingInitialLoad {
             MaybeLazyVStack(lazy: !staticRendering) {
                 if let tasks = model.tasks, tasks.showsInBrief {     // Task apps: Todoist / Things due today or overdue
                     BriefTasksSection(model: tasks, calendar: model.calendar)
+                }
+
+                // Track (W): a card only once a check-in has arrived with no reply; three days on, it folds.
+                if let followUps = model.followUps, !followUps.briefCards.isEmpty || !followUps.folded.isEmpty {
+                    BriefFollowUps(center: followUps)
+                        .padding(.top, 30)
                 }
 
                 if c.showsToProcess || !pb.toProcess.isEmpty {
@@ -239,6 +290,7 @@ public struct BriefView: View {
                 .overlay(alignment: .top) { Rectangle().fill(p.line).frame(height: 1) }
                 .padding(.top, 36)
             }
+            }
         }
         .frame(maxWidth: 760)
         .padding(.horizontal, 28)
@@ -315,6 +367,8 @@ struct BriefHero: View {
                     .animation(.easeOut(duration: 0.15), value: model.isRefreshing)
                     .help(model.isRefreshing ? "Refreshing the Brief" : "Refresh the Brief now")
                     .accessibilityLabel(Text(model.isRefreshing ? "Refreshing the Brief" : "Refresh the Brief"))
+                    // Calm / Balanced / Show more for the Brief's panels (Components/ListModeMenus.swift).
+                    CalmnessMenu(value: model.calmness, key: FeedCalmness.briefKey, tint: p.voice, set: { model.setCalmness($0) })
                 }
             }
             .padding(.top, 6)

@@ -14,7 +14,8 @@ import CounterphaseAgentKit
                                        hasApp: { $0.absoluteString == "codex://new" })
         #expect(detection.detected() == [.claudeCode, .codex, .hermes], "the folder, or the app answering its link")
         #expect(!detection.installed(.claudeCode) && detection.installed(.codex))
-        #expect(Set(probed) == ["/Users/example/.claude", "/Users/example/.codex", "/Users/example/.t3/userdata", "/Users/example/.hermes"],
+        #expect(Set(probed) == ["/Users/example/.claude", "/Users/example/.codex", "/Users/example/.t3/userdata", "/Users/example/.hermes",
+                                "/Users/example/.gemini/antigravity-cli"],
                 "only the agents' own folders are asked about")
         for path in probed {
             #expect(!path.lowercased().contains("mcp") && !path.hasSuffix(".json") && !path.hasSuffix(".toml") && !path.contains("claude_desktop_config"))
@@ -27,12 +28,23 @@ import CounterphaseAgentKit
         let home = URL(fileURLWithPath: "/Users/example", isDirectory: true)
         let blind = AgentDetection(home: home, exists: { _ in false }, hasApp: { $0.absoluteString == "codex://new" }, canSee: { false })
         #expect(blind.detected() == [.codex], "only what answered another way is called found")
-        #expect(blind.unchecked() == [.claudeCode, .t3Code, .hermes])
+        #expect(blind.unchecked() == [.claudeCode, .t3Code, .hermes, .antigravity])
         #expect(KnownAgent.allCases.allSatisfy(blind.isOnThisMac), "not seeing a folder is no reason to call an agent remote")
 
         let seeing = AgentDetection(home: home, exists: { $0 == "/Users/example/.claude" }, hasApp: { _ in false })
         #expect(seeing.detected() == [.claudeCode] && seeing.unchecked().isEmpty)
         #expect(seeing.isOnThisMac(.claudeCode) && !seeing.isOnThisMac(.hermes), "a folder that can be seen missing is missing")
+    }
+
+    /// Antigravity CLI is found by its own state folder: Gemini CLI's ~/.gemini alone is not Antigravity.
+    @Test func antigravityIsFoundByItsOwnStateFolderNotGeminis() {
+        let home = URL(fileURLWithPath: "/Users/example", isDirectory: true)
+        let gemini = AgentDetection(home: home, exists: { $0 == "/Users/example/.gemini" }, hasApp: { _ in false })
+        #expect(gemini.detected().isEmpty)
+        let agy = AgentDetection(home: home, exists: { $0 == "/Users/example/.gemini/antigravity-cli" }, hasApp: { _ in false })
+        #expect(agy.detected() == [.antigravity])
+        #expect(KnownAgent.antigravity.title == "Antigravity CLI" && KnownAgent.antigravity.pushID == "antigravity")
+        #expect(KnownAgent(key: KnownAgent.antigravity.key) == .antigravity)
     }
 
     @Test func theLiveCheckSeesTheRealHomeNotAContainer() {

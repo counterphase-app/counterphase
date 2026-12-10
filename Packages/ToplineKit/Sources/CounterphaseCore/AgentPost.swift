@@ -373,6 +373,8 @@ public enum AgentPostBody {
         case code(String)
         /// A link that passed `AgentPostLinks`, with its domain shown beside it.
         case link(text: String, url: URL, domain: String)
+        /// A local file or image referenced by a trusted coding agent on this Mac (only when `allowLocalFiles: true`).
+        case localFile(label: String, path: String, isImage: Bool)
     }
 
     public enum Block: Sendable, Hashable {
@@ -383,16 +385,18 @@ public enum AgentPostBody {
         case heading([Inline])
         /// A fenced code block (or a Markdown table), kept line for line and drawn monospaced.
         case code(String)
+        /// A standalone local image or document referenced by a coding agent on this Mac.
+        case localFile(label: String, path: String, isImage: Bool)
     }
 
-    public static func parse(_ body: String) -> [Block] {
+    public static func parse(_ body: String, allowLocalFiles: Bool = false) -> [Block] {
         var blocks: [Block] = []
         var para: [String] = [], bullets: [String] = [], numbers: [String] = [], table: [String] = []
         var fence: [String]?
         func flush() {
-            if !para.isEmpty { blocks.append(.paragraph(inline(para.joined(separator: " ")))); para = [] }
-            if !bullets.isEmpty { blocks.append(.bullets(bullets.map(inline))); bullets = [] }
-            if !numbers.isEmpty { blocks.append(.numbered(numbers.map(inline))); numbers = [] }
+            if !para.isEmpty { blocks.append(.paragraph(inline(para.joined(separator: " "), allowLocalFiles: allowLocalFiles))); para = [] }
+            if !bullets.isEmpty { blocks.append(.bullets(bullets.map { inline($0, allowLocalFiles: allowLocalFiles) })); bullets = [] }
+            if !numbers.isEmpty { blocks.append(.numbered(numbers.map { inline($0, allowLocalFiles: allowLocalFiles) })); numbers = [] }
             if !table.isEmpty { blocks.append(.code(table.joined(separator: "\n"))); table = [] }
         }
         for raw in body.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -410,10 +414,15 @@ public enum AgentPostBody {
                 continue
             }
             if !table.isEmpty { flush() }
+            if allowLocalFiles, let standalone = standaloneLocalImage(line) {
+                flush()
+                blocks.append(.localFile(label: standalone.label, path: standalone.path, isImage: true))
+                continue
+            }
             if let r = line.range(of: #"^#{1,6}\s+"#, options: .regularExpression) {
                 flush()
                 let text = String(line[r.upperBound...]).replacingOccurrences(of: #"\s+#+$"#, with: "", options: .regularExpression)
-                if !text.isEmpty { blocks.append(.heading(inline(text))) }
+                if !text.isEmpty { blocks.append(.heading(inline(text, allowLocalFiles: allowLocalFiles))) }
             } else if let r = line.range(of: #"^[-*•]\s+"#, options: .regularExpression) {
                 if !para.isEmpty || !numbers.isEmpty { let b = bullets; bullets = []; flush(); bullets = b }
                 bullets.append(String(line[r.upperBound...]))
@@ -432,8 +441,8 @@ public enum AgentPostBody {
     }
 
     /// **bold**, `code` and [text](url). An image's `!` is dropped (its alt text stays); a link that is not allowed keeps
-    /// its text.
-    public static func inline(_ s: String) -> [Inline] {
+    /// its text. When `allowLocalFiles` is true (local coding agent transcripts only), absolute local file/image paths are preserved.
+    public static func inline(_ s: String, allowLocalFiles: Bool = false) -> [Inline] {
         var out: [Inline] = []
         var rest = Substring(s)
         let pattern = #"\*\*([^*]+)\*\*|!?\[([^\]]*)\]\(([^)\s]*)\)|`([^`]+)`"#
@@ -450,9 +459,14 @@ public enum AgentPostBody {
                 out.append(.code(String(str[c])))
             } else if let t = Range(m.range(at: 2), in: str), let u = Range(m.range(at: 3), in: str) {
                 let text = String(str[t])
+                let rawTarget = String(str[u])
                 let isImage = str[whole].hasPrefix("!")
-                if !isImage, let url = AgentPostLinks.allowed(String(str[u])) {
+                if !isImage, let url = AgentPostLinks.allowed(rawTarget) {
                     out.append(.link(text: text.isEmpty ? AgentPostLinks.domain(url) : text, url: url, domain: AgentPostLinks.domain(url)))
+                } else if allowLocalFiles, let path = localFilePath(from: rawTarget) {
+                    let filename = (path as NSString).lastPathComponent
+                    let label = text.isEmpty ? filename : text
+                    out.append(.localFile(label: label, path: path, isImage: isImage || isImagePath(path)))
                 } else if !text.isEmpty {
                     out.append(.text(text))
                 }
@@ -462,15 +476,50 @@ public enum AgentPostBody {
         return out
     }
 
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "webp", "gif", "heic", "tiff"]
+
+    private static func isImagePath(_ path: String) -> Bool {
+        imageExtensions.contains((path as NSString).pathExtension.lowercased())
+    }
+
+    private static func localFilePath(from raw: String) -> String? {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("file://"), let url = URL(string: s), url.isFileURL {
+            s = url.path
+        }
+        guard s.hasPrefix("/"), !s.contains("..") else { return nil }
+        // Strip optional :line or #L10-L20 anchor suffixes.
+        if let hash = s.firstIndex(of: "#") { s = String(s[..<hash]) }
+        if let r = s.range(of: #":\d+(?:-\d+)?$"#, options: .regularExpression) { s = String(s[..<r.lowerBound]) }
+        return s.count > 1 ? s : nil
+    }
+
+    private static func standaloneLocalImage(_ line: String) -> (label: String, path: String)? {
+        guard line.hasPrefix("!["), line.hasSuffix(")"),
+              let mid = line.range(of: "](") else { return nil }
+        let label = String(line[line.index(line.startIndex, offsetBy: 2)..<mid.lowerBound])
+        let target = String(line[mid.upperBound..<line.index(before: line.endIndex)])
+        guard !target.contains(" "), let path = localFilePath(from: target) else { return nil }
+        let name = label.isEmpty ? (path as NSString).lastPathComponent : label
+        return (name, path)
+    }
+
     /// Plain text of a body, for search and accessibility.
     public static func plain(_ blocks: [Block]) -> String {
         func run(_ i: [Inline]) -> String {
-            i.map { switch $0 { case .text(let t), .bold(let t), .code(let t): t; case .link(let t, _, let d): "\(t) (\(d))" } }.joined()
+            i.map {
+                switch $0 {
+                case .text(let t), .bold(let t), .code(let t): t
+                case .link(let t, _, let d): "\(t) (\(d))"
+                case .localFile(let l, _, _): l
+                }
+            }.joined()
         }
         return blocks.map {
             switch $0 {
             case .paragraph(let i), .heading(let i): run(i)
             case .code(let c): c
+            case .localFile(let l, _, _): l
             case .bullets(let l): l.map { "• " + run($0) }.joined(separator: "\n")
             case .numbered(let l): l.enumerated().map { "\($0.offset + 1). " + run($0.element) }.joined(separator: "\n")
             }

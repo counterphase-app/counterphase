@@ -25,7 +25,7 @@ public enum WhySignals {
         default: break
         }
         if !fromRecord, item.why.hasPrefix("Family") { add("about family life") }
-        if !fromRecord, item.why.hasPrefix("You read this writer") || item.why.hasPrefix("Newsletter you usually open") { add("a writer you read") }
+        if !fromRecord, item.why.hasPrefix("You read this writer") || item.why.hasPrefix("Newsletter you usually open") { add(writerSignal(item.from)) }
         // Rules revision 2: the headers' bulk facts, and what made the rules unsure, before the pipeline's reasons.
         for e in item.evidence where item.confidence == .low || e.hasPrefix("Sent to a mailing list") { add(e) }
         if item.why == KindWeights.upWhy || item.why == KindWeights.downWhy { add(item.why) }
@@ -34,6 +34,15 @@ public enum WhySignals {
         if out.count < limit, !item.files.isEmpty { add("has an attachment") }
         if out.isEmpty && !fromRecord { add(item.matters ? "written to you by a person" : "nothing marks it as needing you") }
         return Array(out.prefix(limit))
+    }
+
+    /// "you read Jason Snell" when the sender has a name, else "a writer you read" (9 December 2026: name the writer).
+    static func writerSignal(_ from: String) -> String {
+        var name = from.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let lt = name.firstIndex(of: "<") { name = String(name[..<lt]).trimmingCharacters(in: .whitespacesAndNewlines) }
+        name = name.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+        guard !name.isEmpty, !name.contains("@") else { return "a writer you read" }
+        return "you read " + name
     }
 
     static let rewrites: [String: String] = [

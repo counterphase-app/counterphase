@@ -218,12 +218,15 @@ public struct RuntimeDependencies: Sendable {
         // One-off move of passwords and keys into the data-protection keychain (verified copy, then delete the old
         // item). Does nothing once done; an unsigned build keeps the file-based keychain.
         KeychainStore.counterphase.migrateLegacyItems()
+        // The Counterphase-only calendar (0.1.2) reads beside EventKit in Agenda and the Brief, and edits in place.
+        let local = LocalCalendarStore(store: store)
         var deps = RuntimeDependencies(
             store: store, sync: MailSync(store: store), mailActions: LiveMailActions(store: store),
-            reminders: RemindersSource(store: EventKitReminderStore(), snoozes: store), events: EventsSource(store: EventKitEventStore()),
+            reminders: RemindersSource(store: EventKitReminderStore(), snoozes: store),
+            events: EventsSource(store: MergedEventStore(base: EventKitEventStore(), local: local)),
             classifiers: { ClassifierSet.live($0) }, summaries: { try liveSummaries($0) }, liveMail: MailIdle(), push: .live())
         deps.details = EventKitCalendarDetails()
-        deps.editor = EventKitItemEditor()
+        deps.editor = LocalAwareItemEditor(base: EventKitItemEditor(), local: local)
         return deps
     }
 }

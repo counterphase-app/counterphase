@@ -108,6 +108,9 @@ public struct AgentEmailSend: Codable, Sendable, Hashable, Identifiable {
     /// the next sync after the agent read it). Nil: not known, never guessed.
     public var delivered: Date?
     public var read: Date?
+    /// The names of the files that went with it ("invoice.pdf · 240 KB"), never their contents. Nil: none (and on older
+    /// rows).
+    public var attachments: [String]?
 
     /// The trail's word for it.
     public var stateLine: String { stateLine(answered: nil) }
@@ -154,11 +157,16 @@ public enum AgentMailPromise {
 
 /// What the subject and threading of a message to an agent are. Pure.
 public enum AgentEmailRequest {
-    /// The first non-empty line, one line, at most 80 characters.
+    /// The first non-empty line, one line, at most 80 characters. A hand-over packet's own heading ("# Instruction")
+    /// is skipped, so an item handed to an email agent is titled by the owner's request.
     public static func firstLine(_ text: String) -> String {
-        let line = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+        let line = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty && $0 != handoverHeading } ?? ""
         return line.count > 80 ? String(line.prefix(79)) + "…" : line
     }
+
+    /// The first line of a hand-over packet (`HandoverPacket.assemble`).
+    static let handoverHeading = "# Instruction"
 
     /// "[Counterphase] <first line>", or "Re: <the update's subject>" when it answers an update that carries the tag.
     public static func subject(_ text: String, thread: AgentEmailThread?) -> String {
@@ -170,9 +178,21 @@ public enum AgentEmailRequest {
         return "[Counterphase]" + (first.isEmpty ? "" : " " + first)
     }
 
-    public static func build(_ text: String, to: String, from: String, messageID: String, thread: AgentEmailThread?) -> NewMessageRequest {
-        NewMessageRequest(to: [to], subject: subject(text, thread: thread), plain: text, fromAddress: from, messageID: messageID,
+    public static func build(_ text: String, to: String, from: String, messageID: String, thread: AgentEmailThread?,
+                             attachments: [AgentAttachment] = []) -> NewMessageRequest {
+        NewMessageRequest(to: [to], subject: subject(text, thread: thread), plain: text,
+                          attachments: attachments.map(outgoing), fromAddress: from, messageID: messageID,
                           inReplyTo: thread?.messageID, references: thread.map { $0.references + [$0.messageID] } ?? [])
+    }
+
+    /// A file as a `multipart/mixed` attachment part.
+    public static func outgoing(_ a: AgentAttachment) -> OutgoingAttachment {
+        OutgoingAttachment(id: a.id, filename: a.filename, mimeType: a.mimeType, data: a.data)
+    }
+
+    /// The words when only files go: "Attached: invoice.pdf, receipt.png".
+    public static func attachmentsOnly(_ list: [AgentAttachment]) -> String {
+        "Attached: " + list.map(\.filename).joined(separator: ", ")
     }
 
     /// A fresh Message-ID on the sending address's domain.
@@ -195,15 +215,51 @@ public final class AgentEmailOutbox {
     /// Mail's Settings: the undo pause in seconds (0 sends at once).
     @ObservationIgnored public var undoSeconds: () -> Int = { UndoSendDelay.defaultSeconds }
     @ObservationIgnored public var pause: @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
-    /// The owner's sending accounts and addresses (Mail's From options).
-    @ObservationIgnored public var fromOptions: () -> [ReplyFromOption] = { [] }
+    /// The owner's sending accounts and addresses (Mail's From options). Reads the store: call it from actions, never
+    /// while a view draws; views read `accountOptions`.
+    @ObservationIgnored public var fromOptions: () -> [ReplyFromOption] = { [] } {
+        didSet { loadedOptions = nil; optionsRevision &+= 1 }
+    }
+    @ObservationIgnored private var loadedOptions: [ReplyFromOption]?
+    private var optionsRevision = 0
+
+    /// The From options as last loaded: read once, then again only after `reloadFromOptions()` (the runtime calls it
+    /// after each mail reload, when accounts may have changed). What a view draws from, so a click reads no store.
+    public var accountOptions: [ReplyFromOption] {
+        _ = optionsRevision
+        if let loadedOptions { return loadedOptions }
+        let options = fromOptions()
+        loadedOptions = options
+        return options
+    }
+
+    /// Accounts may have changed: read the From options again (only assigned when they differ, so nothing redraws).
+    public func reloadFromOptions() {
+        let options = fromOptions()
+        guard options != loadedOptions else { return }
+        loadedOptions = options
+        optionsRevision &+= 1
+    }
     /// After a send went: the runtime reads mail again, so the thread files under the agent.
     @ObservationIgnored public var didSend: (@MainActor () -> Void)?
+    /// One-off callers waiting for a send to end (sent, failed or may have gone), by send id; an Undo drops its own.
+    @ObservationIgnored var settled: [String: @MainActor (AgentEmailSend) -> Void] = [:]
+
+    /// Calls `handler` once when the send `id` ends (sent, failed or may have gone); never after an Undo.
+    public func onSettled(_ id: String, _ handler: @escaping @MainActor (AgentEmailSend) -> Void) {
+        settled[id] = handler
+    }
+
+    private func settle(_ id: String) {
+        guard let handler = settled.removeValue(forKey: id), let row = sends.first(where: { $0.id == id }) else { return }
+        handler(row)
+    }
     @ObservationIgnored let store: CounterphaseStore?
     @ObservationIgnored let now: () -> Date
     @ObservationIgnored var tasks: [String: Task<Void, Never>] = [:]
     /// The words of sends that did not go, for Retry while the app runs; never written anywhere.
-    @ObservationIgnored var unsent: [String: (text: String, recipient: AgentEmailRecipient, from: ReplyFromOption, thread: AgentEmailThread?)] = [:]
+    @ObservationIgnored var unsent: [String: (text: String, recipient: AgentEmailRecipient, from: ReplyFromOption, thread: AgentEmailThread?,
+                                             attachments: [AgentAttachment])] = [:]
 
     public static let key = "agents.email.sends"
     static let cap = 80
@@ -220,15 +276,18 @@ public final class AgentEmailOutbox {
 
     /// The From a message to `r` starts on: the account its updates arrive in, else the first that can send.
     public func defaultFrom(for r: AgentEmailRecipient) -> ReplyFromOption? {
-        let options = fromOptions().filter(\.canSend)
+        let options = accountOptions.filter(\.canSend)
         return options.first { $0.accountID == r.account } ?? options.first
     }
 
     /// Starts a send: the undo pause, then one send through Mail. Returns the trail row, or the reason it cannot go.
     @discardableResult
     public func send(_ raw: String, to r: AgentEmailRecipient, from chosen: ReplyFromOption? = nil, thread: AgentEmailThread? = nil,
-                     about: String? = nil) -> Result<AgentEmailSend, AgentEmailProblem> {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                     about: String? = nil, attachments: [AgentAttachment] = []) -> Result<AgentEmailSend, AgentEmailProblem> {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let problem = AgentAttachmentList.validate(attachments) { return .failure(AgentEmailProblem(problem.message)) }
+        // Files alone may go: the words name them, so the subject and the bubble say what was sent.
+        if text.isEmpty, !attachments.isEmpty { text = AgentEmailRequest.attachmentsOnly(attachments) }
         guard !text.isEmpty else { return .failure(AgentEmailProblem("Write a message first.")) }
         guard ReplyBuilder.isAddress(r.address) else { return .failure(AgentEmailProblem("\(r.name) has no address to write to.")) }
         guard transport != nil else { return .failure(AgentEmailProblem("Mail isn't ready yet. Try again in a moment.")) }
@@ -245,10 +304,12 @@ public final class AgentEmailOutbox {
         stored.body = text
         stored.whole = row.title == text
         stored.thread = thread
-        unsent[session] = (text, r, from, thread)
+        stored.attachments = attachments.isEmpty ? nil : attachments.map(\.label)
+        unsent[session] = (text, r, from, thread, attachments)
         sends.insert(stored, at: 0)
         save()
-        let request = AgentEmailRequest.build(text, to: r.address, from: from.address, messageID: row.mid, thread: thread)
+        let request = AgentEmailRequest.build(text, to: r.address, from: from.address, messageID: row.mid, thread: thread,
+                                              attachments: attachments)
         let pause = self.pause
         tasks[session] = Task { [weak self] in
             if seconds > 0 {
@@ -262,13 +323,18 @@ public final class AgentEmailOutbox {
 
     /// Undo during the pause: nothing was sent. The words come back to the caller.
     @discardableResult
-    public func undo(_ id: String) -> String? {
+    public func undo(_ id: String) -> String? { undoWithFiles(id)?.text }
+
+    /// Undo during the pause, with the files that were going with it, so the composer gets both back.
+    @discardableResult
+    public func undoWithFiles(_ id: String) -> (text: String, attachments: [AgentAttachment])? {
         guard let i = sends.firstIndex(where: { $0.id == id }), sends[i].state == .waiting else { return nil }
         tasks[id]?.cancel()
         tasks[id] = nil
+        settled[id] = nil
         sends.remove(at: i)
         save()
-        return unsent.removeValue(forKey: id)?.text
+        return unsent.removeValue(forKey: id).map { ($0.text, $0.attachments) }
     }
 
     /// Retry a send that failed (never one that may have gone): a new message with the same words, after the pause.
@@ -278,6 +344,13 @@ public final class AgentEmailOutbox {
             return .failure(AgentEmailProblem("Nothing to retry."))
         }
         guard let kept = unsent[id] else {
+            // Its files were kept only in memory: never resend the words without them.
+            if row.attachments?.isEmpty == false {
+                sends.removeAll { $0.id == id }
+                save()
+                refill = Refill(agent: row.agent, text: row.body ?? row.title)
+                return .failure(AgentEmailProblem("Its files were kept only until Counterphase quit. The words are back in the message field; attach the files again."))
+            }
             // If we have the full message (either stored `body`, or a one-line message whose `title` is the whole text),
             // resend it straight away in the same thread.
             if let text = row.body ?? (row.whole == true ? row.title : nil) {
@@ -294,7 +367,7 @@ public final class AgentEmailOutbox {
         }
         sends.removeAll { $0.id == id }
         unsent[id] = nil
-        return send(kept.text, to: kept.recipient, from: kept.from, thread: kept.thread, about: row.about)
+        return send(kept.text, to: kept.recipient, from: kept.from, thread: kept.thread, about: row.about, attachments: kept.attachments)
     }
 
     /// Removes a failed send from the trail and returns it so Undo can bring it back.
@@ -341,6 +414,7 @@ public final class AgentEmailOutbox {
         do {
             _ = try await Self.whenWriterFree(pause: pause) { try await transport(request, account, id) }
             update(id) { $0.state = .sent; $0.at = self.now() }
+            settle(id)
             if dropSupersededFailures() { save() }
             unsent[id] = nil
             didSend?()
@@ -348,6 +422,7 @@ public final class AgentEmailOutbox {
             let message = (error as? MailActionError)?.message ?? "That did not work."
             let uncertain = message.lowercased().contains("may have gone")
             update(id) { $0.state = uncertain ? .uncertain : .failed; $0.problem = uncertain ? nil : message }
+            settle(id)
             if uncertain { unsent[id] = nil; didSend?() }
         }
     }
@@ -457,7 +532,7 @@ public final class AgentEmailOutbox {
     /// The agent's mailbox is one of the owner's connected accounts (not the one the message went from), so Delivered and
     /// Read can be known. Otherwise those steps are left out, never faked.
     public func mailboxConnected(_ s: AgentEmailSend) -> Bool {
-        Self.mailboxConnected(s, options: fromOptions())
+        Self.mailboxConnected(s, options: accountOptions)
     }
 
     nonisolated static func mailboxConnected(_ s: AgentEmailSend, options: [ReplyFromOption]) -> Bool {

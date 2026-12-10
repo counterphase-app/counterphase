@@ -43,6 +43,14 @@ public struct ActionCommand: Hashable, Sendable {
     public static let pin = ActionCommand("pin", "Pin", symbol: "pin", key: "P", help: "Keep it in Still to do until you unpin it")
     public static let unpin = ActionCommand("unpin", "Unpin", symbol: "pin.slash", key: "P", help: "Let it leave Still to do")
     public static let later = ActionCommand("later", "Later", symbol: "clock", key: "L", help: "Hide it until a time you choose")
+    /// Track (9 December 2026; docs/proposals/2026-12-09-mail-follow-up-tracking-fable.md): Waiting on a reply, or
+    /// Something to do as a linked reminder. Archives the mail, with Undo.
+    public static let track = ActionCommand("track", "Track", symbol: "hourglass", key: "W",
+                                            help: "Keep track of this: it comes back only if nobody replies")
+    /// A tracked mail's pill: reopens the chooser with Stop tracking.
+    public static func tracking(_ day: String) -> ActionCommand {
+        ActionCommand("track", "Waiting · " + day, symbol: "hourglass", key: "W", help: "Change or stop tracking this")
+    }
     /// Mute a feed (Out there). Mail cannot be muted yet.
     public static let mute = ActionCommand("mute", "Mute", symbol: "bell.slash", key: "⇧M", help: "Stop showing more from this source")
     public static let markUnread = ActionCommand("markUnread", "Mark unread", symbol: "envelope.badge", key: "M",

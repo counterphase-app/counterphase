@@ -209,7 +209,7 @@ private func item(_ id: Int64, feed: Int64 = 1, source: String = "Northwind Note
         m.setSearch("LIGHTHOUSES")
         #expect(m.visibleItems.map(\.id) == [3] && m.rows.first?.id == "h:results")
         m.setSearch("nothing like this")
-        #expect(m.visibleItems.isEmpty && m.rows.first?.id == "empty:search")
+        #expect(m.rows.first?.id == "empty:search-hint" && Set(listed(m)) == [1, 2, 3])
         #expect(m.handle(.escape) && !m.isSearching && Set(listed(m)) == [1, 2, 3])
     }
 

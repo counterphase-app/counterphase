@@ -317,6 +317,20 @@ import CounterphaseMail
         #expect(!m.day(3).timed.contains { $0.kind == .event })
     }
 
+    @Test func withoutCalendarCounterphaseLocalEventsStillShowBesideTheLine() async {
+        let m = UpcomingModel.fixtures(calendarPermission: .denied)
+        m.loadLocalEvents = { from, _ in
+            let start = from.addingTimeInterval(2 * 86400 + 10 * 3600)
+            return [EventRecord(id: LocalCalendar.idPrefix + "L1", title: "Screenshot sync", start: start, end: start.addingTimeInterval(3600),
+                                calendar: LocalCalendar.name, colour: LocalCalendar.colour)]
+        }
+        await m.reminders.refresh(requestAccess: true)
+        await m.start()
+        await m.settle()
+        #expect(m.calendarState == .unavailable(UpcomingModel.calendarOffText))
+        #expect(m.day(2).timed.contains { $0.kind == .event && $0.title == "Screenshot sync" })
+    }
+
     @Test func badgeCountsDueTodayAndOverdue() async {
         let m = await model()
         // Overdue: insurance, pension; today: plumber, slides, plants (the library books are snoozed).

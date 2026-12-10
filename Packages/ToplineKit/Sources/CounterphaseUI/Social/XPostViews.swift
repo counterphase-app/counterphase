@@ -15,6 +15,10 @@ import CounterphaseModels
 /// A round monogram in the person's colour (Phase A has no profile pictures: xAI never returns them).
 struct XAvatar: View {
     @Environment(\.apPalette) private var p
+    @Environment(\.apStaticRendering) private var staticRendering
+    /// Settings → X (via Grok) → "Show profile pictures for X favourites" (off by default; Social/XAvatarCache.swift).
+    @AppStorage(XAvatarSettings.key) private var showsPictures = false
+    @State private var picture: NSImage?
     var handle: String
     var name: String
     var size: CGFloat = 32
@@ -23,14 +27,25 @@ struct XAvatar: View {
 
     var body: some View {
         let hue = Self.hue(handle).color(p)
-        Text(MailPresentation.initials(name.hasPrefix("@") ? String(name.dropFirst()) : name))
-            .font(.system(size: size * 0.4, weight: .semibold))
-            .foregroundStyle(hue)
-            .frame(width: size, height: size)
-            .background(Circle().fill(p.card2).overlay(Circle().fill(hue.opacity(0.22))))
-            .overlay(Circle().strokeBorder(hue.opacity(0.4), lineWidth: 1))
-            .clipShape(Circle())
-            .accessibilityHidden(true)
+        Group {
+            if showsPictures, let picture {
+                Image(nsImage: picture).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+            } else {
+                Text(MailPresentation.initials(name.hasPrefix("@") ? String(name.dropFirst()) : name))
+                    .font(.system(size: size * 0.4, weight: .semibold))
+                    .foregroundStyle(hue)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Circle().fill(p.card2).overlay(Circle().fill(hue.opacity(0.22))))
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(hue.opacity(0.4), lineWidth: 1))
+        .accessibilityHidden(true)
+        // The monogram stays until a picture arrives; nothing is asked while the setting is off.
+        .task(id: showsPictures && !staticRendering ? handle : "") {
+            guard showsPictures, !staticRendering else { picture = nil; return }
+            if let data = await XAvatarCache.shared.imageData(for: handle) { picture = NSImage(data: data) }
+        }
     }
 }
 
@@ -390,6 +405,9 @@ struct XPersonCard: View {
     var now: Date
     /// The reader's callout above already shows this (the item's gist): the summary is not repeated.
     var shownAbove = ""
+    /// Off when the reader turned summaries off for X posts or this account: Grok's summary and takeaways are left
+    /// out and only the posts show.
+    var showsSummary = true
     var onOpen: (URL) -> Void
     /// Posts under the header show no avatar, name or @handle: the header already does.
     static let postByline = false
@@ -414,11 +432,11 @@ struct XPersonCard: View {
                 Spacer(minLength: 6)
                 Text("𝕏").font(.system(size: 13, weight: .bold)).foregroundStyle(p.faint).apHelp("Posts from X, described by Grok")
             }
-            if !digest.summary.isEmpty, !Self.repeats(digest.summary, shown: shownAbove) {
+            if showsSummary, !digest.summary.isEmpty, !Self.repeats(digest.summary, shown: shownAbove) {
                 Text(digest.summary).font(.system(size: 14.5)).foregroundStyle(p.text).lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
-            if !digest.shownKeyPoints.isEmpty {
+            if showsSummary, !digest.shownKeyPoints.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(digest.shownKeyPoints.enumerated()), id: \.offset) { _, point in
                         HStack(alignment: .firstTextBaseline, spacing: 9) {

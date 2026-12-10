@@ -12,6 +12,7 @@ extension OutThereSection {
     var hue: ChipHue {
         switch self {
         case .feeds: .amber
+        case .podcasts: .violet
         case .mastodon: .violet
         case .bluesky: .blue
         case .youtube: .coral
@@ -26,7 +27,7 @@ extension OutThereSection {
     /// Files a card accepts when dropped on it.
     var dropHint: String? {
         switch self {
-        case .feeds: "Drop an OPML file here"
+        case .feeds, .podcasts: "Drop an OPML file here"
         case .mastodon: "Drop your following CSV here"
         case .youtube: "Drop subscriptions.csv here"
         default: nil
@@ -58,7 +59,7 @@ struct OutThereSourcesPane: View {
 
     var body: some View {
         GuidedTitle(symbol: "globe", title: "Feeds & Podcasts",
-                    subtitle: "Feeds, podcasts, social sources, and X via Grok. Nothing is fetched from a site until you allow it.", tint: tint)
+                    subtitle: "Feeds, podcasts, social sources, and X via Grok. Nothing is fetched from a site until you allow it.", tint: tint).settingAnchor("pane.social")
         OutTherePendingCard(model: model)
         if let s = model.outThere.section {
             HStack(spacing: 8) {
@@ -75,11 +76,12 @@ struct OutThereSourcesPane: View {
             }
             OutThereSectionView(model: model, section: s, tint: tint)
         } else {
-            SourcesGrid(model: model, tint: tint)
+            SourcesGrid(model: model, tint: tint).settingAnchor("social.sources")
             FeedListSettingsCard(model: model, tint: tint)      // Settings/RetentionSettings.swift
-            OutThereMutesCard(model: model, tint: tint)
+            OutThereMutesCard(model: model, tint: tint).settingAnchor("social.mutes")
+            SummaryExclusionsCard(model: model, tint: tint).settingAnchor("social.summaries")     // Social/FeedSummaryExclusions.swift
             if !model.allowedHosts.isEmpty {
-                DisclosureGroup("Sites allowed (\(model.allowedHosts.count))") {
+                DisclosureGroup("Sites allowed (\(model.allowedHosts.count))", isExpanded: model.revealBinding("social.sitesAllowed")) {
                     GuidedCard {
                         GuidedNote("Counterphase fetches only from these sites. Removing every feed of a site stops its fetches.")
                         Text(model.allowedHosts.joined(separator: " · ")).font(.system(size: 12.5)).foregroundStyle(p.dim)
@@ -88,6 +90,7 @@ struct OutThereSourcesPane: View {
                     .padding(.top, 6)
                 }
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.dim)
+                .settingAnchor("social.sitesAllowed")
             }
         }
     }
@@ -108,7 +111,10 @@ struct SourcesGrid: View {
     func drop(_ url: URL, on s: OutThereSection) {
         guard let data = try? Data(contentsOf: url) else { return }
         let name = url.lastPathComponent
-        if s == .feeds || url.pathExtension.lowercased() == "opml" || url.pathExtension.lowercased() == "xml" {
+        if s == .podcasts {
+            model.openSection(.podcasts)
+            model.previewOPML(data, name: name, in: .podcasts)
+        } else if s == .feeds || url.pathExtension.lowercased() == "opml" || url.pathExtension.lowercased() == "xml" {
             model.openSection(.feeds)
             model.previewOPML(data, name: name)
         } else {
@@ -196,14 +202,15 @@ struct OutThereSectionView: View {
             InfoHover(text: section.help)
             Spacer(minLength: 0)
         }
-        if let i = model.outThere.pendingImport, i.section == section {
-            SourceImportCard(model: model, tint: tint)
+        if let i = model.outThere.pendingImport, i.section == section, !i.isSocialFollowing {
+            SourceImportCard(model: model, tint: tint)   // Mastodon and Bluesky lists open "Choose who to follow" instead
         }
         if let source = section.provenance {
             SourceTermsCard(store: model.store, source: source) { model.services.sourcesChanged(.feeds()) }
         }
         switch section {
         case .feeds: FeedsSection(model: model, tint: tint)
+        case .podcasts: PodcastsSection(model: model, tint: tint)
         case .mastodon, .bluesky: SocialProfileSection(model: model, section: section, tint: tint)
         case .youtube: SocialProfileSection(model: model, section: section, tint: tint)
         case .topics: TopicsSection(model: model, tint: tint)
@@ -270,12 +277,53 @@ struct FeedVideoSettingCard: View {
     var body: some View {
         GuidedCard {
             InfoHeading("Videos", info: "Videos in Feeds and your Reading list. In Counterphase, a video plays in the reader only after you press Play, in YouTube's privacy-enhanced player (www.youtube-nocookie.com), and nothing is kept afterwards. In the browser, Play opens the video on YouTube.", tint: tint)
-            Picker("Videos", selection: $playsHere) {
-                Text("Play videos in Counterphase").tag(true)
-                Text("Open videos in the browser").tag(false)
+            GuidedSwitchRow("Play videos in Counterphase",
+                            note: playsHere ? "Plays in the reader after you press Play." : "Off: Play opens the video on YouTube in your browser.",
+                            on: $playsHere)
+            if playsHere {
+                Divider()
+                YouTubeBackgroundModePicker(tint: tint)
             }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
+        }
+    }
+}
+
+/// When leaving a playing YouTube video: floating mini video player, audio-only sidebar bar, or stop playing.
+struct YouTubeBackgroundModePicker: View {
+    @Environment(\.apPalette) private var p
+    @AppStorage(FeedVideoSetting.backgroundModeKey) private var raw = YouTubeBackgroundMode.miniPlayer.rawValue
+    var tint: Color
+
+    private var mode: YouTubeBackgroundMode { YouTubeBackgroundMode(rawValue: raw) ?? .miniPlayer }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("When switching tabs or items").font(.system(size: 13, weight: .medium)).foregroundStyle(p.text)
+            ChipPicker(
+                options: YouTubeBackgroundMode.allCases.map { ($0, $0.title) },
+                selection: Binding(get: { mode }, set: { raw = $0.rawValue }),
+                tint: tint
+            )
+            GuidedNote(mode.note)
+        }
+    }
+}
+
+/// Settings → Feeds & Podcasts → YouTube: in-app playback and background mode when switching tabs or items.
+struct YouTubePlaybackSettingCard: View {
+    @AppStorage(FeedVideoSetting.key) private var playsHere = true
+    var tint: Color
+
+    var body: some View {
+        GuidedCard {
+            InfoHeading("YouTube playback", info: "When videos play in Counterphase, YouTube's privacy-enhanced player (www.youtube-nocookie.com) stays alive without reloading if you switch tabs or pick another feed item, or stops immediately if you prefer. Closing the mini-player frees it completely.", tint: tint)
+            GuidedSwitchRow("Play videos in Counterphase",
+                            note: playsHere ? "Plays in the reader after you press Play." : "Off: Play opens the video on YouTube in your browser.",
+                            on: $playsHere)
+            if playsHere {
+                Divider()
+                YouTubeBackgroundModePicker(tint: tint)
+            }
         }
     }
 }
@@ -309,8 +357,8 @@ struct PodcastSettingCard: View {
             .pickerStyle(.radioGroup)
             .labelsHidden()
             Divider()
-            Toggle("Offer 'Transcribe on this Mac' on episode pages", isOn: $localTranscription)
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Offer 'Transcribe on this Mac' on episode pages", on: $localTranscription)
+                .settingAnchor("social.transcribe")
             Text("Runs locally on this Mac only when you click the button (never automatically in the background). Uses CPU and battery while transcribing; temporary audio is deleted as soon as it finishes.")
                 .font(.system(size: 12)).foregroundStyle(p.dim).fixedSize(horizontal: false, vertical: true)
         }
@@ -325,7 +373,15 @@ struct CalmnessSettingCard: View {
     var key: String
     var isMail: Bool
     var tint: Color
-    @State private var choice: FeedCalmness = .balanced
+    /// The same stored value the Mail, Feeds and Brief header menus switch, so both always agree.
+    @AppStorage private var raw: String
+
+    init(title: String, key: String, isMail: Bool, tint: Color) {
+        self.title = title; self.key = key; self.isMail = isMail; self.tint = tint
+        _raw = AppStorage(wrappedValue: FeedCalmness.balanced.rawValue, key)
+    }
+
+    private var choice: FeedCalmness { FeedCalmness(rawValue: raw) ?? .balanced }
 
     var body: some View {
         GuidedCard {
@@ -333,19 +389,32 @@ struct CalmnessSettingCard: View {
                 Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
                 ChipPicker(
                     options: FeedCalmness.allCases.map { ($0, $0.label) },
-                    selection: Binding(
-                        get: { choice },
-                        set: { next in
-                            choice = next
-                            FeedCalmness.save(next, forKey: key)
-                        }
-                    ),
+                    selection: Binding(get: { choice }, set: { raw = $0.rawValue }),
                     tint: tint
                 )
-                GuidedNote(isMail ? choice.mailDescription : choice.feedsDescription)
+                GuidedNote(choice.description(forKey: key))
             }
         }
-        .onAppear { choice = FeedCalmness.load(forKey: key) }
+    }
+}
+
+/// Settings → Feeds & Podcasts: one line to show or hide "Trending in your feed" (0.1.2); the Trending menu hides it too.
+struct TrendingSettingCard: View {
+    @Environment(\.apPalette) private var p
+    var tint: Color
+    @AppStorage(FeedTrendingSettings.key) private var showTrending = true
+
+    var body: some View {
+        GuidedCard {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Show Trending in your feed").font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
+                    GuidedNote("Topics several of your sources started writing about in the last day, at the top of Feeds.")
+                }
+                Spacer()
+                GuidedSwitch("Show Trending in your feed", on: $showTrending)
+            }
+        }
     }
 }
 
@@ -363,12 +432,12 @@ struct FeedForYouCard: View {
         GuidedCard {
             InfoHeading("For you", info: "Each new item is rated 0 to 3 for you, with a short reason, by the model under Settings → AI & Usage (Assistant model), at most 24 a refresh. Without a model, items that mention what you follow are picked. What you do with items stays on this Mac. " + BusySourceCopy.privacy, tint: tint)
             Text(Self.line).font(.system(size: 13)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
-            Toggle("Show something new now and then", isOn: $explores)
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Show something new now and then", on: $explores)
+                .settingAnchor("social.explore")
                 .help("At most one item in ten comes from a source or topic you have not read much yet, marked New to you, so Counterphase can learn what else you like. Less like this keeps it away.")
                 .onChange(of: explores) { _, _ in model.services.sourcesChanged(.feeds()) }
-            Toggle("Learn from newsletters in Mail", isOn: $learnsFromMail)
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Learn from newsletters in Mail", on: $learnsFromMail)
+                .settingAnchor("social.learnFromMail")
                 .help("Newsletters you read, save or archive unopened in Mail count for For you at half the weight. Only the sender's name is kept on this Mac, never the subject, text or address. Mail from people never counts.")
             HStack(spacing: 8) {
                 if confirming {
@@ -396,39 +465,25 @@ struct FeedForYouCard: View {
     }
 }
 
-struct FeedsSection: View {
+/// The Add field shared by Feeds and Podcasts: a feed or site address, and (when it reads as a show's name or a
+/// podcast app's link) the podcast finder's results.
+struct FeedAddField: View {
     @Environment(\.apPalette) private var p
     @Bindable var model: SettingsModel
     var tint: Color
+    var label: String
+    var placeholder: String
 
     var body: some View {
-        GuidedCard(tint: model.feedDisclosure != nil ? ConsentBox.warm : nil) {
-            InfoHeading("Add a feed, podcast or website", info: "Type a podcast's name, or paste a link from a podcast app, a feed, or any site's address: Counterphase reads the page once (after you allow the site) to find the feeds it advertises. YouTube, Mastodon, Bluesky and Hacker News addresses work here too. " + PodcastDirectory.privacyLine, tint: tint)
-            AddSourceRow(label: "Address or show", placeholder: "A podcast's name, writer.example.org or a feed address", text: $model.feedDraft,
-                         button: "Add", tint: tint, enabled: model.feedCandidate != nil && model.feedMissing == nil,
-                         busy: model.outThere.lookup == .checking, disclosure: model.feedDisclosure, ticked: $model.feedConsentTicked,
-                         hint: hint, help: PodcastDirectory.privacyLine + " " + PodcastDirectory.pageLine) { Task { await model.findFeed() } }
-            if model.feedCandidate != nil { lookupView }
-            if PodcastFinder.handles(model.feedDraft) {
-                PodcastFinderResults(finder: model.podcastFinder, tint: tint)
-                if let problem = model.outThere.problem { GuidedNote(problem, color: p.overdue) }
-            }
+        AddSourceRow(label: label, placeholder: placeholder, text: $model.feedDraft,
+                     button: "Add", tint: tint, enabled: model.feedCandidate != nil && model.feedMissing == nil,
+                     busy: model.outThere.lookup == .checking, disclosure: model.feedDisclosure, ticked: $model.feedConsentTicked,
+                     hint: hint, help: PodcastDirectory.privacyLine + " " + PodcastDirectory.pageLine) { Task { await model.findFeed() } }
+        if model.feedCandidate != nil { lookupView }
+        if PodcastFinder.handles(model.feedDraft) {
+            PodcastFinderResults(finder: model.podcastFinder, tint: tint)
+            if let problem = model.outThere.problem { GuidedNote(problem, color: p.overdue) }
         }
-        GuidedCard {
-            InfoHeading("Import and export", info: "OPML is the list format every feed reader and podcast app exports (Feedly, Inoreader, NetNewsWire, Reeder, Overcast, Pocket Casts…). An import is previewed first; nothing is added or fetched until you confirm. Exports leave out addresses that carry a password or key.", tint: tint)
-            HStack(spacing: 8) {
-                PillButton("Import OPML…", primary: tint) { importOPML() }
-                PillButton("Export OPML…") { exportOPML() }.disabled(model.feeds.isEmpty)
-                PillButton("Copy as TOML") { model.copyTOML() }.disabled(model.feeds.isEmpty)
-                    .help("The list as [[feeds]] entries to paste into counterphase.toml.")
-                Spacer(minLength: 0)
-            }
-            if let problem = model.opmlProblem { GuidedNote(problem, color: p.overdue) }
-        }
-        FeedVideoSettingCard(tint: tint)
-        PodcastSettingCard(tint: tint)
-        CalmnessSettingCard(title: "How much Feeds shows up front", key: FeedCalmness.feedsKey, isMail: false, tint: tint)
-        FeedForYouCard(model: model, tint: tint)
     }
 
     var hint: String? {
@@ -474,7 +529,11 @@ struct FeedsSection: View {
         }
     }
 
-    func importOPML() {
+}
+
+/// Import OPML…: an open panel, then the shared preview (in Podcasts, the preview opens there).
+enum OPMLFiles {
+    @MainActor static func choose(model: SettingsModel, in section: OutThereSection = .feeds) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: "opml") ?? .xml, .xml]
         panel.allowsMultipleSelection = false
@@ -482,8 +541,68 @@ struct FeedsSection: View {
         panel.message = "Choose an OPML file. You will see what it adds before anything is saved or fetched."
         FilePanels.present(panel) { url in
             guard let url, let data = try? Data(contentsOf: url) else { return }
-            model.previewOPML(data, name: url.lastPathComponent)
+            model.previewOPML(data, name: url.lastPathComponent, in: section)
         }
+    }
+}
+
+// MARK: Podcasts
+
+/// Settings → Feeds & Podcasts → Podcasts: find a show, import shows from another app (or an OPML file), and how
+/// episodes play. The shows followed are listed under Following.
+struct PodcastsSection: View {
+    @Environment(\.apPalette) private var p
+    @Bindable var model: SettingsModel
+    var tint: Color
+
+    var body: some View {
+        GuidedCard(tint: model.feedDisclosure != nil ? ConsentBox.warm : nil) {
+            InfoHeading("Find a podcast", info: "Type a show's name, or paste a link from a podcast app or a show's feed. " + PodcastDirectory.privacyLine, tint: tint)
+            FeedAddField(model: model, tint: tint, label: "Show", placeholder: "A show's name, or a link from a podcast app")
+        }
+        .settingAnchor("social.findPodcast")
+        GuidedCard {
+            InfoHeading("Bring your shows over", info: "From Apple Podcasts, Overcast, Castro, Pocket Casts, Tripod, Spotify or another app, step by step. Or choose an OPML file, the list format most podcast apps export. Everything is previewed first; nothing is added or fetched until you confirm.", tint: tint)
+            HStack(spacing: 8) {
+                PillButton("Import podcasts…", primary: tint, help: "Bring your shows over from Apple Podcasts, Overcast, Castro, Pocket Casts, Tripod, Spotify or another app") { model.openPodcastImport() }
+                PillButton("Import OPML…") { OPMLFiles.choose(model: model, in: .podcasts) }
+                Spacer(minLength: 0)
+            }
+            if let problem = model.opmlProblem { GuidedNote(problem, color: p.overdue) }
+        }
+        .settingAnchor("social.importPodcasts")
+        .sheet(item: $model.podcastImport) { PodcastImportSheet(model: $0, tint: tint) }
+        PodcastSettingCard(tint: tint).settingAnchor("social.podcasts")
+    }
+}
+
+struct FeedsSection: View {
+    @Environment(\.apPalette) private var p
+    @Bindable var model: SettingsModel
+    var tint: Color
+
+    var body: some View {
+        GuidedCard(tint: model.feedDisclosure != nil ? ConsentBox.warm : nil) {
+            InfoHeading("Add a feed or website", info: "Paste a feed, or any site's address: Counterphase reads the page once (after you allow the site) to find the feeds it advertises. YouTube, Mastodon, Bluesky and Hacker News addresses work here too. Podcasts have their own card.", tint: tint)
+            FeedAddField(model: model, tint: tint, label: "Address", placeholder: "writer.example.org or a feed address")
+        }
+        .settingAnchor("social.addFeed")
+        GuidedCard {
+            InfoHeading("Import and export", info: "OPML is the list format every feed reader exports (Feedly, Inoreader, NetNewsWire, Reeder…). An import is previewed first; nothing is added or fetched until you confirm. Exports leave out addresses that carry a password or key.", tint: tint)
+            HStack(spacing: 8) {
+                PillButton("Import OPML…") { OPMLFiles.choose(model: model) }
+                PillButton("Export OPML…") { exportOPML() }.disabled(model.feeds.isEmpty)
+                PillButton("Copy as TOML") { model.copyTOML() }.disabled(model.feeds.isEmpty)
+                    .help("The list as [[feeds]] entries to paste into counterphase.toml.")
+                Spacer(minLength: 0)
+            }
+            if let problem = model.opmlProblem { GuidedNote(problem, color: p.overdue) }
+        }
+        .settingAnchor("social.opml")
+        FeedVideoSettingCard(tint: tint).settingAnchor("social.videos")
+        CalmnessSettingCard(title: "How much Feeds shows up front", key: FeedCalmness.feedsKey, isMail: false, tint: tint).settingAnchor("social.calmness")
+        TrendingSettingCard(tint: tint).settingAnchor("social.trending")
+        FeedForYouCard(model: model, tint: tint).settingAnchor("social.forYou")
     }
 
     func exportOPML() {
@@ -507,30 +626,35 @@ struct SocialProfileSection: View {
 
     var body: some View {
         let host = model.profileHost(section)
-        GuidedCard(tint: model.disclosure(for: host) != nil && !model.outThere.profileDraft.isEmpty ? ConsentBox.warm : nil) {
-            InfoHeading(addTitle, info: addInfo, tint: tint)
-            AddSourceRow(label: fieldLabel, placeholder: placeholder, text: $model.outThere.profileDraft, button: "Add", tint: tint,
-                         enabled: host != nil, busy: model.outThere.busy && model.outThere.pendingImport == nil,
-                         disclosure: model.disclosure(for: host), ticked: $model.outThere.profileTicked,
-                         hint: model.profileHint(section)) { Task { await model.addProfile(section) } }
-        }
         if section == .mastodon {
             let social = model.social
             GuidedCard {
-                InfoHeading(social.connection == nil ? "Import who you follow" : "Your account", info: importInfo, tint: tint)
+                InfoHeading("Your account", info: importInfo, tint: tint)
                 MastodonSignInBlock(social: social, tint: tint,
                                     signIn: { Task { await model.signInMastodon() } },
                                     readAgain: { Task { await model.readMastodonAgain() } },
                                     publicFollows: { Task { await model.publicMastodon() } },
                                     signOut: { Task { await model.signOutMastodon() } },
-                                    useFile: chooseCSV)
+                                    useFile: chooseCSV,
+                                    allowReplies: { Task { await model.allowMastodonReplies() } })
             }
+            .followingPicker(model: model, section: .mastodon, tint: tint)
+            addProfileCard(host: host)
         } else if section == .bluesky {
             GuidedCard {
-                InfoHeading("Import who you follow", info: importInfo, tint: tint)
-                BlueskyHandleBlock(social: model.social, tint: tint) { Task { await model.lookUpBluesky() } }
+                InfoHeading("Your account", info: importInfo, tint: tint)
+                BlueskyHandleBlock(social: model.social, tint: tint,
+                                   lookUp: { Task { await model.lookUpBluesky() } },
+                                   signIn: { Task { await model.signInBluesky() } },
+                                   readAgain: { Task { await model.readBlueskyAgain() } },
+                                   signOut: { Task { await model.signOutBluesky() } })
             }
+            .followingPicker(model: model, section: .bluesky, tint: tint)
+            addProfileCard(host: host)
         } else {
+            addProfileCard(host: host)
+            YouTubePlaybackSettingCard(tint: tint)
+                .settingAnchor("social.youtubeBackground")
             GuidedCard {
                 InfoHeading("Import your subscriptions", info: "From takeout.google.com choose only YouTube and YouTube Music, then “All YouTube data included” → only subscriptions. The download holds subscriptions.csv. You can also drop it on the YouTube card.", tint: tint)
                 HStack(spacing: 8) {
@@ -538,10 +662,22 @@ struct SocialProfileSection: View {
                     Spacer(minLength: 0)
                 }
             }
+            .settingAnchor("social.youtubeImport")
         }
     }
 
-    var addTitle: String { section == .youtube ? "Add a channel" : "Add a profile" }
+    @ViewBuilder
+    private func addProfileCard(host: String?) -> some View {
+        GuidedCard(tint: model.disclosure(for: host) != nil && !model.outThere.profileDraft.isEmpty ? ConsentBox.warm : nil) {
+            InfoHeading(addTitle, info: addInfo, tint: tint)
+            AddSourceRow(label: fieldLabel, placeholder: placeholder, text: $model.outThere.profileDraft, button: "Add", tint: tint,
+                         enabled: host != nil, busy: model.outThere.busy && model.outThere.pendingImport == nil,
+                         disclosure: model.disclosure(for: host), ticked: $model.outThere.profileTicked,
+                         hint: model.profileHint(section)) { Task { await model.addProfile(section) } }
+        }
+    }
+
+    var addTitle: String { section == .youtube ? "Add a channel" : "Follow a specific profile" }
     var fieldLabel: String { section == .youtube ? "Channel" : "Profile" }
     var placeholder: String {
         switch section {
@@ -559,8 +695,8 @@ struct SocialProfileSection: View {
     }
     var importInfo: String {
         section == .bluesky
-            ? "Bluesky's follows are public, so your handle is enough: Counterphase reads the list from Bluesky's AppView, page by page, without signing in. You pick which to add."
-            : "Sign in on your own server to read who you follow, even when the list is private. Counterphase asks only to read your account and your follows; the sign-in stays in your Keychain. Or read the public list without signing in, or import the CSV Mastodon exports."
+            ? "Bluesky's follows are public, so your handle is enough: Counterphase reads the list from Bluesky's AppView, page by page, without signing in. You pick which to add. Sign in with an app password only if you want to reply to posts from the reader."
+            : "Sign in on your own server to read who you follow, even when the list is private. Counterphase asks to read your account, posts and follows; replying is a separate permission you can allow later. The sign-in stays in your Keychain. Or read the public list without signing in, or import the CSV Mastodon exports."
     }
 
     func chooseCSV() {
@@ -595,12 +731,14 @@ struct TopicsSection: View {
                          tint: tint, enabled: model.topicURL != nil, disclosure: model.disclosure(for: host), ticked: $model.outThere.topicTicked,
                          hint: nil) { model.followTopic() }
         }
+        .settingAnchor("social.topic")
         GuidedCard(tint: model.disclosure(for: "www.google.com") != nil && !model.outThere.alertDraft.isEmpty ? ConsentBox.warm : nil) {
             InfoHeading("Paste a Google Alerts feed", info: TopicFeed.alertsHelp, tint: tint)
             AddSourceRow(label: "Alert feed", placeholder: "https://www.google.com/alerts/feeds/…", text: $model.outThere.alertDraft, button: "Add",
                          tint: tint, enabled: TopicFeed.googleAlert(model.outThere.alertDraft) != nil,
                          disclosure: model.disclosure(for: "www.google.com"), ticked: $model.outThere.alertTicked, hint: nil) { model.addAlert() }
         }
+        .settingAnchor("social.alerts")
     }
 }
 
@@ -627,6 +765,7 @@ struct HackerNewsSection: View {
                 }
             }
         }
+        .settingAnchor("social.hackerNews")
     }
 }
 

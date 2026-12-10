@@ -21,6 +21,9 @@ public struct ConnectionTestResult: Sendable, Hashable {
     public var specialUse: [FolderRole: String] = [:]
     /// The listed folders that "All folders" would show (not the inbox, done folders or server views).
     public var filedFolders: [String] = []
+    /// The failure may pass by itself: no connection, a dropped one, an answer that could not be used, or a brand-new
+    /// OAuth token the mailbox does not accept yet. Not a wrong password, a missing login or a refused folder.
+    public var transient = false
 
     public init(ok: Bool, found: [String] = [], missing: [String] = [], serverFolders: [String] = [], error: String? = nil) {
         self.ok = ok; self.found = found; self.missing = missing; self.serverFolders = serverFolders; self.error = error
@@ -74,7 +77,21 @@ public struct MailConnectionTester: ConnectionTesting {
             result.filedFolders = FeedFolders.discover(listed, account: account)
             return result
         } catch {
-            return ConnectionTestResult(ok: false, error: Self.plain(error, login: login, provider: account.provider))
+            var result = ConnectionTestResult(ok: false, error: Self.plain(error, login: login, provider: account.provider))
+            result.transient = Self.isTransient(error, login: login)
+            return result
+        }
+    }
+
+    /// Whether a failed check may pass if tried again shortly (see `ConnectionTestResult.transient`).
+    static func isTransient(_ error: any Error, login: MailLogin) -> Bool {
+        guard let e = error as? SourceError else { return false }
+        switch e {
+        case .unauthorised:
+            if case .bearer = login { return true }   // Exchange Online takes a moment to accept a new token
+            return false
+        case .transient, .notConnected, .invalidResponse: return true
+        case .permissionDenied, .unsupported: return false
         }
     }
 

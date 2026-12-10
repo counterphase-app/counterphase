@@ -310,10 +310,8 @@ struct TelegramPriorityContacts: View {
                         .help("Show \(c.name) only when something needs you")
                 }
             }
-            Toggle(isOn: Binding(get: { connection.priority.recentReplies }, set: { connection.setRecentReplies($0) })) {
-                Text("Also people you replied to in the last 30 days").font(.system(size: 12.5)).foregroundStyle(p.text)
-            }
-            .toggleStyle(.checkbox)
+            GuidedSwitchRow("Also people you replied to in the last 30 days", size: 12.5,
+                            on: Binding(get: { connection.priority.recentReplies }, set: { connection.setRecentReplies($0) }))
             .help("Writing back to someone is a good sign they matter. Turn off to rely on your list alone.")
         }
     }

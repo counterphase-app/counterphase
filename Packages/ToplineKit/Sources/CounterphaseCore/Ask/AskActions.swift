@@ -392,7 +392,7 @@ public enum AskActionValidator {
         return nil
     }
 
-    /// Direct new-email composition from Ask ("write an email", "write an email to Laura", "email Sarah about…").
+    /// Direct new-email composition from Ask ("write an email", "write an email to Sam", "email Sarah about…").
     public enum DirectEmail: Equatable, Sendable {
         /// Missing recipient and/or topic — Ask should follow up naturally before opening the composer.
         case needsDetails(recipientHint: String?, topic: String?, prompt: String)
@@ -406,7 +406,13 @@ public enum AskActionValidator {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let q = trimmed.lowercased()
         guard !q.isEmpty else { return nil }
-        if hasPrior, q.range(of: #"\b(this|that|it|them|above)\b"#, options: .regularExpression) != nil { return nil }
+        // Only defer to Q&A follow-up when the user asks to email/send/share the previous answer itself
+        // ("email this to Sam", "send that to Alex"), never when "this/it" appears inside a new email's body
+        // ("send an email to Sam saying this is a test").
+        if hasPrior,
+           q.range(of: #"^(?:(?:please|can\s+you|could\s+you|would\s+you)\s+)?(?:e-?mail|send|forward|share)\s+(?:this|that|it|them|above)\b"#, options: .regularExpression) != nil {
+            return nil
+        }
         let lead = #"^(?:(?:please|can\s+you|could\s+you|would\s+you|help\s+me)\s+)?"#
         let composePattern = lead + #"(?:write|send|draft|compose|create|start|new)\s+(?:(?:a|an|and|me\s+a|me\s+an)\s+)?(?:new\s+)?(?:e-?mail|mail|message)\b"#
         // "new mail from the bank?" is a search/question, not a compose request.
@@ -424,6 +430,9 @@ public enum AskActionValidator {
                 return .needsDetails(recipientHint: nil, topic: nil, prompt: trimmed)
             }
             let (recipient, topic) = splitRecipientAndTopic(from: rest)
+            if hasPrior, recipient == nil, q.range(of: #"\b(this|that|it|them|above)\b"#, options: .regularExpression) != nil {
+                return nil
+            }
             if recipient != nil, let topic, !topic.isEmpty {
                 return .draft(recipientHint: recipient, topic: topic, prompt: trimmed)
             }

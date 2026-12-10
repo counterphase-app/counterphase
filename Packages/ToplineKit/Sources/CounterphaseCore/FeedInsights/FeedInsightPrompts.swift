@@ -338,7 +338,10 @@ public enum FeedAskPrompt {
         relevant detail concisely and put the item number in square brackets after each sentence that uses it, like \
         [12] or [3][7]. When the reader refers to something from an earlier answer ("the second one"), use the order \
         in which that answer's sources were shown to them, given after it. Keep it short, plain and human: two to five \
-        sentences, or a short list when the reader asks for one. If the items' content does not answer the question, \
+        sentences, or a short list when the reader asks for one. If the question is clearly general knowledge, world \
+        history, or personal life advice rather than about the reader's feeds, say briefly: "I'm built to answer \
+        questions about your feeds — not general knowledge." If a feed item happens to mention the topic, you may add \
+        one short sentence citing it [n], or stop there. Otherwise, if the items' content does not answer the question, \
         reply with exactly \(notInFeed) and nothing else — never guess or stretch a summary to fit. \(fence.rule) \
         Write British English.
         \(PlainStyle.rules)

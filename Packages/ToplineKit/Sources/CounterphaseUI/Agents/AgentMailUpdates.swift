@@ -792,7 +792,10 @@ public enum AgentRemote {
     public static let hostNames: [String] = {
         var names: [String] = []
         var buf = [CChar](repeating: 0, count: 256)
-        if gethostname(&buf, buf.count) == 0 { names.append(String(cString: buf)) }
+        if gethostname(&buf, buf.count) == 0 {
+            let bytes = buf.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:))
+            names.append(String(decoding: bytes, as: UTF8.self))
+        }
         if let local = SCDynamicStoreCopyLocalHostName(nil) as String? { names.append(local) }
         return names.filter { !$0.isEmpty }
     }()
@@ -895,23 +898,24 @@ public enum AgentMailSetup {
 
         Counterphase is my Mac app. It reads my mail; nothing on my Mac listens for you.
 
-        1. Keep an Ed25519 key at \(home)/ed25519.pem (mode 0600, outside any Git repository). The private key never leaves your machine.
-        2. Create a helper, \(home)/send_update.py, that signs and sends one update (core below), and \(skill) with these rules and the helper command only, no credentials.
-        3. Keep a private outbox (\(home)/outbox/) so a retry reuses the event_id; mark an update sent only once it is in your Sent folder.
-        4. Send only what needs my attention: a completion I am not watching, a request for my decision, an actionable failure or stall, a deadline. No routine "still healthy" messages.
+        1. Keep an Ed25519 key at \(home)/ed25519.pem (0600, outside Git); private key never leaves your machine.
+        2. Create \(home)/send_update.py (core below) and \(skill) with these rules and command only (no credentials).
+        3. Keep an outbox (\(home)/outbox/) so retries reuse event_id; mark sent once in Sent.
+        4. Send only what needs attention: completions, decisions, failures/stalls, deadlines. No routine "still healthy" mail.
 
         Each update is one plain-text email to \(address).\(sendFrom)
         Subject: [Counterphase] <short title>
         Body:
         ```counterphase
-        {"schema_version":1,"event_id":"<stable id>","created_at":"<ISO 8601 UTC>","status":"needs_me|done|fyi|received","title":"<up to 120>","summary":"<up to 4000>"}
+        {"schema_version":1,"event_id":"<unique id>","created_at":"2026-12-10T12:00:00Z","status":"needs_me|done|fyi|received","title":"<up to 120>","summary":"<up to 4000>"}
         ```
-        counterphase-sig: ed25519:<base64 signature of exactly the bytes between the fence lines>
-        Optional fields: "run_id", "deadline" (ISO 8601), "link" (https). No others. One line of JSON, ASCII only. An update never approves anything: I answer in \(hermes ? "Hermes" : "your own app").\(hermes ? Self.replyRule : "")
+        counterphase-sig: ed25519:<base64 signature of exact bytes between fence lines>
+        Optional: "run_id", "deadline" (ISO 8601), "link" (https), "detail", "question", "options". One-line ASCII JSON. Updates never approve anything: I answer in \(hermes ? "Hermes" : "your app").\(hermes ? Self.replyRule : "")
         \(ownerMessagesLine)\(own)
         \(filingShortLine)
         Helper core (Python, cryptography):
         import json, base64, hashlib, pathlib
+        from datetime import datetime, timezone
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from cryptography.hazmat.primitives import serialization as s
         KEY = pathlib.Path("\(home)/ed25519.pem").expanduser()
@@ -924,14 +928,15 @@ public enum AgentMailSetup {
         def public():
             raw = key().public_key().public_bytes(s.Encoding.Raw, s.PublicFormat.Raw)
             return base64.b64encode(raw).decode(), hashlib.sha256(raw).hexdigest()[:16]
-        def body(event):
-            payload = json.dumps(event, separators=(",", ":"), ensure_ascii=True)
-            sig = base64.b64encode(key().sign(payload.encode())).decode()
-            return "```counterphase\\n" + payload + "\\n```\\ncounterphase-sig: ed25519:" + sig + "\\n"
+        def body(ev):
+            ev.setdefault("created_at", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+            p = json.dumps(ev, separators=(",", ":"), ensure_ascii=True)
+            sig = base64.b64encode(key().sign(p.encode())).decode()
+            return "```counterphase\\n" + p + "\\n```\\ncounterphase-sig: ed25519:" + sig + "\\n"
 
         \(send)
 
-        When it is set up, reply with exactly these two lines and nothing secret:
+        When set up, reply in this thread (keep [Counterphase] in subject) with these two lines and nothing secret:
         \(keyLine) ed25519:<public key, base64>
         fingerprint: <16 hex characters>
         """
@@ -940,16 +945,18 @@ public enum AgentMailSetup {
     /// The request for an assistant that cannot keep a key (a ChatGPT dot): no key, the subject and three status words.
     /// Counterphase trusts it by the address it writes from, checked by the mail provider.
     public static func senderRequest(name: String, address: String, from: String? = nil,
-                                     correspondence: (agentID: String, plusAddress: String)? = nil) -> String {
+                                     correspondence: (agentID: String, plusAddress: String)? = nil,
+                                     canReadMail: Bool = true) -> String {
         let own = correspondence.map { correspondenceRule(name: name, agentID: $0.agentID, plusAddress: $0.plusAddress) } ?? ""
         let sendFrom = from.flatMap { $0.contains("@") ? "Send from \($0)" : nil } ?? "Send it from the address you normally write to me from"
+        let mailLoop = canReadMail ? "\n\n\(ownerMessagesLine) \(replyBodyLine)\(own)\n\(filingLine)" : "\(own)\n\n\(replyBodyLine)"
         return """
         Set up Counterphase updates by email
 
         Counterphase is my Mac app; it reads my mail. Please remember this for whenever you have something worth my attention.
 
-        Send one email to \(address) with the subject "[Counterphase] <short title>". Start the body with one line of JSON; anything after it is ignored. The format (an example only: never send it as it is; Counterphase ignores event_id "\(AgentSetupExample.eventID)"):
-        {"event_id":"\(AgentSetupExample.eventID)","status":"needs_me","summary":"<one or two sentences: what you need from me>"}
+        Send one email to \(address) with the subject "[Counterphase] <short title>". Start the body with one line of JSON; anything after it is ignored. The format (an example only: never send it as it is; Counterphase ignores "event_id":"\(AgentSetupExample.eventID)"):
+        {"event_id":"<unique-event-id>","status":"needs_me","summary":"<one or two sentences: what you need from me>"}
 
         status is one of:
         - needs_me: you need a decision or action from me
@@ -957,12 +964,9 @@ public enum AgentMailSetup {
         - fyi: a short update I may want to know
         - received: you picked up my message (in its thread, one line)
 
-        summary is one or two plain sentences. Optional: "title" (up to 120 characters), "link" (https), "event_id" (your own id for the update, so a resend is not shown twice). Nothing else. If an update was a mistake, send one that says so and names it: Counterphase withdraws it.
+        summary is one or two plain sentences. Optional: "title" (up to 120 characters), "detail", "question", "options" (short labels for needs_me), "link" (https), "event_id" (your own id for the update, so a resend is not shown twice). If an update was a mistake, send one that says so and names it: Counterphase withdraws it.
 
-        \(sendFrom); Counterphase recognises \(name) by it. One email per update, a few a day at most unless I ask for more. No key is needed: never put passwords or keys in these emails. Mentioning an approval in an update never approves anything.
-
-        \(ownerMessagesLine) \(replyBodyLine)\(own)
-        \(filingLine)
+        \(sendFrom); Counterphase recognises \(name) by it. One email per update, a few a day at most unless I ask for more. No key is needed: never put passwords or keys in these emails. Mentioning an approval in an update never approves anything.\(mailLoop)
         """
     }
 }

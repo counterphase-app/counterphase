@@ -8,6 +8,7 @@ import Foundation
 import Observation
 import CounterphaseCore
 import CounterphaseMail
+import CounterphaseStore
 #if os(macOS)
 import AppKit
 #endif
@@ -68,6 +69,10 @@ public final class UpcomingModel {
         didSet { quickAdd?.changed = { [weak self] kind, day in await self?.showAdded(kind, on: day) } }
     }
 
+    /// The review sheet for a screenshot (drop, paste or pick an image) or a brain-dump from any bar
+    /// (Upcoming/AgendaReviewModel.swift). One for the window, presented at its root. Nil: no button (fixtures).
+    public var agendaReview: AgendaReviewModel?
+
     /// Edit and Delete in the detail popover (E and ⌫ with a row selected). Its writer is set by the runtime; without
     /// one (fixtures) neither shows.
     let edit: ItemEditSession
@@ -81,11 +86,21 @@ public final class UpcomingModel {
     @ObservationIgnored let roleStore: any ListRoleStore
     /// Reads events in a range (`EventsSource.range`). Nil: no Calendar (the runway shows reminders and parcels).
     @ObservationIgnored public var loadEvents: (@Sendable (Date, Date) async throws -> [EventRecord])?
+    /// Counterphase's own (local) events (`EventsSource.localRange`), read when `loadEvents` says Calendar access is off.
+    @ObservationIgnored public var loadLocalEvents: (@Sendable (Date, Date) async -> [EventRecord])?
     /// Parcels not yet received (Tracking).
     @ObservationIgnored public var parcels: @MainActor () -> [Tracker] = { [] }
     /// Travel times per Brief event id (the Brief's travel coordinator), for the leave-by line.
     @ObservationIgnored public var travel: @MainActor () -> [String: EventTravel] = { [:] }
     @ObservationIgnored public var openParcel: @MainActor (Tracker) -> Void = { _ in }
+    /// Track (W): open trackers, each on its check-in day (FollowUp/FollowUpCenter.swift).
+    @ObservationIgnored public var followUps: @MainActor () -> [MailFollowUp] = { [] }
+    /// Opens a tracker's mail in one click.
+    @ObservationIgnored public var openFollowUp: @MainActor (MailFollowUp) -> Void = { _ in }
+    /// Done on a tracker's row (x).
+    @ObservationIgnored public var finishFollowUp: @MainActor (MailFollowUp) -> Void = { _ in }
+    /// The tracker a reminder belongs to (Open mail on reminder rows).
+    @ObservationIgnored public var followUpForReminder: @MainActor (String) -> MailFollowUp? = { _ in nil }
     /// The events read changed (after each bucketing): trips for the weather may have too.
     @ObservationIgnored public var eventsRead: @MainActor ([EventRecord]) -> Void = { _ in }
     @ObservationIgnored public var openURL: @MainActor (URL) -> Void
@@ -133,6 +148,14 @@ public final class UpcomingModel {
         refreshLists()
         edit.announce = { [weak self] line in self?.ownStatus = line }
         edit.changed = { [weak self] isEvent in await self?.itemChanged(event: isEvent) }
+    }
+
+    /// An event with this title (case and spacing ignored) starting in this minute was read for Agenda; the review
+    /// sheet's "Already on your calendar".
+    public func hasEvent(title: String, start: Date) -> Bool {
+        let key = LocalCalendarStore.titleKey(title)
+        let minute = floor(start.timeIntervalSince1970 / 60)
+        return events.contains { floor($0.start.timeIntervalSince1970 / 60) == minute && LocalCalendarStore.titleKey($0.title) == key }
     }
 
     /// The writer for Edit and Delete (EventKit in the app, a fake in tests).
@@ -204,6 +227,12 @@ public final class UpcomingModel {
         rebuild()
     }
 
+    /// Trackers changed (Track): rebuilt like parcels.
+    public func followUpsChanged() {
+        guard started else { return }
+        rebuild()
+    }
+
     /// Parcels changed (Tracking).
     public func parcelsChanged() {
         guard started else { return }
@@ -234,10 +263,14 @@ public final class UpcomingModel {
             eventsThrough = days
             eventsToday = today
             calendarState = .ready
+        } catch EventsError.notGranted {
+            // Counterphase's own (local) events still show, with the "Calendar access is off" line above them.
+            events = await loadLocalEvents?(today, end) ?? []
+            eventsThrough = 0; eventsToday = today
+            calendarState = .unavailable(Self.calendarOffText)
         } catch {
             events = []; eventsThrough = 0; eventsToday = today
-            calendarState = .unavailable((error as? EventsError) == .notGranted ? Self.calendarOffText
-                                         : (error as? LocalizedError)?.errorDescription ?? "Calendar could not be read")
+            calendarState = .unavailable((error as? LocalizedError)?.errorDescription ?? "Calendar could not be read")
         }
     }
 
@@ -277,14 +310,14 @@ public final class UpcomingModel {
         let hidden = hiddenEventIDs
         let events = events.filter { !hidden.contains(UpcomingBuckets.briefID($0)) }
         let items = reminders.phase == .ready ? reminders.items : []
-        let parcels = parcels(), now = now(), calendar = calendar
+        let parcels = parcels(), now = now(), calendar = calendar, followUps = followUps()
         let days = calendarState == .ready ? eventsThrough : max(Self.initialDays, UpcomingRunway.horizon(slots))
         let inPlace = showCompleted && completedPlacement.showsInPlace
         let completed = inPlace && reminders.phase == .ready ? reminders.completed : []
         let task = Task { [weak self] in
             let index = await Task.detached(priority: .userInitiated) {
                 UpcomingBuckets.build(events: events, reminders: items, parcels: parcels, now: now, days: days, calendar: calendar,
-                                      completed: completed, showEnded: inPlace)
+                                      completed: completed, showEnded: inPlace, followUps: followUps)
             }.value
             guard let self, g == self.generation else { return }
             self.apply(index)
@@ -468,13 +501,15 @@ public final class UpcomingModel {
     public func reveal(itemID id: String) {
         if let match = index.stillDue.first(where: { $0.id == id }) {
             setFocus(0)
-            if match.kind == .parcel, let parcel = match.parcel { openParcel(parcel) } else { showDetail(match.id) }
+            if match.kind == .parcel, let parcel = match.parcel { openParcel(parcel) }
+            else if let f = match.followUp { openFollowUp(f) } else { showDetail(match.id) }
             return
         }
         if let d = index.days.first(where: { $0.items.contains { $0.id == id } }),
            let match = d.items.first(where: { $0.id == id }) {
             setFocus(d.offset)
-            if match.kind == .parcel, let parcel = match.parcel { openParcel(parcel) } else { showDetail(match.id) }
+            if match.kind == .parcel, let parcel = match.parcel { openParcel(parcel) }
+            else if let f = match.followUp { openFollowUp(f) } else { showDetail(match.id) }
             return
         }
         if id.hasPrefix("r:") {
@@ -505,6 +540,18 @@ public final class UpcomingModel {
 
     /// ⌫: the selected event's or reminder's details open on the delete confirm.
     public func beginDelete() { openDetail(in: .confirmDelete) }
+
+    /// "Delete from Calendar…" / "Delete from Reminders…" in a row's menus: that row's details open on the confirm.
+    func beginDelete(_ item: UpcomingItem) {
+        select(item.id)
+        guard selectedID == item.id else { return }
+        openDetail(in: .confirmDelete)
+    }
+
+    /// The row menus' Delete for a row: nil without a writer, or when it is known to be read-only.
+    func deleteOffer(_ item: UpcomingItem) -> ItemEditSession.DeleteOffer? {
+        item.detailSubject.flatMap { edit.deleteOffer(key: $0.key) }
+    }
 
     private func openDetail(in mode: ItemEditSession.Mode) {
         guard let it = selected, let subject = it.detailSubject else { return }
@@ -565,6 +612,8 @@ public final class UpcomingModel {
             }
         case .parcel:
             if let t = it.parcel { openParcel(t) }
+        case .followUp:
+            if let f = it.followUp { openFollowUp(f) }
         }
     }
 
@@ -718,7 +767,9 @@ public final class UpcomingModel {
         case .up, .char("k"): moveSelection(-1)
         case .enter where selected?.reminder != nil: complete()
         case .enter, .char("o"): open()
-        case .char("x"): if selected?.reminder != nil { complete() } else { return false }
+        case .char("x"):
+            if selected?.reminder != nil { complete() }
+            else if let f = selected?.followUp { finishFollowUp(f) } else { return false }
         // E edits, ⌫ deletes (with the confirm). The shell never sends them while a text field has the keyboard.
         case .char("e"): if selected?.detailSubject != nil { beginEdit() } else { return false }
         case .char("\u{7F}"), .char("\u{8}"): if selected?.detailSubject != nil { beginDelete() } else { return false }

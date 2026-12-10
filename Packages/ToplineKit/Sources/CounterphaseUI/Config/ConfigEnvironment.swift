@@ -77,7 +77,7 @@ extension ConfigValues {
     public func readerContext(_ settings: ReaderContext) -> ReaderContext {
         guard !interests.isEmpty else { return settings }
         return ReaderContext(about: settings.about, names: settings.names,
-                             interests: ProfilePreferences.clean(settings.interests + interests))
+                             interests: ProfilePreferences.clean(settings.interests + interests), sites: settings.sites)
     }
 
     /// The favourite writers with the file's added (switched on, marked as from the file).

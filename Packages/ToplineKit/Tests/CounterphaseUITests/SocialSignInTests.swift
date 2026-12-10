@@ -88,8 +88,8 @@ enum SignInFixtures {
         let f = r.formFields
         #expect(f["client_name"] == "Counterphase")
         #expect(f["redirect_uris"] == "dev.mpuricelli.counterphase.mastodon://oauth")
-        #expect(f["scopes"] == "read:accounts read:follows", "reads only: no write scope")
-        #expect(String(decoding: r.body ?? Data(), as: UTF8.self).contains("scopes=read%3Aaccounts%20read%3Afollows"))
+        #expect(f["scopes"] == "read:accounts read:statuses read:follows", "reads only by default: no write scope")
+        #expect(String(decoding: r.body ?? Data(), as: UTF8.self).contains("scopes=read%3Aaccounts%20read%3Astatuses%20read%3Afollows"))
     }
 
     @Test func registrationParses() throws {
@@ -107,7 +107,7 @@ enum SignInFixtures {
         #expect(url.absoluteString.hasPrefix("https://social.example/oauth/authorize?"))
         let q = Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         #expect(q["client_id"] == "cid 1" && q["response_type"] == "code" && q["redirect_uri"] == MastodonOAuth.redirectURI)
-        #expect(q["scope"] == "read:accounts read:follows")
+        #expect(q["scope"] == "read:accounts read:statuses read:follows")
         #expect(q["code_challenge"] == pkce.challenge && q["code_challenge_method"] == "S256")
         #expect(q["state"] == "st+ate" && url.absoluteString.contains("state=st%2Bate"), "a + in the state survives the query")
         let fresh = try MastodonOAuth.PKCE.make(), other = try MastodonOAuth.PKCE.make()
@@ -126,7 +126,7 @@ enum SignInFixtures {
         let r = MastodonOAuth.tokenRequest(instance: "social.example", app: app, code: "abc", verifier: "ver")
         #expect(r.url.absoluteString == "https://social.example/oauth/token" && r.method == "POST")
         #expect(r.formFields == ["grant_type": "authorization_code", "code": "abc", "client_id": "cid", "client_secret": "sec",
-                                 "redirect_uri": MastodonOAuth.redirectURI, "code_verifier": "ver", "scope": "read:accounts read:follows"])
+                                 "redirect_uri": MastodonOAuth.redirectURI, "code_verifier": "ver", "scope": "read:accounts read:statuses read:follows"])
         #expect(try MastodonOAuth.accessToken(from: Data(#"{"access_token":"t1","token_type":"Bearer"}"#.utf8)) == "t1")
         #expect(throws: (any Error).self) { try MastodonOAuth.accessToken(from: Data(#"{"access_token":"t 1"}"#.utf8)) }
         #expect(throws: (any Error).self) { try MastodonOAuth.accessToken(from: Data(#"{"access_token":"t1","token_type":"mac"}"#.utf8)) }

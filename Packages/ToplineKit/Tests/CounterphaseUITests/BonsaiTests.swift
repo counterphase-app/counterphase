@@ -430,13 +430,23 @@ private func close(_ a: Double, _ b: Double, _ eps: Double = 1e-9) -> Bool { abs
 
     @Test func movingItTicksSixTimesASecondAndFasterOnlyForAnEvent() {
         let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        var ticks = BonsaiTicks(from: start, conditions: BonsaiConditions(), style: .maple, weather: BonsaiWeather(sky: .rain), calendar: utc)
+        // A dry, calm sky: rain, snow and wind tick the weather layer faster (BonsaiAtmosphereTests).
+        var ticks = BonsaiTicks(from: start, conditions: BonsaiConditions(), style: .maple, weather: BonsaiWeather(sky: .cloudy), calendar: utc)
         var last = start, slow = 0, fast = 0
         _ = ticks.next()
         while let t = ticks.next(), t < start.addingTimeInterval(3600) {
             let step = t.timeIntervalSince(last)
             if abs(step - BonsaiMotion.breeze) < 1e-6 { slow += 1 } else if abs(step - BonsaiMotion.event) < 1e-6 { fast += 1 } else { Issue.record("an odd step: \(step)") }
             last = t
+        }
+        // In rain the whole hour is at the weather's calm rate, or faster for a passing shower.
+        var rainy = BonsaiTicks(from: start, conditions: BonsaiConditions(), style: .maple, weather: BonsaiWeather(sky: .rain), calendar: utc)
+        var previous = start
+        _ = rainy.next()
+        while let t = rainy.next(), t < start.addingTimeInterval(600) {
+            let step = t.timeIntervalSince(previous)
+            #expect(abs(step - BonsaiMotion.atmosphere) < 1e-6 || abs(step - BonsaiMotion.event) < 1e-6)
+            previous = t
         }
         #expect(fast > 0, "something passed")
         let seconds = Double(fast) * BonsaiMotion.event
@@ -587,13 +597,13 @@ private func close(_ a: Double, _ b: Double, _ eps: Double = 1e-9) -> Bool { abs
         func s(_ style: BonsaiStyle = .maple, day: Double = 1, year: Double = summer, _ sky: BonsaiSky? = nil, wind: Double = 0) -> BonsaiEvents.Setting {
             BonsaiEvents.Setting(style: style, day: day, year: year, weather: sky.map { BonsaiWeather(sky: $0, wind: wind) })
         }
-        // A summer's day in fair weather: leaves, visitors, a glint.
-        #expect(Self.kinds(s(.maple, .clear)) == [.leaf, .butterfly, .bee, .glint])
-        #expect(Self.kinds(s(.maple)) == [.leaf, .butterfly, .bee, .glint], "no reading: fair")
-        #expect(Self.kinds(s(.maple, .cloudy)) == [.leaf, .butterfly, .bee])
-        #expect(Self.kinds(s(.juniper, .clear)) == [.butterfly, .bee, .glint], "the juniper keeps its needles")
-        // Winter: no visitors.
-        #expect(Self.kinds(s(.maple, year: winter, .clear)) == [.leaf, .glint])
+        // A summer's day in fair weather: leaves, visitors, a glint, a small bird.
+        #expect(Self.kinds(s(.maple, .clear)) == [.leaf, .butterfly, .bee, .glint, .bird])
+        #expect(Self.kinds(s(.maple)) == [.leaf, .butterfly, .bee, .glint, .bird], "no reading: fair")
+        #expect(Self.kinds(s(.maple, .cloudy)) == [.leaf, .butterfly, .bee, .bird])
+        #expect(Self.kinds(s(.juniper, .clear)) == [.butterfly, .bee, .glint, .bird], "the juniper keeps its needles")
+        // Winter: no insects; a bird only on a clear day.
+        #expect(Self.kinds(s(.maple, year: winter, .clear)) == [.leaf, .glint, .bird])
         #expect(Self.kinds(s(.juniper, year: winter, .cloudy)).isEmpty, "a grey winter's day: just the breeze")
         #expect(BonsaiEvents.warmth(0.02) == 0 && BonsaiEvents.warmth(0.5) == 1 && BonsaiEvents.warmth(0.9) == 0)
         // Night: a firefly and nothing else; none in the rain.

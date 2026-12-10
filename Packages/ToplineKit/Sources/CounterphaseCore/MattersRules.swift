@@ -197,7 +197,7 @@ public enum MattersRules {
                 if st == "writer" || isFavourite { return .content }
                 return .shopping
             }
-            if st == "shop" || (s.commercial && st != "writer" && !isFavourite) { return .shopping }
+            if st == "shop" || (s.commercial && s.needs == "none") { return .shopping }
             if st == "writer" || isFavourite { return .content }
             if st == "app" || st == "money" || st == "service" { return .notification }
             // AI read the mail and said it is NOT commercial and NOT a shop: ignore a stale regex "promotion" guess.
@@ -274,8 +274,11 @@ public enum MattersRules {
         let laterSet = (later ?? 0) != 0
         let effectiveCat: String = {
             guard rules == .lanes, let s else { return cat }
+            if s.commercial && s.needs == "none" && !["receipt", "delivery"].contains(cat) {
+                return "promotion"
+            }
             if (cat == "promotion" || cat == "notification"), s.senderType != "shop" {
-                if s.senderType == "writer" || isFav { return "newsletter" }
+                if (s.senderType == "writer" || isFav), !s.commercial { return "newsletter" }
                 if cat == "promotion", !s.commercial { return detail.bulkStrong == true ? "newsletter" : "other" }
             }
             if ["receipt", "delivery"].contains(cat), s.senderType == "person", !s.commercial {

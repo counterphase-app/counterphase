@@ -80,11 +80,14 @@ public protocol EventStore: Sendable {
     func events(from: Date, to: Date) async throws -> [EventRecord]
     /// Fires when Calendar changes outside the app.
     func changes() async -> AsyncStream<Void>
+    /// Counterphase's own (local) events in `[from, to)`, readable whatever Calendar's permission. Empty by default.
+    func localEvents(from: Date, to: Date) async -> [EventRecord]
 }
 
 extension EventStore {
     /// A store that never changes on its own (fixtures): a stream that never yields.
     public func changes() async -> AsyncStream<Void> { AsyncStream { _ in } }
+    public func localEvents(from: Date, to: Date) async -> [EventRecord] { [] }
 }
 
 public actor EventsSource {
@@ -110,13 +113,22 @@ public actor EventsSource {
     /// are read so a repeating event knows every weekday it falls on (a weekday rule offers them).
     public func upcoming(cap: Int = Int.max) async throws -> [BriefPicks.Event] {
         guard await store.permission() == .granted else { throw EventsError.notGranted }
+        return try await picks(cap: cap) { try await self.store.events(from: $0, to: $1) }
+    }
+
+    /// As `upcoming`, but only Counterphase's own (local) events: what the Brief shows when Calendar access is off.
+    public func upcomingLocal(cap: Int = Int.max) async -> [BriefPicks.Event] {
+        (try? await picks(cap: cap) { await self.store.localEvents(from: $0, to: $1) }) ?? []
+    }
+
+    private func picks(cap: Int, read events: (Date, Date) async throws -> [EventRecord]) async throws -> [BriefPicks.Event] {
         let now = clock()
         var c = Calendar(identifier: .gregorian)
         c.timeZone = timeZone
         let today = c.startOfDay(for: now)
         let end = c.date(byAdding: .day, value: 2, to: today) ?? now.addingTimeInterval(2 * 86400)
         let fortnight = c.date(byAdding: .day, value: 14, to: today) ?? now.addingTimeInterval(14 * 86400)
-        let read = try await store.events(from: today, to: fortnight)
+        let read = try await events(today, fortnight)
         let series = EventRecord.seriesDays(read, calendar: c)
         let raw = read.filter { $0.start < end }
         return BriefPicks.events(.array(raw.map { $0.json(repeatDays: series[$0.seriesKey] ?? []) }), now: Timestamp(now.timeIntervalSince1970),
@@ -132,8 +144,17 @@ public actor EventsSource {
     public func range(from: Date, to: Date) async throws -> [EventRecord] {
         guard await store.permission() == .granted else { throw EventsError.notGranted }
         guard to > from else { return [] }
-        return try await store.events(from: from, to: to).sorted { a, b in a.start != b.start ? a.start < b.start : a.id < b.id }
+        return try await store.events(from: from, to: to).sorted(by: Self.soonest)
     }
+
+    /// Counterphase's own (local) events overlapping `[from, to)`, soonest first, whatever Calendar's permission:
+    /// Upcoming shows them beside the "Calendar access is off" line.
+    public func localRange(from: Date, to: Date) async -> [EventRecord] {
+        guard to > from else { return [] }
+        return await store.localEvents(from: from, to: to).sorted(by: Self.soonest)
+    }
+
+    private static func soonest(_ a: EventRecord, _ b: EventRecord) -> Bool { a.start != b.start ? a.start < b.start : a.id < b.id }
 
     /// Today and the next `weeks` weeks (five by default), from the start of today.
     public func weeksAhead(_ weeks: Int = EventsSource.upcomingWeeks) async throws -> [EventRecord] {

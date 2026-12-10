@@ -207,4 +207,39 @@ import CounterphaseModels
         shell.brief.select("m:1")
         #expect(shell.footerContext.briefCard == .mail)
     }
+
+    @Test func mailBlockSenderAndFeedUnsubscribeAndBlockAuthor() throws {
+        // Mail: Block <sender> appears in bar & menu for inbox mail (not notes to self).
+        let shell = ShellModel.fixtures(tab: .mail)
+        let item = try #require(shell.mail.items.first { $0.inbox && $0.why != MattersRules.noteToSelf })
+        let mailList = MailCommands.list(item, model: shell.mail, services: services(shell))
+        expectOneSource(mailList)
+        #expect(mailList.command("blockSender")?.spec.title == "Block \(item.from)")
+        #expect(mailList.menuIDs.contains("blockSender"))
+        shell.mail.blockSender(on: item)
+        #expect(shell.mail.status.contains("Blocked \(item.from)"))
+
+        // Feeds: Unsubscribe from <feed> removes its items; config-file refusal keeps items and surfaces notice.
+        let social = shell.social
+        var removedFeedIDs: [Int64] = []
+        social.unsubscribeFeed = { id in removedFeedIDs.append(id); return nil }
+        let feedItem = try #require(social.items.first { $0.feedID > 0 })
+        let feedList = FeedCommands.list(feedItem, model: social, services: services(shell), reader: .init(playsVideosHere: true))
+        expectOneSource(feedList)
+        #expect(feedList.command("unsubscribeFeed")?.spec.title == "Unsubscribe from \(feedItem.sourceTitle)")
+        #expect(feedList.menuIDs.contains("unsubscribeFeed"))
+        let targetFeedID = feedItem.feedID
+        social.unsubscribe(from: feedItem)
+        #expect(removedFeedIDs == [targetFeedID])
+        #expect(!social.items.contains { $0.feedID == targetFeedID })
+        #expect(social.notice?.contains("Unsubscribed from \(feedItem.sourceTitle)") == true)
+
+        // Refusal (e.g. counterphase.toml feed) keeps items and shows the refusal message.
+        if let remaining = social.items.first(where: { $0.feedID > 0 }) {
+            social.unsubscribeFeed = { _ in "Listed in counterphase.toml." }
+            social.unsubscribe(from: remaining)
+            #expect(social.items.contains { $0.feedID == remaining.feedID })
+            #expect(social.notice == "Listed in counterphase.toml.")
+        }
+    }
 }

@@ -297,7 +297,7 @@ public struct ShareSheet: View {
 
     private func toggle(_ title: String, on: Binding<Bool>, help: String) -> some View {
         HStack(spacing: 6) {
-            GuidedSwitch(tint: p.mail, on: on)
+            GuidedSwitch(title, on: on)
             Text(title).font(.system(size: 12.5)).foregroundStyle(p.text).fixedSize()
         }
         .help(help)

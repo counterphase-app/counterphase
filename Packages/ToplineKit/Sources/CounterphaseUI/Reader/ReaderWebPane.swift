@@ -19,13 +19,16 @@ struct ReaderWebPane: View {
     var openInBrowser: (URL) -> Void
     /// Where the page is now (it may have moved on from `url`).
     @State private var current: URL?
+    /// The article's owning site for "Keep signed in", pinned once (never re-keyed on auth redirects or in-site clicks).
+    @State private var siteURL: URL?
 
     var body: some View {
         let shown = current ?? url
+        let site = siteURL ?? url
         let effectiveKey = itemKey ?? "web:\(url.absoluteString)"
         let dark = darkStore.isDark(for: effectiveKey, systemIsDark: scheme == .dark)
-        let signedIn = signedInStore.isEnabled(for: shown)
-        let host = SignedInSitesStore.host(for: shown) ?? ReaderLinks.host(shown)
+        let signedIn = signedInStore.isEnabled(for: site)
+        let host = SignedInSitesStore.host(for: site) ?? ReaderLinks.host(site)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "globe").font(.system(size: 11, weight: .medium)).foregroundStyle(p.faint).accessibilityHidden(true)
@@ -35,7 +38,7 @@ struct ReaderWebPane: View {
                 if signedIn {
                     Menu {
                         Button("Sign out & clear cookies for \(host)") {
-                            signedInStore.disable(for: shown)
+                            signedInStore.disable(for: site)
                         }
                     } label: {
                         HStack(spacing: 4) {
@@ -54,7 +57,7 @@ struct ReaderWebPane: View {
                 } else {
                     PillButton("Keep signed in", symbol: "person.crop.circle", compact: true,
                                help: "Keep an isolated sign-in session for \(host) on this Mac so you can read subscribed articles here.") {
-                        signedInStore.enable(for: shown)
+                        signedInStore.enable(for: site)
                     }
                     .fixedSize()
                 }
@@ -68,10 +71,16 @@ struct ReaderWebPane: View {
             Rectangle().fill(p.line).frame(height: 1)
             ArticleWebView(url: url, darkMode: dark, darkStyle: darkStyle,
                            signedIn: signedIn, signedInStore: signedInStore,
-                           openExternally: { openInBrowser($0) }, landed: { current = $0 })
+                           signedInSiteURL: site,
+                           openExternally: { openInBrowser($0) }, landed: { landedURL in
+                               current = landedURL
+                               if siteURL == nil && !ArticlePolicy.isSignInHost(landedURL) {
+                                   siteURL = landedURL
+                               }
+                           })
                 .id("\(url.absoluteString):\(signedIn)")
         }
-        .onChange(of: url) { current = nil }
+        .onChange(of: url) { current = nil; siteURL = nil }
         .onExitCommand(perform: back)
     }
 }

@@ -20,11 +20,11 @@ struct AgentsPane: View {
     static let sections = ["Your agents", "Display", "Advanced"]
 
     var body: some View {
-        GuidedTitle(symbol: "sparkles", title: "Agents", subtitle: Self.subtitle, tint: tint)
+        GuidedTitle(symbol: "sparkles", title: "Agents", subtitle: Self.subtitle, tint: tint).settingAnchor("pane.agents")
         let rows = model.agentRows
 
         // Your agents: what waits for Allow first, then a row per agent with its status, then Add.
-        GuidedHeading(Self.sections[0], tint: tint)
+        GuidedHeading(Self.sections[0], tint: tint).settingAnchor("agents.yours")
         if let push = model.services.push, !push.requests.isEmpty {
             GuidedCard(tint: tint) { PushRequestCards(model: push) }
         }
@@ -51,7 +51,7 @@ struct AgentsPane: View {
         }
 
         // Display: what the app shows of agents, in one card.
-        GuidedHeading(Self.sections[1], tint: tint).padding(.top, 6)
+        GuidedHeading(Self.sections[1], tint: tint).settingAnchor("agents.display").padding(.top, 6)
         AgentDisplayCard(model: model, tint: tint)
 
         // Advanced: what belongs to no single agent, folded away.
@@ -93,6 +93,7 @@ struct AgentHistorySetting: View {
                        selection: Binding(get: { show }, set: { set($0) }), tint: tint)
                 .fixedSize()
         }
+        .settingAnchor("agents.history")
         .onAppear { show = AgentHistoryShow.load(from: model.services.store) }
     }
 
@@ -122,7 +123,7 @@ struct HandoverVisibilitySetting: View {
                 Text("Hand to agent").font(.system(size: 13.5, weight: .medium)).foregroundStyle(p.ink)
                 InfoHover(text: "Pass an email, feed item, event or reminder to an agent with ⇧A. Off by default. Messaging agents with your own text still works when off.")
                 Spacer(minLength: 8)
-                GuidedSwitch(tint: tint, on: Binding(
+                GuidedSwitch("Hand to agent", on: Binding(
                     get: { currentOn || confirmingWarning },
                     set: { want in
                         if want {
@@ -139,6 +140,7 @@ struct HandoverVisibilitySetting: View {
                     }
                 ))
             }
+            .settingAnchor("agents.handover")
             if confirmingWarning && !currentOn {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top, spacing: 8) {
@@ -371,7 +373,7 @@ struct AgentRowCard: View {
                 .help(row.isDropFolder ? "Any local script or CLI agent can append one JSON line per update to a .jsonl file in this folder."
                       : row.known?.watched?.help ?? "")
             }
-            if let known = row.known, let hook = known.hook { hooksRow(known, hook) }
+            if let known = row.known, known.hook != nil || !AttentionSnippet.of(known).isEmpty { hooksRow(known, known.hook) }
             if row.known == .t3Code, row.activity != nil { T3RepliesRow(model: model, tint: tint) }
             ForEach(row.dispatch) { c in
                 HStack(spacing: 10) {
@@ -395,6 +397,7 @@ struct AgentRowCard: View {
     /// Code's Notification and Stop hooks, Codex's hooks and its notify line. Set up writes the same lines for you.
     enum AttentionSnippet: String, CaseIterable, Identifiable {
         case claudeHooks = "Copy Claude Code hooks", codexHooks = "Copy Codex hooks", codexNotify = "Copy Codex notify"
+        case antigravityHooks = "Copy Antigravity hooks"
 
         var id: String { rawValue }
         var title: String { rawValue }
@@ -404,6 +407,7 @@ struct AgentRowCard: View {
             case .claudeHooks: "JSON for ~/.claude/settings.json: Notification and Stop ask through counterphase-agent; a new prompt says it is working"
             case .codexHooks: "JSON for ~/.codex/hooks.json: a permission request and a finished turn that asks something reach you"
             case .codexNotify: "A notify line for ~/.codex/config.toml, if you use notify instead of hooks"
+            case .antigravityHooks: "A \"counterphase\" entry for ~/.gemini/config/hooks.json: a new prompt says it is working, a finished turn that asks something reaches you"
             }
         }
 
@@ -412,6 +416,7 @@ struct AgentRowCard: View {
             switch agent {
             case .claudeCode: [.claudeHooks]
             case .codex: [.codexHooks, .codexNotify]
+            case .antigravity: [.antigravityHooks]
             case .t3Code, .hermes: []
             }
         }
@@ -421,6 +426,7 @@ struct AgentRowCard: View {
             case .claudeHooks: model.copyAttentionHooks(.claudeCode)
             case .codexHooks: model.copyAttentionHooks(.codex)
             case .codexNotify: model.copyCodexNotify()
+            case .antigravityHooks: model.copyAttentionHooks(.antigravity)
             }
         }
     }
@@ -429,14 +435,14 @@ struct AgentRowCard: View {
 
     /// Hooks to paste by hand: the ones that raise the agent's questions, and (while it does not push) the one that
     /// appends approvals and states to the drop folder. Counterphase never edits the agent's settings here.
-    @ViewBuilder private func hooksRow(_ known: KnownAgent, _ agent: AgentHooks.Agent) -> some View {
+    @ViewBuilder private func hooksRow(_ known: KnownAgent, _ agent: AgentHooks.Agent?) -> some View {
         HStack(spacing: 8) {
             Text("Hooks").font(.system(size: 12.5)).foregroundStyle(p.dim).fixedSize()
             InfoHover(text: Self.hooksHelp)
             ForEach(AttentionSnippet.of(known)) { snippet in
                 PillButton(snippet.title, compact: true) { snippet.copy(model) }.apHelp(snippet.help)
             }
-            if !row.pushing {
+            if !row.pushing, let agent {
                 if model.agentSources.dropFolder == nil {
                     PillButton("Choose a drop folder…", compact: true) { model.addOtherForActivity() }
                         .help("For the approvals hook: it appends to \(agent.logFile) there; Counterphase only reads it")
@@ -466,14 +472,12 @@ struct T3RepliesRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Toggle(isOn: Binding(get: { state.on || state.pasting }, set: { on in
-                    if on { model.setT3Replies(true) } else if state.on { model.setT3Replies(false) } else { model.cancelT3ReplyKey() }
-                })) {
-                    Text("Allow replies").font(.system(size: 12.5)).foregroundStyle(p.text)
-                }
-                .toggleStyle(.checkbox)
+                Text("Allow replies").font(.system(size: 12.5)).foregroundStyle(p.text)
                 InfoHover(text: Self.help)
                 Spacer()
+                GuidedSwitch("Allow replies", on: Binding(get: { state.on || state.pasting }, set: { on in
+                    if on { model.setT3Replies(true) } else if state.on { model.setT3Replies(false) } else { model.cancelT3ReplyKey() }
+                }))
             }
             .help(Self.help)
             if state.pasting && !state.on { paste }
@@ -532,7 +536,9 @@ struct EmailSetupForm: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .apHelp("One of your own addresses. Counterphase files \(row.name)'s signed updates from it and archives the emails.")
+                .apHelp(row.mail?.trust == .sender
+                    ? "One of your own addresses. Counterphase files \(row.name)'s updates from it and archives the emails."
+                    : "One of your own addresses. Counterphase files \(row.name)'s signed updates from it and archives the emails.")
             }
             if row.mail?.trust != .sender {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -661,10 +667,9 @@ struct AdvancedAgentOptions: View {
     @Environment(\.apPalette) private var p
     @Bindable var model: SettingsModel
     var tint: Color
-    @State private var open = false
 
     var body: some View {
-        DisclosureGroup(isExpanded: $open) {
+        DisclosureGroup(isExpanded: model.revealBinding("agents.advanced")) {
             GuidedCard {
                 HStack(spacing: 8) {
                     Text("Shipped today").font(.system(size: 13.5, weight: .medium)).foregroundStyle(p.ink)
@@ -672,6 +677,7 @@ struct AdvancedAgentOptions: View {
                     Spacer()
                     PillButton("Add a repository…", compact: true) { pickRepo() }
                 }
+                .settingAnchor("agents.shippedToday")
                 ForEach(model.agentSources.repos) { r in
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.triangle.branch").foregroundStyle(p.today)
@@ -688,12 +694,14 @@ struct AdvancedAgentOptions: View {
                     Spacer()
                     PillButton("Reveal the post skill", compact: true) { model.revealSkill() }
                 }
+                .settingAnchor("agents.postSkill")
             }
             .padding(.top, 8)
         } label: {
             Text(AgentsPane.sections[2]).font(.system(size: 15, weight: .semibold)).foregroundStyle(p.ink)
                 .accessibilityAddTraits(.isHeader)
         }
+        .settingAnchor("agents.advanced")
         .help("Shipped today repositories and the post skill")
         .padding(.top, 6)
     }

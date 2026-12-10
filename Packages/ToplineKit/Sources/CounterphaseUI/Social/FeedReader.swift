@@ -202,7 +202,7 @@ struct FeedReaderView: View {
             .compactMap { $0 }.joined(separator: " · ")
         let working = model.summarising.contains(item.id)
         let summary: String? = !item.gist.isEmpty ? item.gist
-            : item.aiBlocked != nil ? nil
+            : item.aiBlocked != nil || item.summaryOff ? nil
             : working ? "Summarising on this Mac…" : (item.gistTried ? nil : (model.gists == nil ? nil : "Summarising on this Mac…"))
         // Ask about this item (A): the line at the callout's foot grows into the chat (Ask/ItemAskLine.swift).
         return VoiceCallout(summary: summary, why: why.isEmpty ? item.why : why, pending: item.gist.isEmpty, working: working,
@@ -292,7 +292,7 @@ struct FeedReaderView: View {
         let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 14) {
             if let person = item.x?.person {
-                XPersonCard(digest: person, now: model.now(), shownAbove: item.gist) { model.openURL($0) }
+                XPersonCard(digest: person, now: model.now(), shownAbove: item.gist, showsSummary: !item.summaryOff) { model.openURL($0) }
                 grokFooter(GrokFavouritesFeed.footer)
                 favouritesControls(.people)
             } else if let post = item.x?.post {
@@ -349,6 +349,7 @@ struct FeedReaderView: View {
                 }
                 .padding(.top, 4)
             }
+            if !staticRendering { SocialThreadSection(item: item, model: model) }   // Mastodon and Bluesky posts only
         }
     }
 }
@@ -359,6 +360,7 @@ struct FeedReaderView: View {
 struct FeedMedia: View {
     @Environment(\.apPalette) private var p
     @Environment(\.apStaticRendering) private var staticRendering
+    @Environment(\.youTubePlayer) private var youTubePlayer
     var item: SocialItem
     var model: SocialModel
     @Binding var pictureGone: Bool
@@ -378,11 +380,19 @@ struct FeedMedia: View {
     var body: some View {
         if let video = FeedVideo.of(item) {
             framed(aspect: video.aspect, maxWidth: video.isShort ? Self.shortHeight * video.aspect : Self.maxWidth) {
-                if model.playingItemID == item.id, !staticRendering, playsVideosHere {
+                if let yt = youTubePlayer {
+                    if yt.itemID == item.id, yt.presentation == .docked, !staticRendering, playsVideosHere {
+                        YouTubeWebViewHost(webView: yt.webView)
+                            .background(Color.black)
+                            .overlay(alignment: .topTrailing) { closeButton }
+                    } else {
+                        thumbnail(video)
+                    }
+                } else if model.playingItemID == item.id, !staticRendering, playsVideosHere {
                     YouTubePlayerView(video: video) { model.openURL($0) }
                         .background(Color.black)
                         .overlay(alignment: .topTrailing) { closeButton }
-                        // Another tab, the reader or the window going away: the player goes, and with it the sound.
+                        // Standalone reader without a shell: the player stops when the view disappears.
                         .onDisappear { if model.playingItemID == item.id { model.stopVideo() } }
                 } else {
                     thumbnail(video)
@@ -626,17 +636,19 @@ struct ArticleWebView: NSViewRepresentable {
     var darkStyle: DarkStyle = .black
     var signedIn: Bool = false
     var signedInStore: SignedInSitesStore = .shared
+    /// Optional owning site URL for the isolated cookie store (so redirector URLs store cookies under the landed site).
+    var signedInSiteURL: URL? = nil
     var openExternally: @MainActor (URL) -> Void
     /// Where the main frame landed, after each committed navigation.
     var landed: (@MainActor (URL) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(home: url, darkMode: darkMode, darkStyle: darkStyle, openExternally: openExternally)
+        Coordinator(home: url, darkMode: darkMode, darkStyle: darkStyle, signedIn: signedIn, openExternally: openExternally)
     }
 
     func makeNSView(context: Context) -> WKWebView {
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = signedIn ? signedInStore.dataStore(for: url) : .nonPersistent()
+        c.websiteDataStore = signedIn ? signedInStore.dataStore(for: signedInSiteURL ?? url) : .nonPersistent()
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
         c.preferences.isElementFullscreenEnabled = false
         c.mediaTypesRequiringUserActionForPlayback = .all
@@ -705,14 +717,16 @@ struct ArticleWebView: NSViewRepresentable {
         var home: URL
         var darkMode: Bool
         var darkStyle: DarkStyle
+        var signedIn: Bool
         var openExternally: @MainActor (URL) -> Void
         var landed: (@MainActor (URL) -> Void)?
         /// Open here / Open in browser from the link menu, for the navigation it starts.
         var latch = LinkIntentLatch()
-        init(home: URL, darkMode: Bool, darkStyle: DarkStyle, openExternally: @escaping @MainActor (URL) -> Void) {
+        init(home: URL, darkMode: Bool, darkStyle: DarkStyle, signedIn: Bool = false, openExternally: @escaping @MainActor (URL) -> Void) {
             self.home = home
             self.darkMode = darkMode
             self.darkStyle = darkStyle
+            self.signedIn = signedIn
             self.openExternally = openExternally
         }
 
@@ -728,7 +742,8 @@ struct ArticleWebView: NSViewRepresentable {
             let mainFrame = action.targetFrame?.isMainFrame ?? false
             let decision = ArticlePolicy.decide(target, home: home, userClick: action.navigationType == .linkActivated,
                                                 mainFrame: mainFrame, command: action.modifierFlags.contains(.command),
-                                                menuChoice: mainFrame ? latch.take() : nil)
+                                                menuChoice: mainFrame ? latch.take() : nil,
+                                                allowSignInHosts: signedIn)
             if decision == .external { openExternally(target) }
             return decision == .allow ? .allow : .cancel
         }
@@ -747,11 +762,18 @@ struct ArticleWebView: NSViewRepresentable {
             }
         }
 
-        /// target=_blank and window.open: the browser, never a new web view.
+        /// target=_blank and window.open: when signed-in mode is on, load https auth/login flows in-place so
+        /// sites like UnHerd/Piano/Substack can complete login; otherwise open in the default browser.
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                      windowFeatures: WKWindowFeatures) -> WKWebView? {
             _ = latch.take()
-            if let u = action.request.url, ["http", "https"].contains(u.scheme?.lowercased() ?? "") { openExternally(u) }
+            if let u = action.request.url, ["http", "https"].contains(u.scheme?.lowercased() ?? "") {
+                if signedIn && u.scheme?.lowercased() == "https" && (ArticlePolicy.sameSite(u, home) || ArticlePolicy.isSignInHost(u)) {
+                    webView.load(URLRequest(url: u))
+                } else {
+                    openExternally(u)
+                }
+            }
             return nil
         }
     }
@@ -765,7 +787,7 @@ public enum ArticlePolicy {
     /// the link menu's Open in browser open in the browser; the menu's Open here stays (https); anything that is not a
     /// web page is blocked.
     public static func decide(_ url: URL, home: URL, userClick: Bool, mainFrame: Bool, command: Bool = false,
-                              menuChoice: ReaderLinkIntent? = nil) -> Decision {
+                              menuChoice: ReaderLinkIntent? = nil, allowSignInHosts: Bool = false) -> Decision {
         let scheme = url.scheme?.lowercased() ?? ""
         if scheme == "about" || scheme == "data" || scheme == "blob" { return mainFrame ? .block : .allow }
         guard scheme == "https" || scheme == "http" else { return .block }
@@ -776,8 +798,22 @@ public enum ArticlePolicy {
         default: break
         }
         if userClick && command { return .external }
-        if userClick && !sameSite(url, home) { return .external }
+        if userClick && !sameSite(url, home) {
+            if allowSignInHosts && scheme == "https" && isSignInHost(url) { return .allow }
+            return .external
+        }
         return scheme == "https" ? .allow : (userClick ? .external : .block)
+    }
+
+    /// Common publisher identity / paywall hosts allowed to stay inside the in-app reader when Keep signed in is on.
+    /// Payment (`stripe.com`) and Google OAuth (`accounts.google.com`) stay out so users verify the full browser URL bar.
+    public static func isSignInHost(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        let suffixes = [
+            "piano.io", "tinypass.com", "auth0.com", "memberful.com",
+            "appleid.apple.com", "substack.com", "patreon.com", "ghost.org"
+        ]
+        return suffixes.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
     /// The same registrable domain ("bbc.co.uk" for www.bbc.co.uk and news.bbc.co.uk).

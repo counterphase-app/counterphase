@@ -6,6 +6,7 @@
 // the tiers. Below Favourites and For you, one row per group. Rows are lazy and equatable, as in Mail (MailFeedList.swift).
 
 import SwiftUI
+import Combine
 import CounterphaseCore
 import CounterphaseConfig
 
@@ -14,6 +15,9 @@ public struct SocialTab: View {
     @Environment(\.apStaticRendering) private var staticRendering
     @Bindable var model: SocialModel
     var widths: PanelWidths
+    @State private var layout: MailLayout = .split
+    @State private var clampedContent: CGFloat = 1100
+    @State private var liveWidth = LiveWidthRef()
 
     /// `widths` keeps the list's dragged width (`ResizablePanel.feedList`); previews and tests may omit it.
     public init(model: SocialModel, widths: PanelWidths? = nil) {
@@ -22,20 +26,34 @@ public struct SocialTab: View {
     }
 
     public var body: some View {
-        GeometryReader { geo in
-            let layout = MailSplitLayout.mode(width: geo.size.width)
-            FeedSplitView(model: model, widths: widths, layout: layout, width: geo.size.width)
-                .onAppear { model.setLayout(layout); model.keepReaderFilled() }
-                .onChange(of: layout) { _, new in model.setLayout(new) }
-        }
+        FeedSplitView(model: model, widths: widths, layout: layout, content: clampedContent, liveWidth: liveWidth)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
+                liveWidth.width = newWidth
+                let nextLayout = MailSplitLayout.mode(width: newWidth, current: layout)
+                if nextLayout != layout { layout = nextLayout }
+                let currentList = SplitLayout.listWidth(.feedList, stored: widths[.feedList], content: clampedContent)
+                let nextList = SplitLayout.listWidth(.feedList, stored: widths[.feedList], content: newWidth)
+                if abs(nextList - currentList) >= 1 { clampedContent = newWidth }
+            }
+            .onChange(of: widths.feedList) { _, _ in
+                clampedContent = liveWidth.width
+            }
+            .onAppear { model.setLayout(layout); model.keepReaderFilled() }
+            .onChange(of: layout) { _, new in model.setLayout(new) }
         // A thumbs down took the item off the list: its bar floats here until it closes (Undo brings the item back).
         .overlay(alignment: .bottom) { FeedbackLeftDock(.feeds) }
         .background(p.background)
         .background { shortcuts }
         // A show's page: every episode its feed lists (Podcast/PodcastShowPage.swift).
         .sheet(item: $model.showPage) { PodcastShowPageView(page: $0) }
+        .sheet(item: $model.podcastImport) { PodcastImportSheet(model: $0, tint: p.world) }
         .environment(\.openPodcastShow, openShow)
         .task { if !staticRendering { await model.refresh() } }
+        // Settings → Feeds changed the calmness or the organisation: the list follows at once.
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            model.reloadListModes()
+        }
     }
 
     /// A show's name on an episode row opens its page.
@@ -84,12 +102,13 @@ struct FeedSplitView: View {
     var model: SocialModel
     var widths: PanelWidths
     var layout: MailLayout
-    var width: CGFloat
+    var content: CGFloat
+    var liveWidth: LiveWidthRef
 
     var body: some View {
         switch layout {
         case .split:
-            ListDetailSplit(widths: widths, panel: .feedList, content: width) {
+            ListDetailSplit(widths: widths, panel: .feedList, content: content, liveContent: liveWidth) {
                 FeedListPane(model: model, beside: true)
             } detail: {
                 FeedReaderPane(model: model)
@@ -182,30 +201,32 @@ struct FeedListPane: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var model: SocialModel
     var beside: Bool
+    @State private var heightBucket: CGFloat = 800
 
     var body: some View {
-        GeometryReader { geo in
-            VStack(spacing: 0) {
-                toolbar
-                if !model.insights.chatExpanded, !model.categoryChoices.isEmpty {
-                    FeedCategoryBar(model: model)
-                        .frame(maxWidth: APLayout.contentMax)
-                        .padding(.horizontal, beside ? 16 : 28).padding(.bottom, 4)
-                        .frame(maxWidth: .infinity)
-                }
-                if model.insights.chatExpanded {
-                    // The chat popped out: the whole column, Back returns to the list.
-                    FeedChatCard(model: model.insights, openSettings: model.openSettings,
-                                 readerItem: model.openItem.map { FeedChatReaderItem(id: $0.id, title: $0.title, subject: .feed($0)) },
-                                 turnsHeight: geo.size.height, expanded: true)
-                        .frame(maxWidth: APLayout.contentMax)
-                        .padding(.horizontal, beside ? 12 : 28).padding(.top, 6).padding(.bottom, 14)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                } else {
-                    list(chatHeight: max(160, geo.size.height * 0.4))
-                }
+        VStack(spacing: 0) {
+            toolbar.zIndex(1)       // a long request in the bar drops over the list, never under it
+            if !model.insights.chatExpanded {
+                FeedCategoryBar(model: model)
+                    .frame(maxWidth: APLayout.contentMax)
+                    .padding(.horizontal, beside ? 16 : 28).padding(.bottom, 4)
+                    .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if model.insights.chatExpanded {
+                // The chat popped out: the whole column, Back returns to the list.
+                FeedChatCard(model: model.insights, openSettings: model.openSettings,
+                             readerItem: model.openItem.map { FeedChatReaderItem(id: $0.id, title: $0.title, subject: .feed($0)) },
+                             turnsHeight: heightBucket, expanded: true)
+                    .frame(maxWidth: APLayout.contentMax)
+                    .padding(.horizontal, beside ? 12 : 28).padding(.top, 6).padding(.bottom, 14)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                list(chatHeight: max(160, heightBucket * 0.4))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self, of: { max(320, ($0.size.height / 32).rounded() * 32) }) { bucket in
+            heightBucket = bucket
         }
     }
 
@@ -220,6 +241,12 @@ struct FeedListPane: View {
             searchField
             if model.fetchNow != nil {
                 RefreshButton(spinning: model.isFetching, help: "Refresh feeds now (⌘R)") { Task { await model.refreshNow() } }
+                    .contextMenu {
+                        Button("Refresh feeds") { Task { await model.refreshNow() } }
+                        if let x = model.xStatus, model.refreshGrokFavourites != nil {
+                            Button(x.refreshTitle) { model.refreshFavouritesOnX() }
+                        }
+                    }
             }
             if let teach = model.teach {
                 FeedToolButton(help: "Tell Counterphase what you like: which writers, sources or topics you want more or less of (T)",
@@ -286,6 +313,9 @@ struct FeedListPane: View {
                 .overlay(alignment: .top) { arrivalsPill }
                 // Floating drop dock shown only while dragging a Feed item (isolated observer: zero row rebuilds).
                 .overlay(alignment: .bottom) { FeedDragDropDock(model: model) }
+                .onChange(of: model.items.isEmpty) { _, empty in
+                    if !empty { everLoadedFeeds = true }
+                }
             }
         }
     }
@@ -300,6 +330,8 @@ struct FeedListPane: View {
         }
     }
 
+    @State private var everLoadedFeeds = false
+
     private func feed(chatHeight: CGFloat) -> some View {
         let rows = model.rows
         let selectedID = model.selectedID, openID = model.openID, summarising = model.summarising
@@ -309,9 +341,26 @@ struct FeedListPane: View {
                 TelegramMessagesSection(connection: m, now: now).padding(.bottom, 8)      // R3-C
             }
             FeedTopBar(model: model, chatHeight: chatHeight).padding(.bottom, 6)    // Trending and Ask (Social/FeedInsights/)
+            if let x = model.xStatus {
+                // Favourite people on X (Social/FeedXBar.swift): Refresh X with its cost on the X filter, and the one
+                // calm never-seen line on All, Social and X.
+                if model.showsRefreshX { FeedXRefreshBar(model: model, status: x, now: now).padding(.bottom, 6) }
+                if [.all, .social, .x].contains(model.category) { FeedXNeverSeenLine(model: model, status: x).padding(.bottom, 6) }
+            }
             let finding = model.showsPodcastFinder, noPodcasts = finding && !model.hasPodcasts
             if finding, let finder = model.podcastFinder {
-                PodcastFinderSection(finder: finder, empty: noPodcasts).padding(.bottom, 8)
+                PodcastFinderSection(finder: finder, empty: noPodcasts,
+                                     importPodcasts: model.makePodcastImport.map { make in { model.podcastImport = make() } })
+                    .padding(.bottom, 8)
+            }
+            if !staticRendering && !everLoadedFeeds && model.isFetching && model.items.isEmpty && model.feedCount > 0 {
+                FirstLoadCard(
+                    tint: p.world,
+                    title: "Loading up your feeds…",
+                    detail: "Pulling in the latest posts, articles, and episodes."
+                )
+                .padding(.top, 24)
+                .transition(.opacity)
             }
             ForEach(Array((noPodcasts ? [] : rows).enumerated()), id: \.element.id) { n, row in
                 let item = row.item
@@ -443,29 +492,56 @@ enum FeedTeaching {
     }
 }
 
-/// All, News, Videos, Podcasts, Social: one quiet row of small chips under search (Retention, 3 December 2026).
-/// Only categories that have items show; the choice is remembered on this Mac.
+/// All, News, Videos, Podcasts, Social, X: one quiet row of small chips under search (Retention, 3 December 2026).
+/// Only categories that have items show; the choice is remembered on this Mac. On the right (0.1.2): how the list is
+/// organised (with Show trending) and Calm / Balanced / Show more.
 struct FeedCategoryBar: View {
     @Environment(\.apPalette) private var p
     var model: SocialModel
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(model.categoryChoices) { c in
-                let on = model.category == c
-                Button { model.category = c } label: {
-                    Text(c.title).font(.system(size: 12, weight: on ? .semibold : .medium))
-                        .lineLimit(1).fixedSize()
-                        .foregroundStyle(on ? p.ink : p.dim)
-                        .padding(.horizontal, 9).padding(.vertical, 3)
-                        .background(Capsule().fill(on ? p.world.opacity(0.16) : .clear))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .help(c.help)
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                chips
+                Spacer(minLength: 8)
+                controls
             }
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    chips
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 6) {
+                    controls
+                    Spacer(minLength: 0)
+                }
+            }
         }
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        ForEach(model.categoryChoices) { c in
+            let on = model.category == c
+            Button { model.category = c } label: {
+                Text(c.title).font(.system(size: 12, weight: on ? .semibold : .medium))
+                    .lineLimit(1).fixedSize()
+                    .foregroundStyle(on ? p.ink : p.dim)
+                    .padding(.horizontal, 9).padding(.vertical, 3)
+                    .background(Capsule().fill(on ? p.world.opacity(0.16) : .clear))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help(c.help)
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        OrganizationMenu(value: model.organization, mail: false, tint: p.world, set: { model.organization = $0 }) {
+            ShowTrendingToggle()
+        }
+        CalmnessMenu(value: model.calmness, key: FeedCalmness.feedsKey, tint: p.world, set: { model.calmness = $0 })
     }
 }

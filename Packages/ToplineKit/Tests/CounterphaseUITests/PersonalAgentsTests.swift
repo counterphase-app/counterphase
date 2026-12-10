@@ -496,6 +496,84 @@ private func validate(_ obj: [String: Any]) -> String? {
         let snap = PersonalAgentsEngine(store: store, key: { _ in nil }, calendar: utc).read(now: now)
         #expect(snap.mail == ["fees-1@swim.example.org": 7])
     }
+
+    @Test func emailAgentReplyShowsRepliedAndAnswerInsteadOfNeedsYou() {
+        let dots = PersonalAgent(id: "chatgpt-dots", name: "ChatGPT dots", created: now)
+        let replyPost = AgentPost(
+            agent: "chatgpt-dots",
+            id: "mid-123",
+            kind: .result,
+            title: "hi dots can you read me",
+            ts: "2026-12-09T13:00:00Z",
+            body: "Yes, I can read you. Your Counterphase message came through, and I'm replying in the same thread."
+        )
+        let row = StoredAgentPost(agent: "chatgpt-dots", postID: "mid-123", digest: "d",
+                                  status: .accepted, ts: now, imported: now, file: "push:mid-123", post: replyPost)
+        let brief = PersonalAdmission.compute(
+            agents: [dots],
+            posts: [row],
+            items: [],
+            series: [],
+            mail: [:],
+            repliedKeys: ["chatgpt-dots:mid-123"],
+            now: now,
+            calendar: utc
+        )
+        #expect(brief.done.count == 1)
+        let entry = brief.done[0]
+        #expect(entry.replied)
+        #expect(entry.title == "Yes, I can read you. Your Counterphase message came through, and I'm replying in the same thread.",
+                "the answer is the headline; the agent and Replied chips already say who and what")
+        #expect(entry.gist == nil)
+        #expect(entry.why == "Re: hi dots can you read me")
+        #expect(!entry.title.contains("ChatGPT dots"))
+        #expect(entry.signal?.hasPrefix("Replied") == true)
+        #expect(entry.ts == now)
+    }
+
+    @Test func briefShowsOnlyNewestDoneReplyPerAgentWithin24Hours() {
+        let dots = PersonalAgent(id: "chatgpt-dots", name: "ChatGPT dots", created: now)
+        let muse = PersonalAgent(id: "muse", name: "Muse", created: now)
+        let newer = StoredAgentPost(agent: "chatgpt-dots", postID: "new", digest: "d1", status: .accepted,
+                                    ts: now.addingTimeInterval(-3600), imported: now, file: "push:new",
+                                    post: AgentPost(agent: "chatgpt-dots", id: "new", kind: .result, title: "Latest prompt", ts: iso(-60), body: "Latest answer"))
+        let olderSameAgent = StoredAgentPost(agent: "chatgpt-dots", postID: "old", digest: "d2", status: .accepted,
+                                             ts: now.addingTimeInterval(-7200), imported: now, file: "push:old",
+                                             post: AgentPost(agent: "chatgpt-dots", id: "old", kind: .result, title: "Older prompt", ts: iso(-120), body: "Older answer"))
+        let staleOtherAgent = StoredAgentPost(agent: "muse", postID: "stale", digest: "d3", status: .accepted,
+                                              ts: now.addingTimeInterval(-90_000), imported: now, file: "push:stale",
+                                              post: AgentPost(agent: "muse", id: "stale", kind: .result, title: "Stale prompt", ts: iso(-1500), body: "Stale answer"))
+        let brief = PersonalAdmission.compute(
+            agents: [dots, muse],
+            posts: [olderSameAgent, newer, staleOtherAgent],
+            items: [],
+            series: [],
+            mail: [:],
+            repliedKeys: ["chatgpt-dots:new", "chatgpt-dots:old", "muse:stale"],
+            now: now,
+            calendar: utc
+        )
+        #expect(brief.done.map(\.postID) == ["new"])
+    }
+
+    @Test func dismissingTheNewestReplyNeverBringsBackAnOlderOne() {
+        let dots = PersonalAgent(id: "chatgpt-dots", name: "ChatGPT dots", created: now)
+        let muse = PersonalAgent(id: "muse", name: "Muse", created: now)
+        func result(_ agent: String, _ id: String, ago: TimeInterval, dismissed: Bool = false) -> StoredAgentPost {
+            var p = StoredAgentPost(agent: agent, postID: id, digest: id, status: .accepted, ts: now.addingTimeInterval(-ago), imported: now,
+                                    file: "push:" + id,
+                                    post: AgentPost(agent: agent, id: id, kind: .result, title: "Prompt " + id, ts: iso(-ago / 60),
+                                                    body: "Answer " + id))
+            p.dismissed = dismissed
+            return p
+        }
+        let posts = [result("chatgpt-dots", "new", ago: 3600, dismissed: true), result("chatgpt-dots", "old", ago: 7200),
+                     result("muse", "m-old", ago: 5400, dismissed: true), result("muse", "m-new", ago: 1800)]
+        let brief = PersonalAdmission.compute(agents: [dots, muse], posts: posts, items: [], series: [], mail: [:],
+                                              repliedKeys: Set(posts.map { $0.agent + ":" + $0.postID }), now: now, calendar: utc)
+        #expect(brief.done.map(\.postID) == ["m-new"],
+                "ChatGPT dots' newest reply was dismissed, so its older one stays off; Muse's dismissed reply was the older one")
+    }
 }
 
 // MARK: - Series health

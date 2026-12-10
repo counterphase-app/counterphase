@@ -357,6 +357,7 @@ struct StoragePane: View {
                 Spacer(minLength: 0)
             }
         }
+        .settingAnchor("privacy.clearCaches")
         GuidedCard {
             ForEach(rows(yours: false)) { entry in row(entry) }
         }

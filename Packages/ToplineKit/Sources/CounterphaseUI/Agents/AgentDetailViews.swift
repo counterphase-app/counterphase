@@ -3,10 +3,14 @@
 // then Needs you, Now, Latest (the one card) and Earlier, beside the conversation in a 300 pt rail when there is room.
 // A session agent (Claude Code, Codex, T3 Code) has no Latest card or rail: Needs you, Working now, Recent
 // (SessionAgentViews.swift).
+// A personal agent's chat (9 December 2026): the header pinned at the top, the thread filling the space between and
+// opening at its newest line, the composer pinned at the foot under a hairline (AgentComposerDock.swift). Switching agents
+// swaps the content in place; nothing is torn down and rebuilt.
 
 import SwiftUI
 import CounterphaseAgentKit
 import CounterphaseCore
+import CounterphaseRunnerKit
 import CounterphaseStore
 
 private final class AgentAnchorBox {
@@ -28,65 +32,108 @@ struct AgentDetailPane: View {
             let isConvo = row.map { model.isConversation($0.key) } ?? false
             let convo = (isConvo ? row.map { model.conversation(of: $0.key) } : nil)
             let cols = columns(pane: geo.size.width, row: row, isConvo: isConvo)
-            let openKey = (!model.page.history && isConvo) ? row?.key : nil
-            let lastID = convo?.entries.last?.id
-            Group {
-                if staticRendering {
-                    Color.clear.overlay(alignment: .top) { content(cols, row: row, conversation: convo).fixedSize(horizontal: false, vertical: true) }.clipped()
-                } else {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            content(cols, row: row, conversation: convo)
-                                .coordinateSpace(.named(AgentReadingAnchor.space))
-                        }
-                            .scrollPosition($scrollPosition)
-                            .onScrollGeometryChange(for: CGRect.self) { $0.visibleRect } action: { _, rect in
-                                anchorBox.visibleRect = rect
-                            }
-                            .onPreferenceChange(AgentReadingAnchorKey.self, perform: keepReadingPosition)
-                            .onChange(of: model.page.scrollTarget) { _, id in
-                                guard let id else { return }
-                                let target: String
-                                if row != nil, isConvo, let ex = model.exchange(id) {
-                                    target = (ex.hasAnswer || ex.state == .finished) ? "answer:\(id)" : "ask:\(id)"
-                                } else {
-                                    target = id
-                                }
-                                withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(target, anchor: .top) }
-                                model.page.scrollTarget = nil
-                            }
-                            .task(id: openKey) {
-                                guard let key = openKey else { return }
-                                await Task.yield()
-                                proxy.scrollTo("conversation-bottom:\(key)", anchor: .bottom)
-                            }
-                            .onChange(of: lastID) { _, last in
-                                guard last != nil, let key = openKey else { return }
-                                withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo("conversation-bottom:\(key)", anchor: .bottom) }
-                            }
-                    }
+            // A personal agent's chat, or a CLI-capable coding agent: header and composer stay put while the thread scrolls.
+            let chat: AgentListRow? = (!staticRendering && !model.page.history && isConvo) ? row : nil
+            let cliDock: AgentListRow? = (!staticRendering && !model.page.history && !isConvo
+                                          && model.cliRunner != nil && row.flatMap { model.cliAgent(for: $0.key) } != nil) ? row : nil
+            let pinned = chat ?? cliDock
+            VStack(alignment: .leading, spacing: 0) {
+                if let pinned {
+                    chatTop(cols, row: pinned, conversation: convo)
                 }
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let reply = model.page.reply, reply.phase == .waiting || reply.phase == .sending || reply.phase == .sent {
-                AgentReplyBar(model: model, reply: reply).padding(.bottom, 18).padding(.horizontal, 24)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else if let undo = model.page.undo {
-                AgentsUndoBar(model: model, undo: undo).padding(.bottom, 18).padding(.horizontal, 24)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: undo.serial) {
-                        guard !staticRendering else { return }
-                        try? await Task.sleep(for: .seconds(AgentArchive.barSeconds))
-                        guard !Task.isCancelled, model.page.undo?.serial == undo.serial else { return }
-                        model.dismissUndo()
-                    }
+                scrollArea(cols, row: row, conversation: convo, chat: chat, pinned: pinned != nil)
+                    .overlay(alignment: .bottom) { bars }
+                if let chat, chat.ask != nil {
+                    AgentComposerDock(model: model, row: chat, cols: cols)
+                } else if let cliDock {
+                    AgentComposerDock(model: model, row: cliDock, cols: cols)
+                }
             }
         }
         .animation(.easeOut(duration: 0.18), value: model.page.undo?.serial)
         .animation(.easeOut(duration: 0.18), value: model.page.reply?.serial)
         .background { undoShortcut }
         .background(p.background)
+    }
+
+    /// The chat's fixed top: ‹ Back, the agent's header and, for an email agent, its one route line; a hairline under.
+    private func chatTop(_ cols: AgentsPageLayout.Columns, row: AgentListRow, conversation: AgentConversation?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                backBar
+                AgentDetailHeader(model: model, row: row, conversation: conversation)
+                if model.emailTarget(row.key) != nil {
+                    AgentRouteLine(model: model, row: row).padding(.top, 8)
+                }
+            }
+            .frame(width: cols.block, alignment: .topLeading)
+            .padding(.horizontal, cols.padding)
+            .padding(.top, single || model.page.cameFrom != nil ? 14 : 30)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, alignment: .top)
+            Rectangle().fill(p.line).frame(height: 1)
+        }
+    }
+
+    /// The scrolling part: the whole page, or between a chat's header and composer, where it opens at the newest line.
+    @ViewBuilder private func scrollArea(_ cols: AgentsPageLayout.Columns, row: AgentListRow?, conversation convo: AgentConversation?,
+                                         chat: AgentListRow?, pinned: Bool = false) -> some View {
+        let openKey = chat?.key
+        let lastID = convo?.entries.last?.id
+        if staticRendering {
+            Color.clear.overlay(alignment: .top) { content(cols, row: row, conversation: convo, pinned: false).fixedSize(horizontal: false, vertical: true) }.clipped()
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    content(cols, row: row, conversation: convo, pinned: pinned)
+                        .coordinateSpace(.named(AgentReadingAnchor.space))
+                }
+                    .defaultScrollAnchor(chat != nil ? .bottom : .top)
+                    .scrollPosition($scrollPosition)
+                    .onScrollGeometryChange(for: CGRect.self) { $0.visibleRect } action: { _, rect in
+                        anchorBox.visibleRect = rect
+                    }
+                    .onPreferenceChange(AgentReadingAnchorKey.self, perform: keepReadingPosition)
+                    .onChange(of: model.page.scrollTarget) { _, id in
+                        guard let id else { return }
+                        let target: String
+                        if row != nil, convo != nil, let ex = model.exchange(id) {
+                            target = (ex.hasAnswer || ex.state == .finished) ? "answer:\(id)" : "ask:\(id)"
+                        } else {
+                            target = id
+                        }
+                        withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(target, anchor: .top) }
+                        model.page.scrollTarget = nil
+                    }
+                    .task(id: openKey) {
+                        // The bottom anchor opens the thread at its newest line; this only corrects a lazily measured one.
+                        guard let key = openKey else { return }
+                        await Task.yield()
+                        proxy.scrollTo("conversation-bottom:\(key)", anchor: .bottom)
+                    }
+                    .onChange(of: lastID) { _, last in
+                        guard last != nil, let key = openKey else { return }
+                        withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo("conversation-bottom:\(key)", anchor: .bottom) }
+                    }
+            }
+        }
+    }
+
+    /// The reply's pause and the Undo bar, floating over the foot of the scrolling part (above a pinned composer).
+    @ViewBuilder private var bars: some View {
+        if let reply = model.page.reply, reply.phase == .waiting || reply.phase == .sending || reply.phase == .sent {
+            AgentReplyBar(model: model, reply: reply).padding(.bottom, 18).padding(.horizontal, 24)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let undo = model.page.undo {
+            AgentsUndoBar(model: model, undo: undo).padding(.bottom, 18).padding(.horizontal, 24)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: undo.serial) {
+                    guard !staticRendering else { return }
+                    try? await Task.sleep(for: .seconds(AgentArchive.barSeconds))
+                    guard !Task.isCancelled, model.page.undo?.serial == undo.serial else { return }
+                    model.dismissUndo()
+                }
+        }
     }
 
     private func keepReadingPosition(_ anchor: AgentReadingAnchor?) {
@@ -112,9 +159,10 @@ struct AgentDetailPane: View {
                                         && !model.earlierLines(of: row).isEmpty)
     }
 
-    @ViewBuilder private func content(_ cols: AgentsPageLayout.Columns, row: AgentListRow?, conversation: AgentConversation?) -> some View {
+    @ViewBuilder private func content(_ cols: AgentsPageLayout.Columns, row: AgentListRow?, conversation: AgentConversation?,
+                                      pinned: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            backBar
+            if !pinned { backBar }
             // An agent asking to push its updates: Allow, above whatever is selected.
             if let push = model.push, !push.requests.isEmpty {
                 PushRequestCards(model: push).frame(width: cols.conversation, alignment: .leading).padding(.bottom, 18)
@@ -122,7 +170,8 @@ struct AgentDetailPane: View {
             if model.page.history {
                 AgentHistoryView(model: model)
             } else if let row {
-                AgentDetailView(model: model, row: row, cols: cols, prebuiltConversation: conversation).id(row.key)
+                // No .id(row.key): switching agents swaps the content in place (per-agent state lives in the model).
+                AgentDetailView(model: model, row: row, cols: cols, prebuiltConversation: conversation, chrome: !pinned)
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Connect an agent to see its work here.").font(.system(size: 14)).foregroundStyle(p.dim)
@@ -133,9 +182,9 @@ struct AgentDetailPane: View {
         }
         .frame(width: cols.block, alignment: .topLeading)
         .padding(.horizontal, cols.padding)
-        .padding(.top, single || model.page.cameFrom != nil ? 14 : 30)
-        .padding(.bottom, 60)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.top, pinned ? 16 : single || model.page.cameFrom != nil ? 14 : 30)
+        .padding(.bottom, pinned ? 16 : 60)
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     @ViewBuilder private var backBar: some View {
@@ -199,6 +248,8 @@ struct AgentDetailView: View {
     var row: AgentListRow
     var cols: AgentsPageLayout.Columns
     var prebuiltConversation: AgentConversation? = nil
+    /// The header and composer drawn in the page; false when the pane pins them around a scrolling chat.
+    var chrome = true
 
     var body: some View {
         if let convo = prebuiltConversation { conversationPage(convo) }
@@ -210,16 +261,18 @@ struct AgentDetailView: View {
     /// then one single-column chat timeline, oldest first, with the composer under it.
     private func conversationPage(_ convo: AgentConversation) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            AgentDetailHeader(model: model, row: row, conversation: convo)
-            if model.emailTarget(row.key) != nil {
-                AgentPromiseLine(name: row.name).padding(.top, 8)
+            if chrome {
+                AgentDetailHeader(model: model, row: row, conversation: convo)
+                if model.emailTarget(row.key) != nil {
+                    AgentRouteLine(model: model, row: row).padding(.top, 8)
+                }
+                Rectangle().fill(p.line).frame(height: 1).padding(.top, 12).padding(.bottom, 16)
             }
-            Rectangle().fill(p.line).frame(height: 1).padding(.top, 12).padding(.bottom, 16)
             VStack(alignment: .leading, spacing: 0) {
                 needsSection
                 AgentConversationView(model: model, row: row, conversation: convo)
-                if !staticRendering, row.ask != nil {
-                    AgentQuickDispatchBar(model: model, row: row).padding(.top, 16)
+                if chrome, !staticRendering, row.ask != nil {
+                    AgentQuickDispatchBar(model: model, row: row).id(row.key).padding(.top, 16)
                 }
                 Color.clear.frame(height: 1).id("conversation-bottom:\(row.key)")
             }
@@ -229,12 +282,14 @@ struct AgentDetailView: View {
 
     private var requestsPage: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AgentDetailHeader(model: model, row: row)
-            Rectangle().fill(p.line).frame(height: 1).padding(.top, 12).padding(.bottom, 16)
-            if !staticRendering, row.ask != nil {
-                AgentQuickDispatchBar(model: model, row: row)
-                    .frame(width: cols.conversation, alignment: .leading)
-                    .padding(.bottom, 18)
+            if chrome {
+                AgentDetailHeader(model: model, row: row)
+                Rectangle().fill(p.line).frame(height: 1).padding(.top, 12).padding(.bottom, 16)
+                if !staticRendering, row.ask != nil {
+                    AgentQuickDispatchBar(model: model, row: row).id(row.key)
+                        .frame(width: cols.conversation, alignment: .leading)
+                        .padding(.bottom, 18)
+                }
             }
             if row.key == KnownAgent.t3Code.key, model.t3NotRead, let open = model.openSettings {
                 T3AccessNote(open: open).frame(width: cols.conversation).padding(.bottom, 18)
@@ -244,7 +299,7 @@ struct AgentDetailView: View {
             layout {
                 VStack(alignment: .leading, spacing: 0) {
                     conversationBlocks
-                    AgentMailBlock(model: model, rows: model.agentMail[row.key] ?? [], name: row.name)
+                    AgentMailBlock(model: model, rows: model.agentMail[row.key] ?? [], name: row.name).id(row.key)
                 }
                     .frame(width: cols.conversation, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: 0) { earlierBlock(inRail: cols.rail != nil) }
@@ -342,9 +397,13 @@ struct AgentDetailView: View {
         }
         let waiting = ex.filter { $0.state == .waiting }
         let running = self.running
-        if !running.isEmpty || !waiting.isEmpty {
+        let hasActiveCLI = model.cliRunner?.hasActiveRun(for: row.key) ?? false
+        if !running.isEmpty || !waiting.isEmpty || hasActiveCLI {
             BlockTitle("Working now")
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
+                if hasActiveCLI {
+                    AgentCLIRunsTimeline(model: model, row: row, includeActive: true, includeCompleted: false)
+                }
                 ForEach(waiting) { e in AskedLine(model: model, exchange: e) }
                 ForEach(running) { s in
                     Group {
@@ -363,6 +422,9 @@ struct AgentDetailView: View {
                 }
             }
             .padding(.bottom, BlockTitle.after)
+        }
+        if row.kind == .coding {
+            AgentCLIRunsTimeline(model: model, row: row, includeActive: false, includeCompleted: true)
         }
         latestBlock
         if let personal = model.personal {
@@ -414,7 +476,7 @@ struct AgentDetailView: View {
         case .coding:
             // Finished sessions: one quiet Recent list, never a big card (SessionAgentViews.swift, 7 December 2026).
             let recent = model.finished(of: row.key)
-            if !recent.isEmpty { SessionRecentBlock(model: model, sessions: recent) }
+            if !recent.isEmpty { SessionRecentBlock(model: model, sessions: recent).id(row.key) }
         case .updates:
             // An email agent's page is its conversation (AgentConversation.swift); this is every other agent with updates.
             if let personal = model.personal {
@@ -452,6 +514,7 @@ struct AgentDetailView: View {
                 : nil
             EarlierList(model: model, lines: lines, inRail: inRail, initialLimit: initialLimit,
                         canLoadMore: more, loadMore: { model.loadMoreExchanges(of: row.key) })
+                .id(row.key)
         }
     }
 }
@@ -496,7 +559,7 @@ struct AgentDetailHeader: View {
             }
             .layoutPriority(1)
             Spacer(minLength: 8)
-            if row.ask != nil {
+            if row.ask != nil || (model.cliRunner != nil && model.cliAgent(for: row.key) != nil) {
                 PillButton(Self.askTitle(row), key: "A", primary: p.agents) { model.ask(row) }
                     .fixedSize()
                     .apHelp(Self.askHelp(row))
@@ -629,16 +692,31 @@ struct AgentsUndoBar: View {
 /// The bar at the top of an agent's page: type a request and press Return to send it to that agent, in place. Ask
 /// <agent>…, Ask a follow-up… and Ask an Agent… (⇧⌘K) all put the keyboard here; a follow-up names the answer in the
 /// placeholder and takes the same item with it.
-private struct AgentQuickDispatchBar: View {
+struct AgentQuickDispatchBar: View {
     @Environment(\.apPalette) private var p
     var model: AgentsModel
     var row: AgentListRow
     @State private var draft = ""
     @State private var sending = false
     @State private var feedback: (text: String, failed: Bool)?
-    /// The email agent's From, when the owner changed it here (else the account its updates arrive in).
-    @State private var from: ReplyFromOption?
+    /// Files to send with it (AgentComposerAttachments.swift): email agents and coding agents on this Mac only. Kept on
+    /// the page by agent, so they are still there after looking at another agent.
+    private var files: AgentComposerFiles { model.page.composerFiles(for: row.key) }
     @FocusState private var focused: Bool
+
+    /// The email agent's From, when the owner changed it on the route line (else the account its updates arrive in).
+    private var from: ReplyFromOption? { model.page.emailFrom[row.key] }
+    private var cliAgent: AgentCLIAgent? { model.cliAgent(for: row.key) }
+    private var isCLIMode: Bool {
+        guard let cli = model.cliRunner, let agent = cliAgent else { return false }
+        return cli.channel(for: agent) == .cli
+    }
+    private var cliFollowUpRun: AgentCLIRun? {
+        guard isCLIMode, let cli = model.cliRunner, let id = cli.followUpRunByAgent[row.key] else { return nil }
+        return cli.run(id: id)
+    }
+    private var takesFiles: Bool { isCLIMode || AgentAttachmentSupport.supports(row.ask) }
+    private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (takesFiles && !files.isEmpty) }
 
     private var followUp: AgentBarFollowUp? { model.page.barFollowUp.flatMap { $0.agent == row.key ? $0 : nil } }
 
@@ -649,7 +727,14 @@ private struct AgentQuickDispatchBar: View {
 
     private var placeholder: String {
         if let replying { return "Reply to \u{201C}\(String(replying.title.prefix(40)))\u{201D}…" }
+        if let cliFollowUpRun { return "Follow up on \u{201C}\(String(cliFollowUpRun.prompt.prefix(40)))\u{201D}…" }
         if let followUp { return followUp.placeholder }
+        if isCLIMode {
+            if let folder = model.cliRunner?.selectedFolder(for: row.key) {
+                return "Give \(row.name) a task in \(folder.name)…"
+            }
+            return "Give \(row.name) a task…"
+        }
         if emailAgent != nil { return "Send a request to \(row.name) by email…" }
         if model.isConversation(row.key) { return "Write to \(row.name)…" }
         return "Send a task or message to \(row.name)…"
@@ -668,6 +753,26 @@ private struct AgentQuickDispatchBar: View {
                     .apHelp("Write a new message instead, not in that thread")
                 }
                 .padding(.leading, 4)
+            } else if let cliFollowUpRun {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrowshape.turn.up.left").font(.system(size: 10, weight: .semibold)).foregroundStyle(p.agents)
+                    Text("Continuing session in \(cliFollowUpRun.folderName)").font(.system(size: 11.5)).foregroundStyle(p.dim).lineLimit(1)
+                    Button { model.cliRunner?.followUpRunByAgent[row.key] = nil } label: {
+                        Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(p.faint)
+                    }
+                    .buttonStyle(.plain)
+                    .apHelp("Start a fresh run instead of continuing that session")
+                }
+                .padding(.leading, 4)
+            } else if isCLIMode, let folder = model.cliRunner?.selectedFolder(for: row.key) {
+                // Says plainly that this starts a new session: Counterphase continues only sessions it started itself
+                // (the runner resumes ids from its own ledger, never one picked up from another app).
+                HStack(spacing: 6) {
+                    Image(systemName: "plus.circle").font(.system(size: 10, weight: .semibold)).foregroundStyle(p.faint)
+                    Text("New run in \(folder.name)").font(.system(size: 11.5)).foregroundStyle(p.dim).lineLimit(1)
+                }
+                .padding(.leading, 4)
+                .apHelp("Starts a new \(row.name) session in \(folder.name). Sessions started outside Counterphase continue in their own app or terminal.")
             }
             VStack(alignment: .leading, spacing: 8) {
                 TextField(placeholder, text: $draft, axis: .vertical)
@@ -680,7 +785,7 @@ private struct AgentQuickDispatchBar: View {
                     .focused($focused)
                     .onKeyPress(.return, phases: .down) { press in
                         if press.modifiers.contains(.shift) { return .ignored }
-                        if !sending, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if !sending, canSend {
                             dispatch()
                             return .handled
                         }
@@ -697,11 +802,25 @@ private struct AgentQuickDispatchBar: View {
                         focused = true
                         model.email?.refill = nil
                     }
+                if takesFiles { AgentAttachmentChips(files: files) }
                 HStack(spacing: 8) {
                     if sending {
                         ProgressView().controlSize(.small).frame(width: 14, height: 14)
-                    } else if let id = emailAgent {
-                        fromMenu(id)
+                        if model.cliRunner?.awaitingGrant == true {
+                            Text("Approve in the dialog…")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(p.agents)
+                        }
+                    } else if isCLIMode {
+                        Image(systemName: "terminal")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(p.agents.opacity(0.75))
+                            .apHelp("Runs \(row.name) headlessly in the chosen folder.")
+                    } else if emailAgent != nil {
+                        Image(systemName: "envelope")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(p.agents.opacity(0.75))
+                            .apHelp("Goes by email, from the address on the line under \(row.name)'s name")
                     } else {
                         Image(systemName: "paperplane.fill")
                             .font(.system(size: 11, weight: .semibold))
@@ -718,8 +837,9 @@ private struct AgentQuickDispatchBar: View {
                         .help("Clear")
                         .accessibilityLabel(Text("Clear"))
                     }
+                    if !sending, takesFiles { AgentAttachButton(files: files) }
                     if !sending { DictationButton(text: $draft, mode: .compact, tint: p.agents) }
-                    if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !sending {
+                    if canSend && !sending {
                         PillButton("Send", key: "↩", primary: p.agents, compact: true) { dispatch() }
                     }
                 }
@@ -727,12 +847,7 @@ private struct AgentQuickDispatchBar: View {
             .padding(.horizontal, 12).padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.card))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(p.agents.opacity(focused ? 0.6 : 0.3)))
-
-            if emailAgent != nil {
-                Text("Sent by email — replies can take minutes to a couple of hours depending on how often \(row.name) checks mail. Use its own app for live chat.")
-                    .font(.system(size: 11.5)).foregroundStyle(p.dim)
-                    .padding(.leading, 4)
-            }
+            .agentAttachmentInput(files, enabled: takesFiles && !sending, active: focused)
 
             if model.dispatch?.allowsItemHandover == true, let followUp, let item = followUp.item {
                 HStack(spacing: 6) {
@@ -752,7 +867,11 @@ private struct AgentQuickDispatchBar: View {
                     WorkingDots(tint: p.agents, size: 3.5)
                     Text("Emailing \(row.name) in a moment").font(.system(size: 11.5)).foregroundStyle(p.dim)
                     Button("Undo") {
-                        if let words = model.email?.undo(pending.id) { draft = words }
+                        if let back = model.email?.undoWithFiles(pending.id) {
+                            // Files alone went with placeholder words: only the files come back.
+                            draft = back.text == AgentEmailRequest.attachmentsOnly(back.attachments) ? "" : back.text
+                            files.restore(back.attachments)
+                        }
                         feedback = ("Not sent. Your message is back.", false)
                     }
                     .buttonStyle(.plain).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(p.agents)
@@ -767,7 +886,13 @@ private struct AgentQuickDispatchBar: View {
                     .transition(.opacity)
             }
         }
-        .onAppear { take() }
+        .onAppear {
+            if draft.isEmpty, let kept = model.page.composerDrafts[row.key] { draft = kept }
+            take()
+        }
+        .onChange(of: draft) { _, text in model.page.composerDrafts[row.key] = text.isEmpty ? nil : text }
+        // A send that finished after switching away and back cleared the kept words: this bar drops its copy too.
+        .onChange(of: model.page.composerDrafts[row.key]) { _, kept in if kept == nil, !draft.isEmpty, !sending { draft = "" } }
         .onChange(of: model.page.barFocus) { _, _ in take() }
     }
 
@@ -785,42 +910,84 @@ private struct AgentQuickDispatchBar: View {
 
     @State private var taken = 0
 
-    /// From: the account the email goes from, changeable (its updates' account by default).
-    @ViewBuilder private func fromMenu(_ id: String) -> some View {
-        let options = (model.email?.fromOptions() ?? []).filter(\.canSend)
-        let current = from ?? model.emailRecipient(id).flatMap { model.email?.defaultFrom(for: $0) }
-        if options.count > 1, let current {
-            Menu {
-                ForEach(options) { o in Button(o.address) { from = o } }
-            } label: {
-                Text("From " + current.address).font(.system(size: 11.5)).foregroundStyle(p.dim).lineLimit(1)
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .apHelp("The account this email goes from. By default, the one \(row.name)'s updates arrive in.")
-        }
-    }
-
     private func dispatch() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let id = emailAgent, !text.isEmpty {
+        let attached = takesFiles ? files.items : []
+        if isCLIMode, let cli = model.cliRunner, let agent = cliAgent {
+            guard !text.isEmpty || !attached.isEmpty, !sending else { return }
+            let followUpID = cliFollowUpRun?.id
+            var folderPath = cliFollowUpRun?.folder ?? cli.selectedFolder(for: row.key)?.path
+            if folderPath == nil {
+                guard let chosen = cli.chooseFolder(for: row.key) else {
+                    feedback = ("Choose a project folder to run \(row.name) here.", false)
+                    return
+                }
+                switch chosen {
+                case .success(let folder):
+                    folderPath = folder.path
+                case .failure(let problem):
+                    feedback = (AgentCLIRunnerClient.problemMessage(problem, agent: agent), true)
+                    return
+                }
+            }
+            guard let targetFolder = folderPath else { return }
+            sending = true
+            feedback = nil
+            let sentKey = row.key
+            let sentFiles = files
+            let runMode = cli.mode(for: sentKey)
+            let runModel = cli.selectedModel(for: sentKey)
+            Task {
+                let result: Result<AgentCLIRun, RunProblem>
+                if let followUpID {
+                    result = await cli.followUp(runID: followUpID, prompt: text, mode: runMode, attachments: attached, model: runModel)
+                } else {
+                    result = await cli.startRun(agent: agent, folder: targetFolder, mode: runMode, prompt: text, attachments: attached, model: runModel)
+                }
+                sending = false
+                switch result {
+                case .success:
+                    draft = ""
+                    model.page.composerDrafts[sentKey] = nil
+                    sentFiles.clear()
+                    model.page.composerFiles[sentKey] = nil
+                    feedback = nil
+                case .failure(let problem):
+                    feedback = (AgentCLIRunnerClient.problemMessage(problem, agent: agent), true)
+                }
+            }
+            return
+        }
+        if let id = emailAgent, !text.isEmpty || !attached.isEmpty {
             // An email agent: a real email after the undo pause (AgentEmailSend.swift), never a copy and open.
-            let outcome = model.sendInConversation(text, to: id, key: row.key, from: from)
+            let outcome = model.sendInConversation(text, to: id, key: row.key, from: from, attachments: attached)
             let failed = outcome.kind == .failed
-            if !failed { draft = "" }
+            if !failed {
+                draft = ""
+                model.page.composerDrafts[row.key] = nil
+                files.clear()
+            }
             feedback = (outcome.message, failed)
             return
         }
-        guard !text.isEmpty, !sending, let target = row.ask, let dispatcher = model.dispatch else { return }
+        guard !text.isEmpty || !attached.isEmpty, !sending, let target = row.ask, let dispatcher = model.dispatch else { return }
         sending = true
         feedback = nil
         let item = dispatcher.allowsItemHandover ? followUp?.item : nil
+        // The agent it went to: the reader may switch agents while it sends, and the sent words and files must not come
+        // back in that agent's composer afterwards.
+        let sentKey = row.key
+        let sentFiles = files
         Task {
-            let outcome = await dispatcher.quickSend(target: target, prompt: text, item: item)
+            let outcome = await dispatcher.quickSend(target: target, prompt: text, item: item, attachments: attached)
             sending = false
             let failed = outcome.kind == .failed
             if !failed {
                 draft = ""
-                if model.page.barFollowUp?.agent == row.key { model.page.barFollowUp = nil }
+                model.page.composerDrafts[sentKey] = nil
+                sentFiles.clear()
+                model.page.composerFiles[sentKey] = nil
+                if model.page.barFollowUp?.agent == sentKey { model.page.barFollowUp = nil }
             }
             feedback = (outcome.message, failed)
             if !failed {

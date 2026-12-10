@@ -97,14 +97,14 @@ struct TaughtPane: View {
 
     var body: some View {
         GuidedTitle(symbol: "hand.thumbsup", title: "Learning & You",
-                    subtitle: "What Counterphase learnt from your feedback, plus your profile, favourite people and writers.", tint: tint)
+                    subtitle: "What Counterphase learnt from your feedback, plus your profile, favourite people and writers.", tint: tint).settingAnchor("pane.taught")
         if let center = model.services.taught {
             TaughtList(center: center, noticing: model.services.noticed, learning: model.services.learning, tint: tint,
                        openWriting: { model.pane = .you })
         } else {
             GuidedNote("Rules show here once Counterphase is running.")
         }
-        GuidedHeading("You", tint: SettingsPane.you.tint(p)).padding(.top, 6).id("section.you")
+        GuidedHeading("You", tint: SettingsPane.you.tint(p)).padding(.top, 6).settingAnchor("section.you")
         YouPane(model: model, tint: SettingsPane.you.tint(p), embedded: true)
     }
 }
@@ -246,7 +246,7 @@ struct TaughtList: View {
     private var rememberedCard: some View {
         GuidedCard {
             HStack {
-                GuidedHeading("Remembered from Ask", tint: tint)
+                GuidedHeading("Remembered from Ask", tint: tint).settingAnchor("taught.remembered")
                 Spacer()
                 QuietButton(title: confirmAskReset ? "Reset? Yes" : "Reset", color: confirmAskReset ? p.overdue : nil) {
                     if confirmAskReset {
@@ -560,7 +560,7 @@ struct TaughtList: View {
     @ViewBuilder private func noticedCard(_ n: TaughtNoticing) -> some View {
         GuidedCard {
             HStack {
-                GuidedHeading("Noticed", tint: tint)
+                GuidedHeading("Noticed", tint: tint).settingAnchor("taught.noticed")
                 Spacer()
                 if !noticed.isEmpty {
                     QuietButton(title: confirmReset ? "Reset all? Yes" : "Reset all", color: confirmReset ? p.overdue : nil) {

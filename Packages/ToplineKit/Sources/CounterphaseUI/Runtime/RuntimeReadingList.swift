@@ -6,6 +6,7 @@ import Foundation
 import CounterphaseCore
 import CounterphaseModels
 import CounterphaseStore
+import ToplineSecrets
 
 extension CounterphaseRuntime {
     func configureReadingList() {
@@ -36,6 +37,13 @@ extension CounterphaseRuntime {
             return doc.html
         }
         list.tidyAvailable = { model() != nil }
+        // Readwise Reader (Settings → Accounts): Later comes in, Q saves and Done go out, when the reader switched it on.
+        let readwise = ReadwiseSync.live(store: store, secrets: KeychainStore.counterphase, now: deps.now)
+        readwise.listChanged = { [weak list] in list?.reload(); list?.changed?() }
+        list.onSaved = { [weak readwise] in readwise?.saved($0) }
+        list.onStatusChanged = { [weak readwise] in readwise?.statusChanged($0, to: $1) }
+        shell.readwise = readwise
+        Task { await readwise.syncIfDue() }
         list.reload()
         list.refreshTidyReady()
         Task { await list.tidyIfDue() }

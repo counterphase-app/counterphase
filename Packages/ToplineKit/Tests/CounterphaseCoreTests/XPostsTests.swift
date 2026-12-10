@@ -293,12 +293,12 @@ import Foundation
     @Test func aReplyWithoutItsParentKeepsWhoItAnswers() throws {
         let cited = ["https://x.com/i/status/501"]
         // Grok knew whom it answered but not the post.
-        let handleOnly = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "reply", text: "Fair point.",
+        let handleOnly = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "reply", text: "Fair point, the new timetable fixes the 7:10 at last.",
                                                 inReplyTo: ["handle": "@dee_example", "display_name": "", "url": "", "text": ""]), cited: cited)
         #expect(handleOnly.kind == .reply && handleOnly.context?.handle == "dee_example")
         #expect(handleOnly.context?.text == "" && handleOnly.context?.url == nil)
         // Nothing about the parent at all: still a reply, with no context.
-        let bare = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "reply", text: "Fair point."), cited: cited)
+        let bare = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "reply", text: "Fair point, the new timetable fixes the 7:10 at last."), cited: cited)
         #expect(bare.kind == .reply && bare.context == nil)
         // Called a plain post, but the parent was filled in: a reply.
         let mislabelled = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "post", text: "Fair point.",
@@ -309,6 +309,46 @@ import Foundation
         let quote = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "", text: "This.",
                                            quoted: ["handle": "eve_example", "display_name": "", "url": "", "text": "A thread on fares."]), cited: cited)
         #expect(quote.kind == .quote && quote.context?.handle == "eve_example")
+    }
+
+    @Test func aBareReplyWhoseParentCouldNotBeReadIsLeftOut() throws {
+        let cited = ["https://x.com/i/status/501", "https://x.com/i/status/502"]
+        let answer: [String: Any] = ["people": [Self.person("ada_example", posts: [
+            Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "reply", text: "Uh huh",
+                 inReplyTo: ["handle": "dee_example", "display_name": "", "url": "", "text": ""]),
+            Self.post("https://x.com/ada_example/status/502", handle: "ada_example", kind: "reply", text: "Uh huh",
+                 inReplyTo: ["handle": "dee_example", "display_name": "Dee", "url": "", "text": "Rail fares go up again in January."]),
+        ])]]
+        let r = try XPeopleParser.parse(try Self.response(answer, citations: cited), batch: Self.batch)
+        #expect(r.people.first?.posts.map(\.id) == ["502"], "a shrug with no parent says nothing; with its parent it reads")
+        #expect(r.dropped == 1)
+        // Long enough to stand alone: kept even without the parent.
+        let standalone = try Self.one(Self.post("https://x.com/ada_example/status/501", handle: "ada_example", kind: "reply",
+                                           text: "The January fare rise is the third this year."), cited: cited)
+        #expect(standalone.kind == .reply)
+    }
+
+    @Test func replyRuleAsksForTheParentAndGroundedSummaries() {
+        let rule = XPeopleAPI.replyRule
+        #expect(rule.contains("must fill in_reply_to with the immediate parent post"))
+        #expect(rule.contains("not the rest of the thread"))
+        #expect(rule.contains("Uh huh") && rule.contains("when you cannot read the post it answers"))
+        #expect(rule.contains("never a vague phrase such as \"repeats old claims\""))
+        #expect(XPeopleAPI.instructions(leaveOutReplies: false).contains("what they were answering"))
+    }
+
+    @Test func storedReplyTextNamesTheParentAuthorForSearch() {
+        let reply = XPost(id: "1", url: URL(string: "https://x.com/ada_example/status/1")!, handle: "ada_example", kind: .reply,
+                          text: "Not what the filings say.",
+                          context: XPostRef(handle: "elonmusk", name: "Elon Musk", url: URL(string: "https://x.com/elonmusk/status/9"),
+                                            text: "Tesla never cut prices in China."))
+        let lines = XPostText.lines(reply).lowercased()
+        #expect(lines.contains("replying to @elonmusk (elon musk): tesla never cut prices in china."))
+        #expect(lines.contains("elon musk") && lines.contains("not what the filings say."))
+        // Only the handle known: the line still names whom it answers.
+        var handleOnly = reply
+        handleOnly.context = XPostRef(handle: "elonmusk", text: "")
+        #expect(XPostText.lines(handleOnly).contains("Replying to @elonmusk"))
     }
 
     @Test func aParentOutsideTheCitationsKeepsItsLinkMarkedAsGroks() throws {
@@ -358,7 +398,7 @@ import Foundation
         #expect(XFeedPayload.decode(#"{"v":99,"post":null}"#) == nil)
         #expect(XFeedPayload.decode("not json") == nil && XFeedPayload.decode(nil) == nil && XFeedPayload.decode(#"{"v":1}"#) == nil)
         let lines = XPostText.lines(r.people[0].posts[0])
-        #expect(lines.contains("Reply: @ada_example") && lines.contains("Replying to @dee_example: Is the 7:10 ever on time?"))
+        #expect(lines.contains("Reply: @ada_example") && lines.contains("Replying to @dee_example (Dee): Is the 7:10 ever on time?"))
     }
 
     // MARK: Show the post here (oEmbed)

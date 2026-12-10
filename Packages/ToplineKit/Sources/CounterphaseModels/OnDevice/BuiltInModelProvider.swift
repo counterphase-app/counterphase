@@ -118,7 +118,8 @@ public enum JSONSchemaCheck {
               let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
             return .invalid("it was not a JSON object")
         }
-        switch check(value, schema, path: "answer") {
+        let defs = schema["$defs"] as? [String: Any] ?? [:]
+        switch check(value, schema, defs: defs, path: "answer") {
         case .failure(let e): return .invalid(e.why)
         case .success(let clean):
             guard let out = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys]) else {
@@ -141,7 +142,16 @@ public enum JSONSchemaCheck {
         return String(t[start...end])
     }
 
-    static func check(_ value: Any, _ schema: [String: Any], path: String) -> Swift.Result<Any, Problem> {
+    static func check(_ value: Any, _ schema: [String: Any], defs: [String: Any] = [:], path: String) -> Swift.Result<Any, Problem> {
+        if let ref = schema["$ref"] as? String, ref.hasPrefix("#/$defs/"),
+           let target = defs[String(ref.dropFirst("#/$defs/".count))] as? [String: Any] {
+            return check(value, target, defs: defs, path: path)
+        }
+        if value is NSNull {
+            let types = schema["type"] as? [String] ?? []
+            let hasNullEnum = (schema["enum"] as? [Any])?.contains(where: { $0 is NSNull }) == true
+            if types.contains("null") || hasNullEnum { return .success(value) }
+        }
         if let options = schema["enum"] as? [Any] {
             let allowed = options.compactMap { $0 as? String }
             guard let s = value as? String, allowed.contains(s) else {
@@ -163,7 +173,7 @@ public enum JSONSchemaCheck {
                     out[key] = v
                     continue
                 }
-                switch check(v, sub, path: "\"\(key)\"") {
+                switch check(v, sub, defs: defs, path: "\"\(key)\"") {
                 case .success(let clean): out[key] = clean
                 case .failure(let e): return .failure(e)
                 }
@@ -175,7 +185,7 @@ public enum JSONSchemaCheck {
             guard let items = schema["items"] as? [String: Any] else { return .success(array) }
             var out: [Any] = []
             for (i, v) in array.enumerated() {
-                switch check(v, items, path: "\(path)[\(i)]") {
+                switch check(v, items, defs: defs, path: "\(path)[\(i)]") {
                 case .success(let clean): out.append(clean)
                 case .failure(let e): return .failure(e)
                 }

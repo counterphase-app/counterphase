@@ -6,7 +6,10 @@
 // which works even when the list is hidden from the public. Sign out revokes the token on the server when it can and
 // always deletes it here.
 //
-// Scopes: `read:accounts` (verify_credentials) and `read:follows` (the following list). Nothing that writes.
+// Scopes: `read:accounts` (verify_credentials), `read:statuses` (threads and replies) and `read:follows` (the
+// following list). Replying is opt-in (9 December 2026): "Allow replying" signs in again asking `read:search` (to find
+// a post from another server on yours) and `write:statuses`, and nothing is ever posted without an explicit Send.
+// A server registration made for fewer scopes is registered afresh when more are asked.
 //
 // The redirect is a custom scheme the browser sheet catches itself, as Outlook's sign-in does, so the app does not
 // register it in Info.plist: a registered scheme would make macOS send stray links to an app with nothing to handle
@@ -26,9 +29,14 @@ public struct MastodonApp: Codable, Sendable, Equatable {
     public var clientID: String
     public var clientSecret: String
     public var redirectURI: String
-    public init(clientID: String, clientSecret: String, redirectURI: String) {
-        self.clientID = clientID; self.clientSecret = clientSecret; self.redirectURI = redirectURI
+    /// The scopes it was registered for; nil for registrations made before 9 December 2026 (reads of accounts and follows).
+    public var scopes: [String]?
+    public init(clientID: String, clientSecret: String, redirectURI: String, scopes: [String]? = nil) {
+        self.clientID = clientID; self.clientSecret = clientSecret; self.redirectURI = redirectURI; self.scopes = scopes
     }
+
+    /// Whether this registration may ask for `wanted`.
+    public func covers(_ wanted: [String]) -> Bool { Set(scopes ?? MastodonOAuth.legacyScopes).isSuperset(of: wanted) }
 }
 
 /// Who is signed in, without any secret: kept in the store so Settings and an onboarding replay show it.
@@ -42,14 +50,19 @@ public struct MastodonConnection: Codable, Sendable, Equatable {
     /// How many of them Counterphase has followed through this sign-in, added up over imports.
     public var imported: Int
     public var signedInAt: Date
+    /// What the token was granted; nil for sign-ins before 9 December 2026 (reads only).
+    public var scopes: [String]?
 
     public init(user: String, instance: String, accountID: String, displayName: String = "", followingCount: Int = 0,
-                imported: Int = 0, signedInAt: Date) {
+                imported: Int = 0, signedInAt: Date, scopes: [String]? = nil) {
         self.user = user; self.instance = instance; self.accountID = accountID; self.displayName = displayName
-        self.followingCount = followingCount; self.imported = imported; self.signedInAt = signedInAt
+        self.followingCount = followingCount; self.imported = imported; self.signedInAt = signedInAt; self.scopes = scopes
     }
 
     public var handle: String { "@\(user)@\(instance)" }
+
+    /// The reader allowed replying ("Allow replying"): the token may find posts and write statuses.
+    public var canReply: Bool { Set(scopes ?? []).isSuperset(of: MastodonOAuth.replyScopes) }
 
     /// "Signed in as @ada@social.example · 142 follows imported".
     public var line: String {
@@ -103,14 +116,21 @@ public enum MastodonSignInError: Error, Equatable, Sendable, CustomStringConvert
 public enum MastodonOAuth {
     public static let callbackScheme = "dev.mpuricelli.counterphase.mastodon"
     public static let redirectURI = "\(callbackScheme)://oauth"
-    public static let scopes = ["read:accounts", "read:follows"]
+    /// What every sign-in asks: the account, posts (threads and replies) and follows.
+    public static let scopes = ["read:accounts", "read:statuses", "read:follows"]
+    /// Added only when the reader allows replying: finding a post on their own server, and posting the reply.
+    public static let replyScopes = ["read:search", "write:statuses"]
+    /// What registrations made before 9 December 2026 cover.
+    static let legacyScopes = ["read:accounts", "read:follows"]
+
+    public static func scopes(replying: Bool) -> [String] { replying ? scopes + replyScopes : scopes }
     public static let clientName = "Counterphase"
     public static let website = "https://counterphase.app"
 
     static func url(_ instance: String, _ path: String) -> URL { URL(string: "https://\(instance)\(path)")! }
 
-    /// `POST /api/v1/apps`: registers Counterphase on `instance` for reading accounts and follows.
-    public static func registrationRequest(instance: String) -> ConnectionHTTPRequest {
+    /// `POST /api/v1/apps`: registers Counterphase on `instance` for `scopes` (reads only unless replying was allowed).
+    public static func registrationRequest(instance: String, scopes: [String] = scopes) -> ConnectionHTTPRequest {
         .form(url(instance, "/api/v1/apps"), [
             ("client_name", clientName), ("redirect_uris", redirectURI),
             ("scopes", scopes.joined(separator: " ")), ("website", website),
@@ -142,7 +162,7 @@ public enum MastodonOAuth {
     }
 
     /// `GET /oauth/authorize` with the code flow and PKCE.
-    public static func authorizeURL(instance: String, app: MastodonApp, pkce: PKCE) -> URL {
+    public static func authorizeURL(instance: String, app: MastodonApp, pkce: PKCE, scopes: [String] = scopes) -> URL {
         var c = URLComponents(url: url(instance, "/oauth/authorize"), resolvingAgainstBaseURL: false)!
         c.queryItems = [
             URLQueryItem(name: "client_id", value: app.clientID),
@@ -170,7 +190,8 @@ public enum MastodonOAuth {
     }
 
     /// `POST /oauth/token`: the code for a token. The verifier is sent too; servers before 4.3 ignore it.
-    public static func tokenRequest(instance: String, app: MastodonApp, code: String, verifier: String) -> ConnectionHTTPRequest {
+    public static func tokenRequest(instance: String, app: MastodonApp, code: String, verifier: String,
+                                    scopes: [String] = scopes) -> ConnectionHTTPRequest {
         .form(url(instance, "/oauth/token"), [
             ("grant_type", "authorization_code"), ("code", code), ("client_id", app.clientID),
             ("client_secret", app.clientSecret), ("redirect_uri", app.redirectURI), ("code_verifier", verifier),
@@ -186,6 +207,13 @@ public enum MastodonOAuth {
             throw SourceImportError.unreadable("no access token")
         }
         return token
+    }
+
+    /// The scopes the token response says were granted, when it says.
+    public static func grantedScopes(from data: Data) -> [String]? {
+        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let s = o["scope"] as? String else { return nil }
+        let list = s.split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init)
+        return list.isEmpty ? nil : list
     }
 
     /// `POST /oauth/revoke`.
@@ -270,29 +298,36 @@ public struct MastodonSignIn: Sendable {
         self.http = http; self.keychain = keychain; self.webAuth = webAuth; self.now = now
     }
 
-    /// This server's registration: from the Keychain, or registered now and kept.
-    func app(_ instance: String) async throws -> MastodonApp {
-        if let app = keychain.app(instance: instance), app.redirectURI == MastodonOAuth.redirectURI { return app }
-        let r = try await http.send(MastodonOAuth.registrationRequest(instance: instance))
+    /// This server's registration: from the Keychain when it covers `scopes`, or registered now and kept.
+    func app(_ instance: String, scopes: [String] = MastodonOAuth.scopes) async throws -> MastodonApp {
+        if let app = keychain.app(instance: instance), app.redirectURI == MastodonOAuth.redirectURI, app.covers(scopes) { return app }
+        // Registered for the reply scopes too, so allowing replies later does not register again; the sign-in still asks
+        // only for what is needed now.
+        let registered = MastodonOAuth.scopes(replying: true)
+        let r = try await http.send(MastodonOAuth.registrationRequest(instance: instance, scopes: registered))
         if r.status == 404 || r.status == 405 { throw MastodonSignInError.notMastodon(instance) }
         guard (200..<300).contains(r.status) else { throw MastodonSignInError.refused(host: instance, status: r.status) }
-        let app: MastodonApp
+        var app: MastodonApp
         do { app = try MastodonOAuth.app(from: r.data) } catch { throw MastodonSignInError.notMastodon(instance) }
+        app.scopes = registered
         try keychain.save(app, instance: instance)
         return app
     }
 
     /// Registers if needed, opens the server's sign-in page, exchanges the code and keeps the token. Returns who
     /// signed in (which may be another account than the one typed: the server decides).
-    public func signIn(_ account: MastodonAddress.Account) async throws -> MastodonConnection {
+    /// `replying` adds the reply scopes, only when the reader chose "Allow replying".
+    public func signIn(_ account: MastodonAddress.Account, replying: Bool = false) async throws -> MastodonConnection {
         guard let webAuth else { throw MastodonSignInError.unavailable }
         let instance = account.instance
-        let app = try await app(instance)
+        let scopes = MastodonOAuth.scopes(replying: replying)
+        let app = try await app(instance, scopes: scopes)
         let pkce = try MastodonOAuth.PKCE.make()
-        let callback = try await webAuth(MastodonOAuth.authorizeURL(instance: instance, app: app, pkce: pkce), MastodonOAuth.callbackScheme)
+        let callback = try await webAuth(MastodonOAuth.authorizeURL(instance: instance, app: app, pkce: pkce, scopes: scopes),
+                                         MastodonOAuth.callbackScheme)
         try Task.checkCancellation()
         let code = try MastodonOAuth.code(from: callback, state: pkce.state)
-        let r = try await http.send(MastodonOAuth.tokenRequest(instance: instance, app: app, code: code, verifier: pkce.verifier))
+        let r = try await http.send(MastodonOAuth.tokenRequest(instance: instance, app: app, code: code, verifier: pkce.verifier, scopes: scopes))
         if r.status == 401 || r.status == 400 {
             // The server no longer knows this registration (or the code went stale): register afresh next time.
             keychain.forgetApp(instance: instance)
@@ -300,9 +335,10 @@ public struct MastodonSignIn: Sendable {
         }
         guard (200..<300).contains(r.status) else { throw MastodonSignInError.refused(host: instance, status: r.status) }
         let token = try MastodonOAuth.accessToken(from: r.data)
-        let connection: MastodonConnection
+        var connection: MastodonConnection
         do {
             connection = try await verify(instance: instance, token: token)
+            connection.scopes = MastodonOAuth.grantedScopes(from: r.data) ?? scopes
         } catch {
             _ = try? await http.send(MastodonOAuth.revokeRequest(instance: instance, app: app, token: token))
             throw error
@@ -325,9 +361,29 @@ public struct MastodonSignIn: Sendable {
         do { fresh = try await verify(instance: c.instance, token: token) } catch SourceImportError.signedOut { throw SourceImportError.signedOut(c.handle) }
         fresh.imported = c.imported
         fresh.signedInAt = c.signedInAt
+        fresh.scopes = c.scopes
         let list = try await MastodonFollowing.pages(instance: c.instance, id: fresh.accountID, handle: c.handle,
                                                      followingCount: fresh.followingCount, headers: MastodonOAuth.authorised(token), http: http)
         return (fresh, list)
+    }
+
+    /// "Allow replying": signs in again as `c` asking the reply scopes too, keeps what was counted, and retires the old
+    /// token when the server signed in someone else.
+    public func allowReplying(_ c: MastodonConnection) async throws -> MastodonConnection {
+        guard let account = MastodonAddress.parse(c.handle) else { throw MastodonSignInError.mismatch }
+        let old = keychain.token(c)
+        var fresh = try await signIn(account, replying: true)
+        if fresh.handle == c.handle {
+            fresh.imported = c.imported
+            fresh.signedInAt = c.signedInAt
+            // The read-only token was replaced in the Keychain: retire it on the server too (best effort).
+            if let old, old != keychain.token(fresh), let app = keychain.app(instance: c.instance) {
+                _ = try? await http.send(MastodonOAuth.revokeRequest(instance: c.instance, app: app, token: old))
+            }
+        } else {
+            await signOut(c)
+        }
+        return fresh
     }
 
     /// Revokes the token on the server when it can (best effort), then always deletes it here.

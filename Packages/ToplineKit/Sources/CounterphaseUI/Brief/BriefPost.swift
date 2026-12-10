@@ -57,6 +57,11 @@ struct BriefMailPost: View {
                         .padding(.top, 12)
                         .padding(.leading, indent)
                 }
+                if !item.files.isEmpty {
+                    BriefAttachmentPills(model: model, msgID: item.id, files: item.files)
+                        .padding(.top, 10)
+                        .padding(.leading, indent)
+                }
                 VStack(spacing: 0) {
                     Rectangle().fill(p.line).frame(height: 1)
                     HStack(spacing: 6) {

@@ -37,10 +37,19 @@ struct BriefQuickAddButton: View {
             if !isOpen, case .added = quickAdd.phase { quickAdd.dismissAdded() }
         }
         .onChange(of: quickAdd.phase) { _, phase in
-            if case .thinking = phase, !open { open = true }
+            switch phase {
+            case .idle, .added: break
+            default: if !open { open = true }
+            }
         }
         .onChange(of: quickAdd.focusRequest) { _, _ in
             if !open { open = true }
+        }
+        .onAppear {
+            switch quickAdd.phase {
+            case .idle, .added: break
+            default: if !open { open = true }
+            }
         }
     }
 }

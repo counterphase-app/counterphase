@@ -5,7 +5,8 @@
 //
 // AT Protocol OAuth is deliberately not built. It needs a client-metadata JSON hosted at a public https address
 // (the client id is that URL), DPoP-bound tokens and a PAR request per sign-in, which buys nothing for public
-// follows. Add it when Counterphase needs something private on Bluesky: the home timeline, lists or muted accounts.
+// follows. Replying (9 December 2026) signs in with an app password instead (`BlueskySignIn`): the handle's follows
+// are still read publicly, and the session's tokens stay in the Keychain.
 //
 // Each lookup returns a `SourceImport` for the host to show in its picker; nothing is followed here. Pressing
 // "Sign in" or "Look up" is the consent (3 December 2026, Marc): no box to tick. The server's own sign-in page shows
@@ -48,7 +49,11 @@ public final class SocialSignIn {
     public internal(set) var connection: MastodonConnection?
 
     public var blueskyDraft = "" { didSet { if blueskyDraft != oldValue { if !bluesky.isWorking { bluesky = .idle } } } }
+    /// An app password, typed for one sign-in and cleared after it: never stored.
+    public var blueskyPasswordDraft = ""
     public internal(set) var bluesky: Phase = .idle
+    /// Who is signed in to Bluesky (for replying), kept in the store (no secret in it).
+    public internal(set) var blueskyConnection: BlueskyConnection?
 
     @ObservationIgnored let env: SocialSignInEnvironment
     /// Told each handle that is the owner's: the signed-in account, or a handle whose follows were read
@@ -65,9 +70,14 @@ public final class SocialSignIn {
         MastodonSignIn(http: env.http, keychain: MastodonKeychain(secrets: env.secrets), webAuth: env.webAuth, now: env.now)
     }
 
-    /// Reads the signed-in account again (another window may have signed in or out).
+    var blueskySignIn: BlueskySignIn {
+        BlueskySignIn(http: env.http, keychain: BlueskyKeychain(secrets: env.secrets), now: env.now)
+    }
+
+    /// Reads the signed-in accounts again (another window may have signed in or out).
     public func reload() {
         connection = MastodonConnection.load(from: env.store)
+        blueskyConnection = BlueskyConnection.load(from: env.store)
     }
 
     // MARK: Mastodon
@@ -163,6 +173,27 @@ public final class SocialSignIn {
         return nil
     }
 
+    /// "Allow replying": signs in again asking to find posts and write statuses. Nothing is posted until the reader
+    /// presses Send on a reply.
+    public func allowMastodonReplies() async {
+        guard let c = connection else { return }
+        mastodon = .working("Waiting for \(c.instance)…")
+        do {
+            let fresh = try await signIn.allowReplying(c)
+            connection = fresh
+            try? MastodonConnection.save(fresh, to: env.store)
+            mastodon = .idle
+        } catch is CancellationError {
+            mastodon = .idle
+        } catch let e as MastodonSignInError {
+            mastodon = .failed(e.description)
+        } catch let e as SourceImportError {
+            mastodon = .failed(e.description)
+        } catch {
+            mastodon = .failed("Could not reach \(c.instance). Try again in a moment.")
+        }
+    }
+
     /// Revokes the token on the server when it can, deletes it from the Keychain and forgets the account.
     public func signOutMastodon() async {
         guard let c = connection else { return }
@@ -209,12 +240,68 @@ public final class SocialSignIn {
         return nil
     }
 
+    public var canSignInBluesky: Bool { blueskyActor != nil && !blueskyPasswordDraft.isEmpty && !bluesky.isWorking }
+
+    /// Signs in with the handle and an app password (cleared at once), then reads who the account follows.
+    public func signInBluesky(existing: [FeedSource]? = nil) async -> SourceImport? {
+        guard let actor = blueskyActor, !actor.hasPrefix("did:") else { bluesky = .failed("Use a handle such as @name.bsky.social."); return nil }
+        let password = blueskyPasswordDraft
+        blueskyPasswordDraft = ""
+        bluesky = .working("Signing in to Bluesky…")
+        do {
+            if blueskyConnection != nil { await signOutBluesky() }
+            let c = try await blueskySignIn.signIn(handle: actor, appPassword: password)
+            blueskyConnection = c
+            try? BlueskyConnection.save(c, to: env.store)
+            learntHandle(c.at)
+            blueskyDraft = ""
+            return await readBluesky(existing: existing)
+        } catch let e as BlueskySignInError {
+            bluesky = .failed(e.description)
+        } catch let e as SourceImportError {
+            bluesky = .failed(e.description)
+        } catch {
+            bluesky = .failed("Could not reach Bluesky. Try again in a moment.")
+        }
+        return nil
+    }
+
+    /// Who the signed-in Bluesky account follows (a public list, read by its DID).
+    public func readBluesky(existing: [FeedSource]? = nil) async -> SourceImport? {
+        guard let c = blueskyConnection else { return nil }
+        bluesky = .working("Reading who \(c.at) follows…")
+        do {
+            let list = try await BlueskyFollowing.fetch(c.did, http: env.http)
+            bluesky = .idle
+            if list.isEmpty { bluesky = .failed("\(c.at) follows nobody yet."); return nil }
+            var i = SourceImport.following(list, existing: existing ?? currentFeeds(), section: .bluesky, heading: "Who \(c.at) follows")
+            i.account = c.at
+            i.source = c.at
+            return i
+        } catch let e as SourceImportError {
+            bluesky = .failed(e.description)
+        } catch {
+            bluesky = .failed("Could not reach Bluesky. Try again in a moment.")
+        }
+        return nil
+    }
+
+    public func signOutBluesky() async {
+        guard let c = blueskyConnection else { return }
+        bluesky = .working("Signing out…")
+        await blueskySignIn.signOut(c)
+        blueskyConnection = nil
+        try? BlueskyConnection.save(nil, to: env.store)
+        bluesky = .idle
+    }
+
     // MARK: After an import
 
-    /// Counts `n` follows added through the signed-in account.
+    /// Counts `n` follows added through the signed-in account (Mastodon or Bluesky, by handle).
     public func recordImported(_ n: Int, account: String?) {
         guard let account else { return }
         MastodonConnection.recordImported(n, account: account, in: env.store)
+        BlueskyConnection.recordImported(n, account: account, in: env.store)
         reload()
     }
 

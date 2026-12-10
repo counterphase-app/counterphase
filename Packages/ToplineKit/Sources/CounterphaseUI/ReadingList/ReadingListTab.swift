@@ -13,6 +13,8 @@ struct ReadingListTab: View {
     @Environment(\.apPalette) private var p
     var model: ReadingListModel
     var widths: PanelWidths
+    @State private var clampedContent: CGFloat = 1100
+    @State private var liveWidth = LiveWidthRef()
 
     /// `widths` keeps the list's dragged width (the shell's, saved across launches); previews and tests may omit it.
     init(model: ReadingListModel, widths: PanelWidths? = nil) {
@@ -24,12 +26,20 @@ struct ReadingListTab: View {
         if model.showingHighlights {
             HighlightsLibraryView(model: model.highlights, back: { model.showingHighlights = false })
         } else {
-            GeometryReader { geo in
-                ListDetailSplit(widths: widths, panel: .readingList, content: geo.size.width) {
-                    ReadingListColumn(model: model, roomy: widths.readingList >= 420)
-                } detail: {
-                    ReadingDetailPane(model: model)
-                }
+            ListDetailSplit(widths: widths, panel: .readingList, content: clampedContent, liveContent: liveWidth) {
+                ReadingListColumn(model: model, roomy: widths.readingList >= 420)
+            } detail: {
+                ReadingDetailPane(model: model)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
+                liveWidth.width = newWidth
+                let currentList = SplitLayout.listWidth(.readingList, stored: widths[.readingList], content: clampedContent)
+                let nextList = SplitLayout.listWidth(.readingList, stored: widths[.readingList], content: newWidth)
+                if abs(nextList - currentList) >= 1 { clampedContent = newWidth }
+            }
+            .onChange(of: widths.readingList) { _, _ in
+                clampedContent = liveWidth.width
             }
             .background(p.background)
         }
@@ -68,6 +78,7 @@ struct ReadingListColumn: View {
                 AskBar(model: model.assistant, tint: ReadingListTab.tint(p), field: false)
             }
             .padding(.horizontal, 14).padding(.bottom, 10)
+            .zIndex(1)      // a long request in the bar drops over the list, never under it
             .background {
                 ZStack {
                     Button("Search") { model.omni.focus() }.keyboardShortcut("f", modifiers: .command)
@@ -99,7 +110,7 @@ struct ReadingListColumn: View {
                 .frame(width: 26, height: 26)
                 .background(RoundedRectangle(cornerRadius: APRadius.icon, style: .continuous).fill(tint.opacity(p.isDark ? 0.22 : 0.14)))
             VStack(alignment: .leading, spacing: 1) {
-                Text(ReadingListCopy.title).font(APType.sectionTitle).foregroundStyle(p.ink)
+                Text(ReadingListCopy.title).font(APType.sectionTitle).foregroundStyle(p.ink).lineLimit(1)
                 Text(subtitle).font(APType.meta).foregroundStyle(p.dim).lineLimit(1)
             }
             .help("Saved from Mail and Feeds with Read later (Q). Not Later (L), which hides a mail until a time you choose.")
@@ -107,8 +118,9 @@ struct ReadingListColumn: View {
             if model.tidying {
                 HStack(spacing: 6) {
                     WorkingDots(tint: p.voice, size: 4)
-                    Text("Tidying…").font(APType.meta).foregroundStyle(p.voice)
+                    Text("Tidying…").font(APType.meta).foregroundStyle(p.voice).lineLimit(1)
                 }
+                .fixedSize()
                 .help("The assistant model is sorting your list into Top picks, Coming up and Someday")
             } else if model.canTidy {
                 FeedIconButton(symbol: "wand.and.stars", tint: p.voice,
@@ -116,11 +128,29 @@ struct ReadingListColumn: View {
                     Task { await model.tidy() }
                 }
             }
-            if model.hasDone {
-                headerButton("Clear done", help: "Removes the items marked done. Undo brings them back") { model.clearDone() }
-            }
-            if !model.items.isEmpty {
-                headerButton("Clear all…", help: "Empties the whole list after asking. Undo brings it back") { model.beginClearAll() }
+            if roomy {
+                if model.hasDone {
+                    headerButton("Clear done", help: "Removes the items marked done. Undo brings them back") { model.clearDone() }
+                }
+                if !model.items.isEmpty {
+                    headerButton("Clear all…", help: "Empties the whole list after asking. Undo brings it back") { model.beginClearAll() }
+                }
+            } else if model.hasDone || !model.items.isEmpty {
+                Menu {
+                    if model.hasDone {
+                        Button("Clear done") { model.clearDone() }
+                    }
+                    if !model.items.isEmpty {
+                        Button("Clear all…", role: .destructive) { model.beginClearAll() }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(p.dim)
+                        .frame(width: 24, height: 22)
+                        .background(Capsule().fill(p.card2)).overlay(Capsule().strokeBorder(p.line))
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .apHelp("Clear done or clear all saved items")
             }
         }
     }
@@ -142,23 +172,28 @@ struct ReadingListColumn: View {
 
     private var filters: some View {
         HStack(spacing: 6) {
-            ForEach(SavedFilter.allCases, id: \.self) { f in
-                let on = model.filter == f
-                let n = model.count(f)
-                Button { model.filter = f } label: {
-                    HStack(spacing: 5) {
-                        Text(f.title).font(.system(size: 12.5, weight: on ? .semibold : .regular))
-                        if n > 0 { Text("\(n)").font(.system(size: 11, weight: .semibold).monospacedDigit()).opacity(0.7) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(SavedFilter.allCases, id: \.self) { f in
+                        let on = model.filter == f
+                        let n = model.count(f)
+                        Button { model.filter = f } label: {
+                            HStack(spacing: 5) {
+                                Text(f.title).font(.system(size: 12.5, weight: on ? .semibold : .regular)).lineLimit(1)
+                                if n > 0 { Text("\(n)").font(.system(size: 11, weight: .semibold).monospacedDigit()).opacity(0.7).lineLimit(1) }
+                            }
+                            .fixedSize()
+                            .foregroundStyle(on ? p.ink : p.dim)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(on ? ReadingListTab.tint(p).opacity(p.isDark ? 0.24 : 0.14) : p.card2))
+                            .overlay(Capsule().strokeBorder(on ? ReadingListTab.tint(p).opacity(0.4) : p.line))
+                        }
+                        .buttonStyle(.plain)
+                        .fixedSize()
+                        .apHelp(help(f))
                     }
-                    .foregroundStyle(on ? p.ink : p.dim)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Capsule().fill(on ? ReadingListTab.tint(p).opacity(p.isDark ? 0.24 : 0.14) : p.card2))
-                    .overlay(Capsule().strokeBorder(on ? ReadingListTab.tint(p).opacity(0.4) : p.line))
                 }
-                .buttonStyle(.plain)
-                .apHelp(help(f))
             }
-            Spacer(minLength: 0)
             highlightsPill
         }
     }
@@ -366,6 +401,11 @@ struct ReadingRow: View {
                     if meta.showPlayNextTag {
                         dot
                         Text("Next").foregroundStyle(p.world).fixedSize()
+                    }
+                    if let badge = meta.sourceBadge {
+                        dot
+                        Text(badge).foregroundStyle(p.dim).fixedSize()
+                            .help("Synced with Readwise Reader")
                     }
                     dot
                     Text(meta.savedAgo).foregroundStyle(p.faint).lineLimit(1).fixedSize()
@@ -654,8 +694,9 @@ struct SavedItemReader: View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     Image(systemName: item.kind.symbol).font(.system(size: 10.5, weight: .semibold))
-                    Text(item.kind.noun)
+                    Text(item.kind.noun).lineLimit(1)
                 }
+                .fixedSize()
                 .font(APType.chip).foregroundStyle(hue.color(p))
                 .padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(hue.color(p).opacity(0.13)))
                 Text(item.source).font(APType.name).foregroundStyle(p.ink).lineLimit(1)

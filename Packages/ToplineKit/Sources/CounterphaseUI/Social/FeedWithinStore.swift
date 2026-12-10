@@ -54,13 +54,13 @@ public enum FeedWithinRun {
         public var posts: [SocialItem]
     }
 
-    /// Posts worth a verdict: new and unread, from a busy source, AI allowed, not an advert or over budget, no rule
+    /// Posts worth a verdict: new and unread, from a busy source, AI allowed and summaries on, not an advert or over budget, no rule
     /// taught on them, not yet judged; newest first, at most `perSource` a source. A source without enough examples
     /// (two read, three dismissed, with titles) gets no job: the topic cells carry it until then.
     public static func jobs(_ items: [SocialItem], signals: [FeedSignal], learning: FeedLearning, now: Date) -> [Job] {
         guard !learning.busy.isEmpty else { return [] }
         var by: [String: [SocialItem]] = [:]
-        for i in items where i.within == nil && i.taught == nil && i.aiBlocked == nil && !i.commercial && !i.overBudget
+        for i in items where i.within == nil && i.taught == nil && i.automaticAIAllowed && !i.commercial && !i.overBudget
             && i.source != .grokResearch && FeedRanking.isNew(i, now: now) && learning.isBusy(i.sourceName) {
             by[FeedLearning.fold(i.sourceName), default: []].append(i)
         }

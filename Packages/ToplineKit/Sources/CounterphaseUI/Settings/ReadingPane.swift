@@ -20,13 +20,11 @@ struct ReadingLinksCard: View {
 
     var body: some View {
         GuidedCard {
-            InfoHeading("Open links in", info: ReadingPane.info, tint: tint)
-            Picker("Open links in", selection: $opening) {
-                ForEach(LinkOpening.allCases) { Text($0.title).tag($0.rawValue) }
-            }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-            GuidedNote("⌘-click opens your default browser either way.")
+            InfoHeading("Links", info: ReadingPane.info, tint: tint)
+            GuidedSwitchRow("Open links in Counterphase",
+                            note: "Off: links open in your default browser. ⌘-click opens your default browser either way.",
+                            on: Binding(get: { opening != LinkOpening.browser.rawValue },
+                                        set: { opening = ($0 ? LinkOpening.counterphase : .browser).rawValue }))
         }
     }
 }

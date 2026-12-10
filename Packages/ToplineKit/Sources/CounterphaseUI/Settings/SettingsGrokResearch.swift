@@ -296,6 +296,7 @@ struct GrokResearchSection: View {
             if let panel {
                 GrokKeyCard(panel: panel, tint: tint)
                 GrokFavouritePeopleCard(panel: panel, tint: tint)
+                XAvatarSettingCard(tint: tint)
                 GrokAddTopicCard(panel: panel, tint: tint)
                 GrokTopicsCard(panel: panel, tint: tint)
                 GrokLimitsCard(panel: panel, tint: tint)
@@ -336,6 +337,7 @@ struct GrokKeyCard: View {
                        detail: "Nothing else: no mail, contacts or other items. Untick to stop all runs.",
                        ticked: $panel.consentTicked)
         }
+        .settingAnchor("social.grokKey")
     }
 }
 
@@ -350,15 +352,18 @@ struct GrokFavouritePeopleCard: View {
         GuidedCard {
             HStack(spacing: 8) {
                 InfoHeading("Favourite people on X",
-                            info: "Keeps a \u{201C}Favourite people on X\u{201D} feed with recent posts from the @handles in Settings → Learning & You → Favourite people, refreshed on the schedule below: one card per person, or every post as its own card. Each refresh asks Grok to search X for those accounts, 20 per call. Grok describes the posts in its own words, with replies and quotes shown in place; only posts xAI cites are kept. It is a search, not a full timeline, so some posts can be missed.",
+                            info: "Keeps a \u{201C}Favourite people on X\u{201D} feed with recent posts from your favourite people's X handles (Settings → Favourites), refreshed on the schedule below: one card per person, or every post as its own card. Each refresh asks Grok to search X for those accounts, 20 per call. Grok describes the posts in its own words, with replies and quotes shown in place; only posts xAI cites are kept. It is a search, not a full timeline, so some posts can be missed.",
                             tint: tint)
                 Spacer(minLength: 0)
-                Toggle("", isOn: Binding(get: { f.enabled }, set: { panel.setFavourites(enabled: $0) }))
-                    .toggleStyle(.switch).controlSize(.small).labelsHidden()
+                GuidedSwitch("Favourite people on X", on: Binding(get: { f.enabled }, set: { panel.setFavourites(enabled: $0) }))
                     .help(f.enabled ? "On: refreshes on its own" : "Off: the feed is removed")
             }
             if handles.isEmpty {
-                GuidedNote("No @handles yet. Add X handles (like @username) as aliases in Settings → Learning & You → Favourite people; the feed appears on its own.")
+                HStack(spacing: 6) {
+                    GuidedNote("No X handles yet. Add one to a favourite person; the feed appears on its own.")
+                    FavouritePeopleLink(title: "Open Favourites", color: tint)
+                    Spacer(minLength: 0)
+                }
             } else {
                 let preview = handles.prefix(6).map { "@" + $0 }.joined(separator: ", ") + (handles.count > 6 ? " +\(handles.count - 6) more" : "")
                 Text(preview).font(.system(size: 12.5)).foregroundStyle(p.text).lineLimit(1).truncationMode(.tail)
@@ -385,8 +390,9 @@ struct GrokFavouritePeopleCard: View {
                             .help("One card per person with Grok's summary of what they said, or every post as its own card. Switching uses the last refresh; it costs nothing.")
                         Spacer(minLength: 0)
                     }
-                    Toggle("Leave out replies", isOn: Binding(get: { f.leaveOutReplies }, set: { panel.setFavourites(leaveOutReplies: $0) }))
-                        .toggleStyle(.checkbox).font(.system(size: 12.5))
+                    GuidedSwitchRow("Leave out replies", size: 12.5,
+                                    on: Binding(get: { f.leaveOutReplies }, set: { panel.setFavourites(leaveOutReplies: $0) }))
+                        .settingAnchor("social.grokReplies")
                         .help("Only their own posts, quotes and reposts: a quieter feed, and Grok reads fewer posts, so each refresh costs a little less. Takes effect from the next refresh.")
                     Text(panel.favouritesDetail).font(.system(size: 12)).foregroundStyle(panel.favouritesFailing ? p.overdue : p.faint)
                         .lineLimit(1).truncationMode(.tail).help(panel.favouritesDetail)
@@ -399,6 +405,7 @@ struct GrokFavouritePeopleCard: View {
                     .font(.system(size: 11.5, weight: .medium)).foregroundStyle(tint)
             }
         }
+        .settingAnchor("social.grokFavourites")
     }
 }
 
@@ -447,6 +454,7 @@ struct GrokAddTopicCard: View {
                 if let why = panel.draftProblem { GuidedNote(why, color: p.overdue) }
             }
         }
+        .settingAnchor("social.grokTopic")
     }
 }
 
@@ -527,6 +535,7 @@ struct GrokLimitsCard: View {
                 Spacer(minLength: 0)
             }
         }
+        .settingAnchor("social.grokLimits")
     }
 
     private func limit(_ title: String, value: Int, range: ClosedRange<Int>, step: Int, fromFile: Bool, set: @escaping (Int) -> Void) -> some View {
@@ -545,3 +554,19 @@ struct GrokLimitsCard: View {
     }
 }
 #endif
+
+/// Opt-in X profile pictures (Social/XAvatarCache.swift): off by default; turning it off deletes those kept.
+struct XAvatarSettingCard: View {
+    @AppStorage(XAvatarSettings.key) private var on = false
+    var tint: Color
+
+    var body: some View {
+        GuidedCard {
+            InfoHeading("Profile pictures", info: XAvatarSettings.privacy + " Only the @handle is sent; no cookies.", tint: tint)
+            GuidedSwitchRow(XAvatarSettings.title, on: $on)
+            GuidedNote(XAvatarSettings.privacy)
+        }
+        .settingAnchor("social.xAvatars")
+        .onChange(of: on) { _, now in if !now { Task { await XAvatarCache.shared.clear() } } }
+    }
+}

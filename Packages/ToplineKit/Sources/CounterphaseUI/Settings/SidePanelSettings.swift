@@ -33,6 +33,7 @@ struct FocusTimerSettingsOptions: View {
                   on: $model.focusTools.dockBadge)
         }
         .padding(.leading, 28)
+        .settingAnchor("appearance.focusTimer")
     }
 
     private func labelled(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
@@ -46,7 +47,7 @@ struct FocusTimerSettingsOptions: View {
         HStack {
             Text(title).font(.system(size: 13)).foregroundStyle(p.text)
             Spacer()
-            GuidedSwitch(tint: tint, on: on).accessibilityLabel(title)
+            GuidedSwitch(title, on: on)
         }
         .apHelp(help)
     }
@@ -73,6 +74,7 @@ struct BonsaiSettingsOptions: View {
             }
         }
         .padding(.leading, 28)
+        .settingAnchor("appearance.bonsai")
     }
 }
 
@@ -90,8 +92,7 @@ struct GreetingSettingsCard: View {
                     GuidedNote("Now and then the greeting says “Keep building” or “One thing at a time” instead. Never late at night.")
                 }
                 Spacer()
-                GuidedSwitch(tint: tint, on: $model.focusTools.encouraging)
-                    .accessibilityLabel("Encouraging greetings")
+                GuidedSwitch("Encouraging greetings", on: $model.focusTools.encouraging)
             }
         }
     }

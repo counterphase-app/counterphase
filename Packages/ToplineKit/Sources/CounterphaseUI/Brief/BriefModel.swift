@@ -39,6 +39,25 @@ public final class BriefModel {
     public var caps: [String: Int] = BriefPicks.caps {
         didSet { if caps != oldValue { update(inputs) } }
     }
+    /// Calm / Balanced / Show more for the Brief (the header's menu): scales the mail, feed and reminder caps.
+    public private(set) var calmness: FeedCalmness = FeedCalmness.currentBrief
+    /// Where the Brief's calmness is remembered; tests pass their own.
+    @ObservationIgnored public var modeDefaults: UserDefaults = .standard { didSet { reloadCalmness() } }
+    /// The caps in force: `caps` as the calmness scales them.
+    public var effectiveCaps: [String: Int] { calmness.briefCaps(caps) }
+
+    public func setCalmness(_ value: FeedCalmness) {
+        FeedCalmness.save(value, forKey: FeedCalmness.briefKey, defaults: modeDefaults)
+        reloadCalmness()
+    }
+
+    /// Takes up the stored calmness; re-picks only on a change.
+    public func reloadCalmness() {
+        let next = FeedCalmness.load(forKey: FeedCalmness.briefKey, defaults: modeDefaults)
+        guard next != calmness else { return }
+        calmness = next
+        update(inputs)
+    }
     /// From your feeds (Brief/BriefFeeds.swift): the feed items worth the Brief, each with its reason. Re-picked from
     /// `feeds` when items arrive (Runtime/ItemArrivals.swift) and at every refresh of the cards.
     public private(set) var feedPicks: [BriefFeedPick] = []
@@ -53,6 +72,12 @@ public final class BriefModel {
     public let overview = BriefOverviewModel()
     /// The Refresh button was clicked and the refresh has not settled yet: the button shows working dots.
     public private(set) var isRefreshing = false
+    /// Live check from the shell: true while Mail or Feeds are syncing, so the Brief can hold its first cold load
+    /// smoothly and show the sidebar refreshing dots while waiting on upstream sources.
+    @ObservationIgnored public var sourcesSyncing: (@MainActor () -> Bool)?
+    public var isWaitingOnSources: Bool {
+        isRefreshing || overview.isWriting || (sourcesSyncing?() ?? false)
+    }
     /// The running Refresh, so tests can wait for it.
     @ObservationIgnored public private(set) var refreshing: Task<Void, Never>?
     /// The shortest time Refresh shows its dots (a calm confirmation even when nothing needs fetching), and the
@@ -86,9 +111,17 @@ public final class BriefModel {
 
     /// Where a card goes when opened. The shell sets this.
     @ObservationIgnored public var navigate: @MainActor (BriefNavigation) -> Void = { _ in }
+    /// Stored mail attachments for a message ID (local store only, cached; never fetches over the network).
+    @ObservationIgnored public var mailAttachments: @MainActor (Int64, [String]) -> [MailAttachment] = { _, files in
+        files.enumerated().map { MailAttachment(index: $0.offset, name: $0.element, type: "", size: 0, complete: false) }
+    }
+    /// Stored bytes for one mail attachment (local store only; nil if not stored or truncated).
+    @ObservationIgnored public var mailAttachmentData: @MainActor (Int64, MailAttachment) -> Data? = { _, _ in nil }
     /// Tracking's Arriving group, for the parcels day row (set by the shell; read while drawing, so it redraws).
     @ObservationIgnored public var arrivals: @MainActor () -> [TrackingCard] = { [] }
     /// R3-A: the Agents tab's model; the Brief shows only its unresolved requests (`briefItems`). Set by the shell.
+    /// Track (W): the follow-up cards at the top of To process and W on a mail card (FollowUp/FollowUpCenter.swift).
+    @ObservationIgnored public weak var followUps: FollowUpCenter?
     @ObservationIgnored public weak var agents: AgentsModel? {
         didSet { agents?.briefDismissed = { [weak self] s in self?.agentDismissed(s) } }
     }
@@ -190,6 +223,17 @@ public final class BriefModel {
     public func setEditor(_ editor: (any ItemEditing)?) { edit.editor = editor }
     /// The last action or refresh task, so tests can wait for it.
     @ObservationIgnored public internal(set) var pending: Task<Void, Never>?
+    /// Number of queued or in-flight mailbox writes started from the Brief.
+    @ObservationIgnored private var pendingMailWriteCount = 0
+
+    public var hasPendingMailWrites: Bool { pendingMailWriteCount > 0 }
+
+    public func waitForMailWrites() async {
+        while let current = pending, pendingMailWriteCount > 0 {
+            await current.value
+            if pending == current { break }
+        }
+    }
 
     enum UndoTarget { case mail, reminder, hiddenReminder, reminderLater, eventLater, feed, event, clear, dragSort, favourite, agentDismiss, personalDismiss }
 
@@ -516,7 +560,7 @@ public final class BriefModel {
                 return m.start < end ? m : nil
             })
         }
-        let next = BriefContent.compute(shown, now: nowStamp, timeZone: calendar.timeZone, caps: caps)
+        let next = BriefContent.compute(shown, now: nowStamp, timeZone: calendar.timeZone, caps: effectiveCaps)
         if next != content { content = next }
         onComposed?(content)
         repickFeeds(preservingIndex: at)
@@ -662,7 +706,8 @@ public final class BriefModel {
             return i
         }
         let next = BriefFeedPicks.pick(marked, favourites: feeds.favourites, topics: feeds.insights.topics, now: now(),
-                                       cap: min(caps["feeds"] ?? BriefFeedPicks.cap, 5), learning: feeds.learning)
+                                       cap: min(effectiveCaps["feeds"] ?? BriefFeedPicks.cap, calmness == .showMore ? 8 : 5),
+                                       learning: feeds.learning)
         if next != feedPicks { feedPicks = next }
         reconcileSelection(at: at)
         syncOverview()
@@ -850,6 +895,23 @@ public final class BriefModel {
 
     public func closeDetail() { detailID = nil }
 
+    /// "Delete from Calendar…" / "Delete from Reminders…" in a row's menus: its details open on the delete confirm,
+    /// which asks "This event" or "All future events" for a repeating event. Nothing is deleted until that is clicked.
+    func beginDelete(_ card: BriefCard) {
+        guard let subject = card.detailSubject else { return }
+        if detailID == card.id, edit.key == subject.key {
+            edit.askDelete()
+            return
+        }
+        edit.prepare(key: subject.key, mode: .confirmDelete)
+        showDetail(card.id)
+    }
+
+    /// The row menus' Delete for a card: nil without a writer, or when it is known to be read-only.
+    func deleteOffer(_ card: BriefCard) -> ItemEditSession.DeleteOffer? {
+        card.detailSubject.flatMap { edit.deleteOffer(key: $0.key) }
+    }
+
     /// Space: the selected reminder's or event's details, or closes them.
     public func toggleDetail() {
         if detailID != nil { detailID = nil } else if let id = selectedID { showDetail(id) }
@@ -918,6 +980,7 @@ public final class BriefModel {
     /// Runs a mail action on a mail card (the selected one by default). Pin toggles on the mail's state.
     /// Reply opens the mail in Mail's reader with the reply box, where it is written, then sent or saved to Drafts.
     public func perform(_ requested: MailAction, on target: MailItem? = nil) {
+        followUps?.dismissNotice()      // a newer action owns Z, not an older Track toast
         guard let item = target ?? selected?.mail else { return }
         if let card = cards.first(where: { $0.mail?.id == item.id }) { selectedID = card.id }
         let action: MailAction = switch requested {
@@ -938,7 +1001,9 @@ public final class BriefModel {
         if shows { overlay.add(change, to: item.id) }
         let actions = mailActions, overlay = overlay
         let previous = pending
+        pendingMailWriteCount += 1
         pending = Task { [weak self] in
+            defer { self?.pendingMailWriteCount = max(0, (self?.pendingMailWriteCount ?? 1) - 1) }
             await previous?.value
             do {
                 let outcome = try await actions.perform(action, on: item)
@@ -1320,6 +1385,7 @@ public final class BriefModel {
         case .char("p") where feedPick.flatMap({ PodcastEpisodeRef.feed($0.item) }) != nil && podcast != nil:
             if let pick = feedPick { togglePodcast(pick) }
         case .char("l") where card?.mail != nil: beginLater()
+        case .char("w") where card?.mail != nil && followUps != nil: followUps?.begin(for: card!.mail!)
         case .char("x") where card?.reminder != nil: complete()
         case .char("l") where card?.reminder != nil && reminderLater != nil: beginReminderLater()
         case .char("l") where card?.event != nil && eventLater?.editor != nil: beginEventLater()

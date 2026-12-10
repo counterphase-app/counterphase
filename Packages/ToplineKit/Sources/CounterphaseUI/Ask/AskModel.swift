@@ -72,6 +72,11 @@ public struct AskServices {
     /// question (`pending`). Opens New message with the forward filled in; never sends.
     public var forward: (@MainActor (_ text: String, _ request: AskForward.Request?, _ pending: AskForwardPending?,
                                      _ context: AskForwardContext) async -> AskForwardStep)?
+    /// A brain-dump ("dentist Thursday at 3, lunch with Sam on Friday, remind me to…", OmnibarDumpGate): opens the
+    /// one review sheet, which reads it into events and reminders (Upcoming/AgendaReviewModel.swift). `fallback` gets
+    /// the words back when nothing in them was an event or a reminder, to ask as a question. Returns false when no
+    /// sheet is set up here, so the words take today's route.
+    public var brainDump: (@MainActor (_ text: String, _ fallback: @escaping @MainActor (String) -> Void) -> Bool)?
 
     public init(retrieve: (@MainActor (String) -> [AskItem])? = nil,
                 retrieveMore: (@MainActor (String, [AskItem]) async -> [AskItem])? = nil,
@@ -134,6 +139,8 @@ public final class AskModel {
     @ObservationIgnored public var now: @MainActor () -> Date = { Date() }
     @ObservationIgnored public var calendar: Calendar = .current
     @ObservationIgnored private var inFlight: Task<Void, Never>?
+    /// The next question skips the brain-dump gate (`askAsQuestion`).
+    @ObservationIgnored private var bypassDump = false
     /// The reader item the current answer (or the question being answered) is about, when it was asked with
     /// "This mail" on. Opening a different item forgets that answer (`openItemChanged(to:)`).
     @ObservationIgnored public private(set) var resultOpenItemID: String?
@@ -149,6 +156,12 @@ public final class AskModel {
     public internal(set) var actions: [AskAction] = []
     /// The proposing call is running (small dots where the pills will be).
     public internal(set) var proposingActions = false
+    /// A dump's card (Ask/OmnibarActionEngine.swift): one row per kind, each waiting for its own click.
+    public internal(set) var plan: OmnibarPlanModel?
+    /// Once-a-session quiet hint when an on-device router could not read a request and fell back to Ask.
+    public internal(set) var routerHint: String?
+    /// Reads a dump into that card; nil keeps today's routes for every request.
+    @ObservationIgnored public var catalogEngine: OmnibarActionEngine?
     @ObservationIgnored var actionsTask: Task<Void, Never>?
     @ObservationIgnored var actionsGeneration = 0
 
@@ -161,14 +174,28 @@ public final class AskModel {
     public var pendingReply: PendingReply?
     /// Non-nil while Ask waits for which email to forward, or who to (Ask/AskForwardShell.swift).
     public var pendingForward: AskForwardPending?
+    /// One bounded clarifying question from the Omnibar router (Omnibar v3); answering re-runs the router with the original words.
+    public struct PendingClarify: Equatable, Sendable {
+        public var original: String
+        public var turns: [OmnibarClarifyTurn]
+        public var question: String
+        public var options: [String]
+        public init(original: String, turns: [OmnibarClarifyTurn] = [], question: String, options: [String] = []) {
+            self.original = original; self.turns = turns; self.question = question; self.options = options
+        }
+    }
+    /// Non-nil while the Omnibar waits for an answer to a bounded `clarify` question.
+    public internal(set) var pendingClarify: PendingClarify?
+    /// Clicks a quick-reply clarify chip: re-runs the router with the original words and this answer.
+    public func answerClarify(_ option: String) async { await ask(option) }
     /// Ask asked something ("Which recipient did you mean…?") and the next words are the answer, not a search.
-    public var awaitingReply: Bool { pendingEmail != nil || pendingReply != nil || pendingForward != nil }
+    public var awaitingReply: Bool { pendingEmail != nil || pendingReply != nil || pendingForward != nil || pendingClarify != nil }
     /// Bumped by ⌘K on the Brief: the field takes the keyboard.
     public private(set) var focusRequest = 0
     public func focus() { focusRequest += 1 }
     /// Bumped each time a request went to the quick-add card ("remind me to…"), so a page whose card is not on
     /// screen (Mail, Feeds, the Reading list) shows it on its bar (Ask/OmnibarView.swift).
-    public private(set) var quickAddRequest = 0
+    public internal(set) var quickAddRequest = 0
 
     /// "Which email from Priya do you want to reply to?": the person and the emails listed, in order.
     public struct PendingReply: Equatable, Sendable {
@@ -180,7 +207,7 @@ public final class AskModel {
     public init(scope: AskScope) { self.scope = scope }
 
     public var isWorking: Bool { if case .working = state { true } else { false } }
-    public var hasResult: Bool { state != .idle || x != nil }
+    public var hasResult: Bool { state != .idle || x != nil || plan != nil || pendingClarify != nil }
     /// X via Grok is set up, so the answer offers "Search X via Grok".
     public internal(set) var canSearchX = false
     /// An X search is running.
@@ -253,12 +280,13 @@ public final class AskModel {
         if pendingEmail != nil { return "Reply to finish your email…" }
         if pendingReply != nil { return "Pick 1, 2… or a word from the subject…" }
         if pendingForward != nil { return "Reply to finish forwarding…" }
+        if pendingClarify != nil { return "Answer to continue…" }
         return previousTurn != nil ? "Ask a follow-up…" : scope.title
     }
 
     /// The current rotating placeholder example for this scope (hidden while asking a follow-up, composing an email, or focused on the open item).
     public var placeholderExample: String? {
-        guard previousTurn == nil, pendingEmail == nil, pendingReply == nil, pendingForward == nil, !(focusOpenItem && openReaderItem != nil), !scope.examples.isEmpty else { return nil }
+        guard previousTurn == nil, pendingEmail == nil, pendingReply == nil, pendingForward == nil, pendingClarify == nil, !(focusOpenItem && openReaderItem != nil), !scope.examples.isEmpty else { return nil }
         return scope.examples[exampleIndex % scope.examples.count]
     }
 
@@ -298,6 +326,12 @@ public final class AskModel {
         return byID[cited[n - 1]]
     }
 
+    /// Asks the words as a question, past the brain-dump gate (a dump that held no event or reminder after all).
+    public func askAsQuestion(_ text: String) {
+        bypassDump = true
+        submit(text)
+    }
+
     /// Submits a question from a view action (cancelling any previous in-flight run).
     public func submit(_ text: String? = nil) {
         inFlight?.cancel()
@@ -310,12 +344,18 @@ public final class AskModel {
     /// Asks `question` (the field's text when nil). The answer replaces the last; keeps the single previous turn in
     /// memory while open so follow-ups work without becoming a chat transcript.
     public func ask(_ text: String? = nil) async {
-        let q = (text ?? question).trimmingCharacters(in: .whitespacesAndNewlines)
+        var q = (text ?? question).trimmingCharacters(in: .whitespacesAndNewlines)
+        let readsDump = !bypassDump
+        bypassDump = false
         guard !q.isEmpty, !isWorking else { return }
+        let pendingClarification = pendingClarify
+        pendingClarify = nil
         generation += 1
         let gen = generation
         resetActions()
         resetTeach()
+        plan = nil
+        routerHint = nil
         question = ""
         x = nil
         lastQuestion = q
@@ -329,39 +369,108 @@ public final class AskModel {
         var found: [AskItem]
         let people = focusedReader ? [] : (services.people?() ?? [])
 
-        // "remember that mum is priya@example.test", "always use … for mum": saved at once, with Undo (8 December 2026).
-        if !focusedReader, pendingEmail == nil, pendingReply == nil, pendingForward == nil, let remember = services.remember,
-           let fact = AskMemory.teaching(q) {
-            await rememberDirect(fact, remember: remember, generation: gen)
-            return
-        }
-        // The answer to "Which email do you want to forward to Sam?" or "Who would you like to forward it to?".
-        if let pending = pendingForward, let forward = services.forward {
-            let step = await forward(q, nil, pending, forwardContext(readerItem: readerItem, prior: prior))
-            if applyForward(step) { return }
-            guard gen == generation, !Task.isCancelled else { return }
-        }
-        // "forward this to Sam", "forward the invoice email to Priya saying please pay": also with "This mail" on,
-        // where "this" is the open mail. Opens New message; never sends.
-        if pendingEmail == nil, pendingReply == nil, let forward = services.forward, let request = AskForward.intent(q) {
-            services.signal?(.emailDraft)
-            let step = await forward(q, request, nil, forwardContext(readerItem: readerItem, prior: prior))
-            if applyForward(step) { return }
-            guard gen == generation, !Task.isCancelled else { return }
-        }
-        // The answer to "Which email from Priya do you want to reply to?".
-        if pendingReply != nil, let replyTo = services.replyTo {
-            if await replyTo(q, nil) { return }
-            pendingReply = nil
-            guard gen == generation, !Task.isCancelled else { return }
-        }
-        // "reply to Priya": their recent emails, Matters now first; one opens Reply, several ask which.
-        if !focusedReader, pendingEmail == nil, let replyTo = services.replyTo, let person = AskReplyPicker.intent(q) {
-            if await replyTo(q, person) {
-                services.signal?(.reply)
+        // Answer to a bounded clarify question (Omnibar v3): runs first so a one-word reply ("Friday") never goes
+        // straight to Ask Q&A or local readers. "never mind" / "cancel" drops it with zero model calls.
+        var skipRouting = false
+        if let pending = pendingClarification {
+            if Self.isClarifyCancel(q) {
+                state = .idle
                 return
             }
+            if await routeClarifyReply(pending, answer: q, generation: gen) { return }
             guard gen == generation, !Task.isCancelled else { return }
+            q = pending.original + " " + q
+            lastQuestion = q
+            skipRouting = true
+        }
+
+        if !skipRouting {
+            // "remember that mum is priya@example.test", "always use … for mum": saved at once, with Undo (8 December 2026).
+            if !focusedReader, pendingEmail == nil, pendingReply == nil, pendingForward == nil, let remember = services.remember,
+               let fact = AskMemory.teaching(q) {
+                await rememberDirect(fact, remember: remember, generation: gen)
+                return
+            }
+            // The answer to "Which email do you want to forward to Sam?" or "Who would you like to forward it to?".
+            if let pending = pendingForward, let forward = services.forward {
+                let step = await forward(q, nil, pending, forwardContext(readerItem: readerItem, prior: prior))
+                if applyForward(step) { return }
+                guard gen == generation, !Task.isCancelled else { return }
+            }
+            // "forward this to Sam", "forward the invoice email to Priya saying please pay": also with "This mail" on,
+            // where "this" is the open mail. Opens New message; never sends.
+            if pendingEmail == nil, pendingReply == nil, let forward = services.forward, let request = AskForward.intent(q) {
+                services.signal?(.emailDraft)
+                let step = await forward(q, request, nil, forwardContext(readerItem: readerItem, prior: prior))
+                if applyForward(step) { return }
+                guard gen == generation, !Task.isCancelled else { return }
+            }
+            // The answer to "Which email from Priya do you want to reply to?".
+            if pendingReply != nil, let replyTo = services.replyTo {
+                if await replyTo(q, nil) { return }
+                pendingReply = nil
+                guard gen == generation, !Task.isCancelled else { return }
+            }
+            // Follow-up answer to a pending new-email compose question ("what would you like to say to Sam?").
+            if !focusedReader, pendingEmail != nil, let compose = services.composeEmail {
+                await compose(q, nil)
+                return
+            }
+            // "reply to Priya": their recent emails, Matters now first; one opens Reply, several ask which.
+            if !focusedReader, pendingEmail == nil, let replyTo = services.replyTo, let person = AskReplyPicker.intent(q) {
+                if await replyTo(q, person) {
+                    services.signal?(.reply)
+                    return
+                }
+                guard gen == generation, !Task.isCancelled else { return }
+            }
+
+            // Exact single-clause local readers ("remind me to…", "email Priya about…") take their fast path unchanged.
+            // Multi-clause dumps ("remind me to… and write to Priya…") bypass this so the model router reads every clause.
+            // Note: an explicit email compose ("send an email to my mum with subject hi and message…") often contains
+            // "and" inside the message itself, so let `directEmail` run whenever `OmnibarDumpGate` isn't a multi-item dump.
+            let isDump = OmnibarDumpGate.read(q) != nil
+            let singleClause = OmnibarActionCatalog.clauses(q).count == 1 && !isDump
+            if !focusedReader, pendingEmail == nil, pendingReply == nil, pendingForward == nil {
+                if singleClause, let quick = services.quickAdd?(),
+                   let mode = AskActionValidator.directQuickAdd(q, hasPrior: prior != nil) {
+                    state = .idle
+                    services.signal?(.reminderEvent)
+                    quickAddRequest += 1
+                    switch mode {
+                    case .submit:
+                        quick.text = q
+                        quick.submit()
+                    case .openField:
+                        quick.text = ""
+                        quick.focus()
+                    }
+                    return
+                }
+                if !isDump, let compose = services.composeEmail,
+                   let emailMode = AskActionValidator.directEmail(q, hasPrior: prior != nil) {
+                    services.signal?(.emailDraft)
+                    await compose(q, emailMode)
+                    return
+                }
+            }
+
+            // Model-first Omnibar router (or local readers when no model / Apple Intelligence): one card, review sheet,
+            // quick-add card, clarify card, refusal, or clean fall-through to Ask Q&A.
+            if !focusedReader, pendingEmail == nil, pendingReply == nil, pendingForward == nil,
+               await routeCatalog(q, readsDump: readsDump, generation: gen) { return }
+            guard gen == generation, !Task.isCancelled else { return }
+
+            // Bare AskModel fallback when no catalogEngine is wired: keep brain-dump routing working.
+            if catalogEngine == nil, readsDump, !focusedReader, pendingEmail == nil, pendingReply == nil, pendingForward == nil,
+               let dump = services.brainDump, OmnibarDumpGate.read(q) != nil,
+               dump(q, { [weak self] words in self?.askAsQuestion(words) }) {
+                items = []
+                previousTurn = nil
+                state = .idle
+                services.signal?(.reminderEvent)
+                return
+            }
         }
 
         // The person asked about has items here that the reader keeps from AI: say so, never answer from others.
@@ -377,37 +486,6 @@ public final class AskModel {
         if focusedReader, let open = readerItem {
             found = [open]
         } else {
-            // Follow-up answer to a pending new-email compose question ("what would you like to say to Sam?").
-            if pendingEmail != nil, let compose = services.composeEmail {
-                await compose(q, nil)
-                return
-            }
-            // Direct natural-language reminder/event creation in Brief, Agenda, or Mail Ask ("remind me to…", "add event…")
-            // hands straight to QuickAdd rather than round-tripping through Ask.
-            if let quick = services.quickAdd?(),
-               let mode = AskActionValidator.directQuickAdd(q, hasPrior: prior != nil) {
-                state = .idle
-                services.signal?(.reminderEvent)
-                quickAddRequest += 1
-                switch mode {
-                case .submit:
-                    quick.text = q
-                    quick.submit()
-                case .openField:
-                    quick.text = ""
-                    quick.focus()
-                }
-                return
-            }
-            // Direct new-email composition ("write an email", "write an email to Sam", "email Priya about…")
-            // resolves any named recipient locally, asks natural follow-ups if recipient or topic is missing,
-            // detects the usual language with that person, drafts Subject + Body, and opens New message.
-            if let compose = services.composeEmail,
-               let emailMode = AskActionValidator.directEmail(q, hasPrior: prior != nil) {
-                services.signal?(.emailDraft)
-                await compose(q, emailMode)
-                return
-            }
             // A remembered alias ("mum") reads as the person it stands for, for finding their items.
             let lookup = services.recall?(q) ?? q
             found = services.retrieve?(lookup) ?? []
@@ -601,8 +679,11 @@ public final class AskModel {
         pendingEmail = nil
         pendingReply = nil
         pendingForward = nil
+        pendingClarify = nil
         resetActions()
         resetTeach()
+        plan = nil
+        routerHint = nil
         inFlight?.cancel()
         inFlight = nil
         state = .idle
@@ -613,6 +694,11 @@ public final class AskModel {
         resultOpenItemID = nil
         notFoundPerson = nil
         askedAboutPerson = false
+    }
+
+    static func isClarifyCancel(_ s: String) -> Bool {
+        let clean = s.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?")))
+        return clean.range(of: #"^(?:cancel|never\s+mind|nvm|stop)$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     static func words(_ error: any Error) -> String { AskEngine.describe(error) }

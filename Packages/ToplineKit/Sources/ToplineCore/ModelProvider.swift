@@ -28,13 +28,43 @@ public struct ProviderCapabilities: Sendable, Hashable {
     }
 }
 
+/// An image sent with a message (vision input). Kept in memory only; callers never write it to disk.
+public struct ImageAttachment: Codable, Hashable, Sendable {
+    /// `image/jpeg` or `image/png`.
+    public var mediaType: String
+    public var data: Data
+    public init(mediaType: String, data: Data) {
+        self.mediaType = mediaType
+        self.data = data
+    }
+}
+
 public struct ChatMessage: Codable, Hashable, Sendable {
     public enum Role: String, Codable, Sendable { case user, assistant }
     public var role: Role
     public var text: String
-    public init(_ role: Role, _ text: String) {
+    /// Images sent before the text (vision). Empty for ordinary text messages; providers send plain text then.
+    public var images: [ImageAttachment]
+    public init(_ role: Role, _ text: String, images: [ImageAttachment] = []) {
         self.role = role
         self.text = text
+        self.images = images
+    }
+
+    private enum CodingKeys: String, CodingKey { case role, text, images }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decode(Role.self, forKey: .role)
+        text = try c.decode(String.self, forKey: .text)
+        images = try c.decodeIfPresent([ImageAttachment].self, forKey: .images) ?? []
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(role, forKey: .role)
+        try c.encode(text, forKey: .text)
+        if !images.isEmpty { try c.encode(images, forKey: .images) }
     }
 }
 

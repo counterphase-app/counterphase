@@ -133,7 +133,7 @@ public struct OpenAICompatibleProvider: ModelProvider {
     func chatBody(_ request: ModelRequest, stream: Bool) throws -> [String: Any] {
         var messages: [[String: Any]] = []
         if let system = request.system { messages.append(["role": "system", "content": system]) }
-        messages += request.messages.map { ["role": $0.role.rawValue, "content": $0.text] }
+        messages += request.messages.map(Self.message)
         var body: [String: Any] = [
             "model": request.model ?? configuration.models[request.tier] ?? "",
             "messages": messages,
@@ -150,6 +150,17 @@ public struct OpenAICompatibleProvider: ModelProvider {
             ]
         }
         return body
+    }
+
+    /// A text message as a string; with images, content parts with data URLs (Chat Completions vision, which
+    /// Google's, OpenRouter's, xAI's and local vision servers accept too).
+    static func message(_ m: ChatMessage) -> [String: Any] {
+        guard !m.images.isEmpty else { return ["role": m.role.rawValue, "content": m.text] }
+        var parts: [[String: Any]] = [["type": "text", "text": m.text]]
+        parts += m.images.map {
+            ["type": "image_url", "image_url": ["url": "data:\($0.mediaType);base64,\($0.data.base64EncodedString())"]]
+        }
+        return ["role": m.role.rawValue, "content": parts]
     }
 
     private func send(path: String, body: [String: Any]) async throws -> (Data, URLResponse) {

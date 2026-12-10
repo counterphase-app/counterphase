@@ -1,6 +1,6 @@
 // What happens in the air around the bonsai, and when. Rare and gentle: time is cut into five-minute slots and each
-// holds at most one small event of a few seconds (a leaf falling, a butterfly or a bee, a firefly at night, a passing
-// shower, a snow flurry, a glint of sun, a drift of mist, a gust). Which it is follows the hour, the season and the
+// holds at most one small event of a few seconds (a leaf falling, a butterfly or a bee, a firefly at night or on a
+// warm summer dusk, a small bird perching, a passing shower, a snow flurry, a glint of sun, a drift of mist, a gust). Which it is follows the hour, the season and the
 // real weather the Brief already has for its weather chip; nothing here asks the network for anything.
 //
 // It is all a pure function of the clock, so there is no state to keep and nothing to schedule: the view asks "is
@@ -80,6 +80,8 @@ public enum BonsaiEventKind: String, Sendable, Hashable, CaseIterable {
     case mist
     /// The tree leans over for a moment; a leaf may go with it.
     case gust
+    /// A small bird flies in, perches on the foliage for a few seconds, and is off.
+    case bird
 
     /// Seconds from start to finish.
     public var length: TimeInterval {
@@ -93,6 +95,7 @@ public enum BonsaiEventKind: String, Sendable, Hashable, CaseIterable {
         case .glint: 5
         case .mist: 18
         case .gust: 6
+        case .bird: 10
         }
     }
 }
@@ -158,9 +161,11 @@ public enum BonsaiEvents {
         public var year: Double
         /// Nil: no reading, so fair weather.
         public var weather: BonsaiWeather?
+        /// After midday: tells dusk from dawn, which have the same light.
+        public var evening: Bool
 
-        public init(style: BonsaiStyle, day: Double = 1, year: Double = 0.45, weather: BonsaiWeather? = nil) {
-            self.style = style; self.day = day; self.year = year; self.weather = weather
+        public init(style: BonsaiStyle, day: Double = 1, year: Double = 0.45, weather: BonsaiWeather? = nil, evening: Bool = false) {
+            self.style = style; self.day = day; self.year = year; self.weather = weather; self.evening = evening
         }
     }
 
@@ -190,7 +195,11 @@ public enum BonsaiEvents {
         let visitors = daytime && !falls && sky != .mist ? warm * (1 - 0.8 * wind) : 0
         w[.butterfly] = 2.5 * visitors
         w[.bee] = 2 * visitors * (s.style == .cherry ? 1 + BonsaiYear.blossom(s.year) : 1)
-        w[.firefly] = night && !falls ? 3 : 0
+        // Fireflies at night, and on a warm summer dusk (never at dawn).
+        let dusk = s.evening && !night && !daytime && warm > 0.3
+        w[.firefly] = falls ? 0 : night ? 3 : dusk ? 2.5 * warm : 0
+        // A small bird by day, in dry and fairly still air: in spring and summer, or on a clear winter's day.
+        w[.bird] = daytime && !falls && sky != .mist && wind < 0.6 && (warm > 0.2 || sky == .clear) ? 1.2 * (1 - wind) : 0
         w[.shower] = sky == .drizzle || sky == .rain ? 4 : 0
         w[.flurry] = sky == .snow ? 4 : 0
         // The sun catches it on a clear day (and when there is no reading at all, a little).
@@ -225,7 +234,8 @@ public enum BonsaiEvents {
     /// The setting for a slot: the light and the season at its start.
     public static func setting(slot: Int, style: BonsaiStyle, weather: BonsaiWeather?, calendar: Calendar) -> Setting {
         let start = Date(timeIntervalSinceReferenceDate: Double(slot) * self.slot)
-        return Setting(style: style, day: BonsaiLight.at(start, calendar: calendar).day, year: BonsaiYear.phase(start, calendar: calendar), weather: weather)
+        let light = BonsaiLight.at(start, calendar: calendar)
+        return Setting(style: style, day: light.day, year: BonsaiYear.phase(start, calendar: calendar), weather: weather, evening: light.sun > 0)
     }
 
     /// Looks up the slot's event, remembering the last answer: the breeze asks six times a second and the answer
@@ -260,7 +270,8 @@ public enum BonsaiEvents {
     }
 }
 
-/// The moments the picture is looked at again, from `start` on: six a second for the breeze, twenty a second while
+/// The moments the picture is looked at again, from `start` on: six a second for the breeze, twenty-four while it
+/// rains, snows or blows (BonsaiAtmosphere), twenty a second while
 /// something is in the air (mist excepted: it is slow enough for six), thirty for a drink, and only each ten-minute mark when it is held still (Reduce Motion,
 /// Low Power Mode, a window that is not the active one, off screen). The view's timeline runs on these.
 public struct BonsaiTicks: Sequence, IteratorProtocol, Sendable {
@@ -281,7 +292,7 @@ public struct BonsaiTicks: Sequence, IteratorProtocol, Sendable {
     public mutating func next() -> Date? {
         let tick = date
         let event = BonsaiMotion.sways(conditions) ? lookup.air(at: tick, style: style, weather: weather, calendar: calendar)?.kind : nil
-        date = BonsaiMotion.next(after: tick, conditions, pouring: pouring, event: event)
+        date = BonsaiMotion.next(after: tick, conditions, pouring: pouring, event: event, weather: weather)
         return tick
     }
 }

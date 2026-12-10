@@ -23,6 +23,8 @@ extension CounterphaseRuntime {
             f = FeedFavouriteEdits.apply(f, match: match, name: name, on: on)
             try? FavouritePreferences.save(f, to: store)
         }
+        social.saveSummaryExclusions = { try? SummaryExclusionsStore.save($0, to: store) }
+        social.loadSummaryExclusions = { SummaryExclusionsStore.load(from: store) }
         social.articleHTML = { id in (try? FeedStore(store.db).html(id)) ?? nil }
         social.articleHTMLReader = { id in (try? FeedStore(store.db).html(id)) ?? nil }
         social.archive = { ids, on in
@@ -59,7 +61,10 @@ extension CounterphaseRuntime {
         social.gists = { batch in
             guard MLXGate.allowsBackgroundWork, let model = (try? deps.summaries(store)) ?? nil else { return [:] }
             let context = ProfilePreferences.load(from: store)
-            return await Task.detached { await SocialGists.write(store: store, model: model, context: context, now: now(), items: batch) }.value
+            let owner = OwnerProfile.load(from: store)?.name
+            return await Task.detached {
+                await SocialGists.write(store: store, model: model, context: context, now: now(), items: batch, owner: owner)
+            }.value
         }
     }
 

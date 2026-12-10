@@ -56,6 +56,25 @@ struct BriefFavouritesSection: View {
             InfoHover(text: fav.gistsOnly ? BriefFavouritesModel.gistsHelp : BriefFavouritesModel.help)
                 .opacity(hovering || fav.gistsOnly ? 1 : 0)
             Spacer(minLength: 8)
+            if let open = model.openSettings {
+                // + adds a favourite person; Manage opens Settings → Favourites (9 December 2026).
+                HStack(spacing: 2) {
+                    Button { FavouritesIntent.shared.request(.add); open(.favourites) } label: {
+                        Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).foregroundStyle(amber)
+                            .frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .apHelp("Add a favourite person")
+                    .accessibilityLabel(Text("Add a favourite person"))
+                    Button("Manage") { open(.favourites) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(amber)
+                        .padding(.horizontal, 6).padding(.vertical, 4)
+                        .apHelp("Open Settings → Favourites. Follow brings it in; Favourite ★ puts it first.")
+                }
+                .opacity(hovering ? 1 : 0)
+                .allowsHitTesting(hovering)
+            }
             if fav.isWorking && count > 0 {
                 HStack(spacing: 6) {
                     WorkingDots(tint: p.voice, size: 4.5)
@@ -178,6 +197,12 @@ struct BriefFavouriteRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    if !expanded,
+                       let attached = group.items.first(where: { $0.mailID != nil && !$0.files.isEmpty }),
+                       let mailID = attached.mailID {
+                        BriefAttachmentPills(model: model, msgID: mailID, files: attached.files, compact: true)
+                            .padding(.top, 2)
+                    }
                 }
             }
             .padding(.vertical, 12).padding(.horizontal, 15)
@@ -270,6 +295,10 @@ struct BriefFavouriteItemRow: View {
             }
             if let point, !point.isEmpty {
                 Text(point).font(.system(size: 13)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
+            }
+            if let mailID = item.mailID, !item.files.isEmpty {
+                BriefAttachmentPills(model: model, msgID: mailID, files: item.files, compact: true)
+                    .padding(.top, 1)
             }
             HStack(spacing: 6) {
                 PillButton("Archive", symbol: "archivebox", compact: true,

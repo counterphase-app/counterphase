@@ -112,8 +112,8 @@ struct VoiceDictationSettingsCard: View {
                 Spacer(minLength: 8)
                 InstantSavedBadge(visible: savedBadge)
             }
-            Toggle("Show the microphone in Ask, search, agents and Mail", isOn: $showButton)
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Show the microphone in Ask, search, agents and Mail", on: $showButton)
+                .settingAnchor("models.dictationMic")
             Divider()
             Text("Speech to text").font(.system(size: 13, weight: .medium)).foregroundStyle(p.text)
             Picker("Speech to text", selection: $engine) {
@@ -134,11 +134,11 @@ struct VoiceDictationSettingsCard: View {
                 Spacer(minLength: 0)
             }
             Divider()
-            Toggle("Clean up filler words (“um”, “eh”, pauses)", isOn: $cleanup)
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Clean up filler words (“um”, “eh”, pauses)", on: $cleanup)
+                .settingAnchor("models.dictationCleanup")
                 .help("Takes out hesitations and accidental repeats (“I I want”) and tidies the punctuation, on this Mac, as the words go in.")
-            Toggle("Polish dictated emails with your assistant model", isOn: $polishEmails)
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Polish dictated emails with your assistant model", on: $polishEmails)
+                .settingAnchor("models.dictationPolish")
             GuidedNote("Mail replies and new messages only. Your assistant model fixes punctuation and grammar in your own words. It gets the text, never the audio; with a hosted model that text leaves this Mac, as drafts do.")
         }
         .onChange(of: showButton) { flashSaved() }

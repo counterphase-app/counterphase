@@ -100,16 +100,17 @@ struct GeneralPane: View {
 
     var body: some View {
         GuidedTitle(symbol: "gearshape", title: "General",
-                    subtitle: "Updates, how links open, and the version of \(Brand.name) on this Mac.", tint: tint)
+                    subtitle: "Updates, how links open, and the version of \(Brand.name) on this Mac.", tint: tint).settingAnchor("pane.general")
         if let updates = model.services.updates {
-            UpdatesCard(updates: updates, tint: tint, now: model.services.now)
+            UpdatesCard(updates: updates, tint: tint, now: model.services.now).settingAnchor("general.updates")
         } else {
             GuidedCard {
                 InfoHeading("Updates", info: "Release builds look for a new version once a day and ask before installing, unless you let them install by themselves.", tint: tint)
                 GuidedNote(model.services.updatesOffReason)
             }
+            .settingAnchor("general.updates")
         }
-        ReadingLinksCard(tint: tint)
+        ReadingLinksCard(tint: tint).settingAnchor("general.openLinks")
         AboutCard(tint: tint, report: model.services.reportProblem) { report = $0 }
             .reportProblemSheet($report)
     }
@@ -130,6 +131,7 @@ private struct AboutCard: View {
             HStack(spacing: 12) {
                 QuietButton(title: "Report a Problem…", color: tint) { if let m = report() { open(m) } }
                     .help("Write to the person who makes \(Brand.name). You see exactly what is sent; diagnostics are off unless you turn them on. Also in the Help menu.")
+                    .settingAnchor("general.reportProblem")
                 Spacer(minLength: 0)
                 Button { SafeOpen.open(BetaNotice.supportURL, provenance: .appBuilt) } label: {
                     HStack(spacing: 4) {
@@ -156,6 +158,7 @@ private struct AboutCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Built by Marc Puricelli with Claude, Antigravity, and Codex")
         }
+        .settingAnchor("general.about")
     }
 }
 
@@ -216,13 +219,14 @@ private struct UpdatesCard: View {
     var body: some View {
         GuidedCard {
             InfoHeading("Updates", info: "\(Brand.name) looks for a new version once a day, from its own website. Each update is signed, and checked against that signature before it is installed.", tint: tint)
-            Toggle("Check for updates automatically",
-                   isOn: Binding(get: { updates.checksAutomatically }, set: { updates.setChecksAutomatically($0) }))
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Check for updates automatically",
+                            on: Binding(get: { updates.checksAutomatically }, set: { updates.setChecksAutomatically($0) }))
+                .settingAnchor("general.checkUpdates")
                 .help("Once a day. Off: only when you choose Check for Updates.")
-            Toggle("Download and install automatically",
-                   isOn: Binding(get: { updates.downloadsAutomatically }, set: { updates.setDownloadsAutomatically($0) }))
-                .toggleStyle(.checkbox).font(.system(size: 13))
+            GuidedSwitchRow("Download and install automatically",
+                            on: Binding(get: { updates.downloadsAutomatically }, set: { updates.setDownloadsAutomatically($0) }))
+                .padding(.leading, 18)
+                .settingAnchor("general.installUpdates")
                 .disabled(!updates.checksAutomatically)
                 .help("New versions download in the background and install when you quit. Off: \(Brand.name) asks first.")
             HStack(spacing: 12) {

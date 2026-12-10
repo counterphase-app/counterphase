@@ -109,6 +109,9 @@ private let wednesday = TaskDay(year: 2026, month: 12, day: 9)!
         #expect(ClockTime(spoken: "25:00") == nil)
         #expect(ClockTime(spoken: "after lunch") == nil)
         #expect(QuickAddTyped.time("in the evening") == .moment(.evening))
+        #expect(QuickAddTyped.time("in the af") == .moment(.afternoon))
+        let fb = QuickAddFallback.intent("remind me to call Alex on Friday in the af", now: now, calendar: london)
+        #expect(fb?.moment == .afternoon && fb?.day == friday)
     }
 
     @Test func typedDays() {
@@ -193,13 +196,37 @@ private let wednesday = TaskDay(year: 2026, month: 12, day: 9)!
     @Test func settingsDefaultsAndOldJSON() throws {
         let s = QuickAddSettings()
         #expect(s.morning.text == "09:00" && s.afternoon.text == "14:00" && s.evening.text == "18:00")
+        #expect(s.defaultEventAlert == .calendarDefault)
         let old = try JSONDecoder().decode(QuickAddSettings.self, from: Data(#"{"calendarID":"cal-2"}"#.utf8))
-        #expect(old.calendarID == "cal-2" && old.evening.text == "18:00" && old.taskApp == nil)
+        #expect(old.calendarID == "cal-2" && old.evening.text == "18:00" && old.taskApp == nil && old.defaultEventAlert == .calendarDefault)
         var t = s
         t.taskApp = .things
         t.evening = ClockTime(hour: 19, minute: 0)!
+        t.defaultEventAlert = .minutes(15)
         let back = try JSONDecoder().decode(QuickAddSettings.self, from: JSONEncoder().encode(t))
-        #expect(back == t)
+        #expect(back == t && back.defaultEventAlert == .minutes(15))
+        t.defaultEventAlert = .none
+        let backNone = try JSONDecoder().decode(QuickAddSettings.self, from: JSONEncoder().encode(t))
+        #expect(backNone.defaultEventAlert == .none)
+    }
+
+    @Test func eventAlertSettingLabelsChoicesAndDraftDefault() throws {
+        #expect(EventAlertSetting.calendarDefault.title == "Calendar's default")
+        #expect(EventAlertSetting.none.title == "None")
+        #expect(EventAlertSetting.minutes(0).title == "At the time")
+        #expect(EventAlertSetting.minutes(15).title == "15 minutes before")
+        #expect(EventAlertSetting.minutes(60).title == "1 hour before")
+        #expect(EventAlertSetting.minutes(120).title == "2 hours before")
+        #expect(EventAlertSetting.minutes(1440).title == "1 day before")
+        #expect(EventAlertSetting.options(including: .minutes(45)).last == .minutes(45))
+        for choice in EventAlertSetting.choices {
+            let roundTripped = try JSONDecoder().decode(EventAlertSetting.self, from: JSONEncoder().encode(choice))
+            #expect(roundTripped == choice)
+        }
+        let s = QuickAddSettings(defaultEventAlert: .minutes(30))
+        let draft = QuickAddDraft.make(QuickAddIntent(kind: .event, title: "Dentist", day: friday, time: ClockTime(hour: 15, minute: 0)),
+                                       settings: s, now: now, calendar: london)
+        #expect(draft.alert == .minutes(30))
     }
 }
 

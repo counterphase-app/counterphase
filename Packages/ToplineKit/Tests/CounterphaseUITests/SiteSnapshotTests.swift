@@ -125,6 +125,31 @@ private struct SiteWindow<Content: View>: View {
         try render("brief", m)
     }
 
+    /// Renders a full 1320 × 888 window in a real offscreen `NSWindow` so real AppKit controls (`ScrollView`,
+    /// `TextField`, `Menu`) draw identically to the live app without `ImageRenderer` placeholders.
+    func renderWindow(_ name: String, _ shell: ShellModel, size: CGSize = Self.window) throws {
+        let root = SiteWindow { ShellView(model: shell) }
+            .counterphaseTheme().environment(\.colorScheme, .light)
+            .frame(width: size.width, height: size.height)
+        let host = NSHostingView(rootView: AnyView(root))
+        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: 80, y: 80), size: size), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = host
+        window.setContentSize(size)
+        Self.spin(0.5)
+        host.layoutSubtreeIfNeeded()
+        let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: rep)
+        window.close()
+        #expect(rep.pixelsWide > 0)
+        guard let dir = ProcessInfo.processInfo.environment["COUNTERPHASE_SITE_SNAPSHOTS"] else { return }
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let data = try #require(rep.representation(using: .png, properties: [:]))
+        try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
     @Test func mailWithAsk() async throws {
         let m = ShellModel.fixtures(tab: .mail)
         m.sideOpen = false
@@ -137,7 +162,7 @@ private struct SiteWindow<Content: View>: View {
         m.itemAsk.open(subject, focus: false)
         m.itemAsk.ask(subject, starter: .whatToDo)
         await m.itemAsk.settle(subject.key)
-        try render("mail", m)
+        try renderWindow("mail", m)
     }
 
     /// Trending cards and Favourites (lifted) over For you and More, a favourite selected (as DesignLiftSnapshotTests).
@@ -198,9 +223,10 @@ private struct SiteWindow<Content: View>: View {
         let base = ShellModel.fixtures(tab: .agents)
         let agents = AgentsPolishTests.longModel()
         agents.selectAgent("hermes")
-        let m = ShellModel(tab: .agents, sideOpen: true, mail: base.mail, reminders: base.reminders, brief: base.brief,
+        let m = ShellModel(tab: .agents, sideOpen: false, mail: base.mail, reminders: base.reminders, brief: base.brief,
                            agents: agents, social: base.social, upcoming: base.upcoming)
-        try render("agents", m)
+        // Three panes (Coding feed │ Session detail │ Personal rail) need ~1480 pt at the same 1320:888 aspect ratio.
+        try renderWindow("agents", m, size: CGSize(width: 1480, height: 995))
     }
 
     @Test func agenda() async throws {

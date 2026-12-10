@@ -245,9 +245,9 @@ private func item(_ id: Int64, source: String = "Northwind Notes", by creator: S
             default: nil
             }
         }
-        #expect(shape == ["1", "2", "+4 Novara Media", "3", "6"], "two shown, then 4 more from Novara Media")
+        #expect(shape == ["1", "3", "6", "2", "+4 Novara Media"], "each favourite source surfaces first, then two shown and 4 more from Novara Media")
         let open = FeedRanking.build(list, favourites: favs, now: now, options: FeedListOptions(expanded: ["run:favourites:novara media"]))
-        #expect(open.compactMap(\.item?.id) == [1, 2, 3, 4, 5], "opened, the run shows in place; the cap then applies")
+        #expect(open.compactMap(\.item?.id) == [1, 3, 6, 2, 4, 5, 7, 8], "opened, the folded run opens in place")
         // Three from one source never fold for one.
         let three = FeedRanking.build(Array(list.prefix(4)), favourites: favs, now: now, options: FeedListOptions())
         #expect(!three.contains { if case .run = $0.kind { true } else { false } })

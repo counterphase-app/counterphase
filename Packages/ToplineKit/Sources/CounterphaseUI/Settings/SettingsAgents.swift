@@ -279,8 +279,8 @@ extension SettingsModel {
         let rows = agentRows
         var out = offeredAgents.map { a in
             AddChoiceTile(choice: .known(a), symbol: a.symbol, title: a.title, detail: "Found on this Mac",
-                          help: a.handoff != nil ? "Hand to agent (⇧A) opens it with your prompt. Nothing else to set up."
-                              : "It joins your agents. Then connect it to send requests, or set up its updates.")
+                          help: a.handoff != nil ? "Hand to agent (⇧A) opens it with your prompt, or run it right here from Agents → +."
+                              : "Run it right here from Agents → +, in a project folder you approve.")
         }
         out += uncheckedAgents.map { a in
             AddChoiceTile(choice: .known(a), symbol: a.symbol, title: a.title, detail: "Couldn't check this Mac for it",
@@ -639,7 +639,11 @@ extension SettingsModel {
     public func emailRequest(_ row: AgentConnection) -> String? {
         guard var p = services.push?.emailPairing(rowKey: row.key) else { return nil }
         if p.address.isEmpty { p.address = updateAddress?.address ?? "" }
-        return AgentSetupMail.text(for: p, accounts: accounts, hermes: isHermes(row), from: emailFromAddress)
+        let isDots = (agentsState.adding == .finish(row.key) && agentsState.assistantKind == .chatgptDots)
+            || row.name.lowercased().contains("chatgpt")
+        let ownAddresses = Set(accounts.filter { $0.usage == .me }.map { $0.username.trimmingCharacters(in: .whitespaces).lowercased() })
+        let canReadMail = !(isDots || (p.trust == .sender && p.senders.allSatisfy { ownAddresses.contains($0.lowercased()) }))
+        return AgentSetupMail.text(for: p, accounts: accounts, hermes: isHermes(row), from: emailFromAddress, canReadMail: canReadMail)
     }
 
     /// The agent's plus-address for mail it sends for the owner (7 December 2026): on an account it is listed on

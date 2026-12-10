@@ -39,6 +39,8 @@ public struct MessageHeader: Sendable, Hashable, Codable {
     public var deliveredTo = ""
     /// The topmost X-Original-To address.
     public var originalTo = ""
+    /// Header facts of an automatic reply (`AutoReplyFlags`): X-Auto-Response-Suppress, a null Return-Path, a report.
+    public var autoFlags = 0
 
     public init(mid: String, account: String, ts: Timestamp, hdrTs: Timestamp? = nil, fromName: String = "", fromAddr: String = "",
                 toAddrs: String = "", ccAddrs: String = "", replyTo: String = "", subject: String = "", inReplyTo: String = "",

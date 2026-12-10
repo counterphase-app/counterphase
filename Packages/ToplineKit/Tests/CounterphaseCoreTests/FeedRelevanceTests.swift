@@ -55,11 +55,12 @@ import Testing
     }
 
     @Test func answersAreReadBackClampedAndInventedNumbersDropped() throws {
-        let answer = #"{"items":[{"n":1,"score":3,"why":"New sandbox research, which you follow closely","topic":"Phone security"},{"n":2,"score":9,"why":"Football, which you usually skip","topic":"Football"},{"n":7,"score":2,"why":"x","topic":"y"}]}"#
+        let answer = #"{"items":[{"n":1,"score":3,"why":"New sandbox research from Lantern Labs","topic":"Phone security"},{"n":2,"score":9,"why":"Football, from a writer you follow","topic":"Football"},{"n":7,"score":2,"why":"x","topic":"y"}]}"#
         let r = try #require(FeedRelevancePrompt.parse(answer, items: items))
         #expect(r.count == 2)
-        #expect(r[41] == FeedRelevanceScore(score: 3, why: "New sandbox research, which you follow closely", topic: "Phone security"))
+        #expect(r[41] == FeedRelevanceScore(score: 3, why: "New sandbox research from Lantern Labs", topic: "Phone security"))
         #expect(r[42]?.score == 3, "clamped to 0–3")
+        #expect(r[42]?.why == "", "a reason with a stand-in for a person is dropped; the score stands")
         #expect(FeedRelevancePrompt.parse("not json", items: items) == nil)
         #expect(FeedRelevancePrompt.parse(#"{"items":[]}"#, items: items) == nil)
         let negative = try #require(FeedRelevancePrompt.parse(#"{"items":[{"n":"2","score":-1,"why":"","topic":""}]}"#, items: items))

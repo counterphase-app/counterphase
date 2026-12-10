@@ -172,7 +172,7 @@ import CounterphaseModels
         #expect(quote.kind == .quote && quote.context?.text == "A thread on fares." && quote.context?.url == nil)
         #expect(d.posts.first { $0.id == "17" }?.images == ["A chart"])
         #expect(d.quiet == ["person_1"], "person_1's only post was not cited")
-        #expect(item.text.contains("Replying to @dee_example: Is the 7:10 ever on time?") && item.text.contains("Picture: A chart"))
+        #expect(item.text.contains("Replying to @dee_example (Dee): Is the 7:10 ever on time?") && item.text.contains("Picture: A chart"))
         #expect(item.text.contains(GrokFavouritesFeed.footer))
         #expect(GrokStateBox.state(r.store).favourites?.status?.contains("1 left out") == true)
     }

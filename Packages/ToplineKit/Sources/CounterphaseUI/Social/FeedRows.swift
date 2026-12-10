@@ -90,6 +90,7 @@ struct FeedRowView: View, Equatable {
 /// click folds or unfolds this section, ⌥-click every section; folded, the newest headline shows under the label.
 struct FeedSectionHeader: View {
     @Environment(\.apPalette) private var p
+    @Environment(\.openSettingsPane) private var openSettingsPane
     @Environment(\.apStaticRendering) private var staticRendering
     @State private var hover = false
     var section: FeedSection
@@ -168,6 +169,17 @@ struct FeedSectionHeader: View {
                     .accessibilityLabel(Text("Choosing what is for you"))
             }
             Spacer(minLength: 4)
+            if section == .favourites, let openSettingsPane, !staticRendering {
+                // + adds a favourite person; Manage opens Settings → Favourites (9 December 2026).
+                FeedIconButton(symbol: "plus", help: "Add a favourite person") {
+                    FavouritesIntent.shared.request(.add); openSettingsPane(.favourites)
+                }
+                .opacity(hover ? 1 : 0).allowsHitTesting(hover)
+                FeedHoverPill(title: "Manage", symbol: "star", help: "Open Settings → Favourites. " + FavouritesPane.model) {
+                    openSettingsPane(.favourites)
+                }
+                .opacity(hover ? 1 : 0).allowsHitTesting(hover)
+            }
             if let archiveAll {
                 // Held back: always visible, "Clear all" (3 December 2026, Marc: "a clear … all held back button").
                 let held = section == .held && count > 0
@@ -491,12 +503,16 @@ struct FeedItemRow: View {
 
     private var sourceLine: some View {
         HStack(spacing: 8) {
-            if let who = Self.xPerson(item) {
-                // Favourite people on X: the person's own colour, as on their card.
-                XAvatar(handle: who, name: item.creator, size: 20)
-            } else {
-                SourceIconView(host: item.iconHost, name: item.sourceName, hue: context.hue, size: 20)
+            Group {
+                if let who = Self.xPerson(item) {
+                    // Favourite people on X: the person's own colour, as on their card.
+                    XAvatar(handle: who, name: item.creator, size: 20)
+                } else {
+                    SourceIconView(host: item.iconHost, name: item.sourceName, hue: context.hue, size: 20)
+                }
             }
+            // X, YouTube or a site's feed at a glance (FeedSourceMark.swift).
+            .feedSourceBadge(FeedSourceMark.of(item), hue: context.hue)
             HStack(spacing: 4) {
                 if item.kind == .podcast, let openShow {
                     // A show's name opens its page: every episode the feed lists.
@@ -514,6 +530,7 @@ struct FeedItemRow: View {
                 }
                 if context.favouriteSource {
                     Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(ChipHue.amber.color(p))
+                        .help("A favourite. " + FavouritesPane.model)
                         .accessibilityLabel(Text("favourite"))
                 }
                 if let byline {

@@ -107,7 +107,119 @@ public struct QuickAddIntent: Sendable, Hashable {
 
 // MARK: - Settings
 
-/// Settings → Upcoming: where quick add puts things and what Morning, Afternoon and Evening mean.
+/// Alert choice for a newly created calendar event: Calendar's default, explicit None, or minutes before start.
+public enum EventAlertSetting: Sendable, Hashable, Codable {
+    case calendarDefault
+    case none
+    case minutes(Int)
+
+    /// Choices matching `AlertChoice.minutes`, plus Calendar's default.
+    public static let choices: [EventAlertSetting] = [
+        .calendarDefault,
+        .none,
+        .minutes(0),
+        .minutes(5),
+        .minutes(10),
+        .minutes(15),
+        .minutes(30),
+        .minutes(60),
+        .minutes(120),
+        .minutes(1440),
+        .minutes(2880),
+    ]
+
+    /// The menu choices, including `current` when it is a custom offset outside the standard list.
+    public static func options(including current: EventAlertSetting) -> [EventAlertSetting] {
+        choices.contains(current) ? choices : choices + [current]
+    }
+
+    /// Full label for pickers and menus (matches `AlertChoice.title` for minute offsets).
+    public var title: String {
+        switch self {
+        case .calendarDefault: return "Calendar's default"
+        case .none: return "None"
+        case .minutes(let raw):
+            let m = max(0, raw)
+            switch m {
+            case 0: return "At the time"
+            case 1: return "1 minute before"
+            case 2..<60: return "\(m) minutes before"
+            case 60: return "1 hour before"
+            case 61..<1440 where m % 60 == 0: return "\(m / 60) hours before"
+            case 1440: return "1 day before"
+            default:
+                if m % 1440 == 0 { return "\(m / 1440) days before" }
+                return "\(m) minutes before"
+            }
+        }
+    }
+
+    /// Compact label for inline row pills.
+    public var shortTitle: String {
+        switch self {
+        case .calendarDefault: return "Default"
+        case .none: return "None"
+        case .minutes(let raw):
+            let m = max(0, raw)
+            switch m {
+            case 0: return "At time"
+            case 1..<60: return "\(m)m"
+            case 60..<1440 where m % 60 == 0: return "\(m / 60)h"
+            case _ where m % 1440 == 0: return "\(m / 1440)d"
+            default: return "\(m)m"
+            }
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .calendarDefault: "bell"
+        case .none: "bell.slash"
+        case .minutes: "bell.fill"
+        }
+    }
+
+    public var helpText: String {
+        switch self {
+        case .calendarDefault: "Alert: Calendar's default"
+        case .none: "Alert: None (silent)"
+        case .minutes: "Alert: \(title)"
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self) {
+            switch s {
+            case "calendarDefault", "default": self = .calendarDefault
+            case "none": self = .none
+            default:
+                if s.hasPrefix("minutes:"), let m = Int(s.dropFirst("minutes:".count)) {
+                    self = .minutes(max(0, m))
+                } else if let m = Int(s) {
+                    self = .minutes(max(0, m))
+                } else {
+                    throw DecodingError.dataCorruptedError(in: c, debugDescription: "Unknown EventAlertSetting: \(s)")
+                }
+            }
+        } else if let m = try? c.decode(Int.self) {
+            self = .minutes(max(0, m))
+        } else {
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid EventAlertSetting")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .calendarDefault: try c.encode("calendarDefault")
+        case .none: try c.encode("none")
+        case .minutes(let m): try c.encode("minutes:\(max(0, m))")
+        }
+    }
+}
+
+/// Settings → Upcoming: where quick add puts things, the default alert for new events, and what Morning, Afternoon and Evening mean.
 public struct QuickAddSettings: Sendable, Hashable, Codable {
     public static let key = "upcoming.quickAdd"
     /// Calendar for events (an EventKit calendar identifier); nil is Calendar's default.
@@ -119,15 +231,19 @@ public struct QuickAddSettings: Sendable, Hashable, Codable {
     public var morning: ClockTime
     public var afternoon: ClockTime
     public var evening: ClockTime
+    /// Alert applied to newly created calendar events (Quick Add, brain-dumps, screenshots).
+    public var defaultEventAlert: EventAlertSetting
 
     public static let defaultMorning = ClockTime(hour: 9, minute: 0)!
     public static let defaultAfternoon = ClockTime(hour: 14, minute: 0)!
     public static let defaultEvening = ClockTime(hour: 18, minute: 0)!
 
     public init(calendarID: String? = nil, reminderListID: String? = nil, taskApp: TaskAppKind? = nil,
-                morning: ClockTime = Self.defaultMorning, afternoon: ClockTime = Self.defaultAfternoon, evening: ClockTime = Self.defaultEvening) {
+                morning: ClockTime = Self.defaultMorning, afternoon: ClockTime = Self.defaultAfternoon, evening: ClockTime = Self.defaultEvening,
+                defaultEventAlert: EventAlertSetting = .calendarDefault) {
         self.calendarID = calendarID; self.reminderListID = reminderListID; self.taskApp = taskApp
         self.morning = morning; self.afternoon = afternoon; self.evening = evening
+        self.defaultEventAlert = defaultEventAlert
     }
 
     public init(from decoder: Decoder) throws {
@@ -138,6 +254,7 @@ public struct QuickAddSettings: Sendable, Hashable, Codable {
         morning = (try? c.decodeIfPresent(ClockTime.self, forKey: .morning)) ?? Self.defaultMorning
         afternoon = (try? c.decodeIfPresent(ClockTime.self, forKey: .afternoon)) ?? Self.defaultAfternoon
         evening = (try? c.decodeIfPresent(ClockTime.self, forKey: .evening)) ?? Self.defaultEvening
+        defaultEventAlert = (try? c.decodeIfPresent(EventAlertSetting.self, forKey: .defaultEventAlert)) ?? .calendarDefault
     }
 
     public func time(for moment: QuickAddMoment) -> ClockTime {
@@ -255,7 +372,7 @@ public enum QuickAddPrompt {
     ]
 
     static let momentWords: [String] = [
-        "morning", "afternoon", "evening", "tonight", "night", "lunchtime", "after work", "before work",
+        "morning", "afternoon", "in the af", "evening", "tonight", "night", "lunchtime", "after work", "before work",
         "matin", "matinee", "midi", "apres-midi", "soir", "soiree", "ce soir", "nuit",
         "morgen", "vormittag", "mittag", "nachmittag", "abend", "nacht",
         "manana", "mediodia", "tarde", "noche", "esta noche",
@@ -353,8 +470,12 @@ public enum QuickAddFallback {
         }
         if intent.time == nil, intent.moment == nil {
             intent.moment = QuickAddMoment.allCases.first { lower.contains($0.rawValue) }
+            if intent.moment == nil, lower.range(of: #"\bin\s+the\s+af\b"#, options: .regularExpression) != nil {
+                intent.moment = .afternoon
+            }
         }
         for m in QuickAddMoment.allCases { _ = cut("\\b(in the |this )?" + m.rawValue + "\\b") }
+        _ = cut(#"\bin\s+the\s+af\b"#)
         title = title.replacingOccurrences(of: #"\s+(on|at|this|next|in the|in)\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
         intent.title = QuickAddPrompt.cleanTitle(title.trimmingCharacters(in: .whitespaces))
         if intent.title.isEmpty { intent.title = QuickAddPrompt.cleanTitle(line) }
@@ -504,6 +625,7 @@ public enum QuickAddTyped {
         if let t = ClockTime(spoken: text) { return .time(t) }
         let lower = text.lowercased()
         if let m = QuickAddMoment.allCases.first(where: { lower.contains($0.rawValue) }) { return .moment(m) }
+        if lower.range(of: #"\bin\s+the\s+af\b"#, options: .regularExpression) != nil { return .moment(.afternoon) }
         if lower.contains("tonight") { return .moment(.evening) }
         if lower.contains("all day") { return .allDay }
         return nil
@@ -525,11 +647,13 @@ public struct QuickAddDraft: Sendable, Hashable {
     public var place: String
     /// The source line when the time or place came from mail ("From your OpenTable confirmation…").
     public var notes: String
+    /// Alert for an event when added to Calendar (defaults to `QuickAddSettings.defaultEventAlert`).
+    public var alert: EventAlertSetting
 
     public init(kind: QuickAddKind, title: String, hasDate: Bool, hasTime: Bool, start: Date, minutes: Int = 60, place: String = "",
-                notes: String = "") {
+                notes: String = "", alert: EventAlertSetting = .calendarDefault) {
         self.kind = kind; self.title = title; self.hasDate = hasDate; self.hasTime = hasTime; self.start = start; self.minutes = minutes
-        self.place = place; self.notes = notes
+        self.place = place; self.notes = notes; self.alert = alert
     }
 
     public var cleanTitle: String { QuickAddPrompt.oneLine(title, max: QuickAddPrompt.titleChars) }
@@ -550,7 +674,8 @@ public struct QuickAddDraft: Sendable, Hashable {
             title += " at " + intent.place
         }
         return QuickAddDraft(kind: intent.kind, title: title, hasDate: intent.day != nil, hasTime: hasTime, start: start,
-                             minutes: intent.minutes ?? 60, place: intent.kind == .event ? intent.place : "", notes: notes)
+                             minutes: intent.minutes ?? 60, place: intent.kind == .event ? intent.place : "", notes: notes,
+                             alert: settings.defaultEventAlert)
     }
 
     /// "Fri 4 Dec · 09:00", "Wed 9 Dec · all day", "No date".
@@ -636,13 +761,22 @@ public enum QuickAddContext {
             }
             guard onDay else { continue }
             var score = 0
-            if people.contains(where: { QuickAddPrompt.has(lower, word: $0) }) { score += 3 }
-            if titleWords.contains(where: { lower.contains($0) }) { score += 1 }
+            let personMatch = people.contains(where: { QuickAddPrompt.has(lower, word: $0) })
+            let titleMatch = titleWords.contains(where: { QuickAddPrompt.has(lower, word: $0) })
+            if personMatch { score += 3 }
+            if titleMatch { score += 1 }
             let booking = bookingWords.contains { lower.contains($0) }
             if booking { score += 2 }
+            // A generic booking word ("confirmation") alone is not enough when the user named a person or title.
+            if (!people.isEmpty || !titleWords.isEmpty), !personMatch, !titleMatch { continue }
             guard score >= 2 else { continue }
             let place = self.place(in: text)
             guard time != nil || !place.isEmpty else { continue }
+            // When the user already gave an explicit time, never suggest an unrelated mail with a different time or no place.
+            if let explicitTime = intent.time {
+                if let hitTime = time, hitTime != explicitTime { continue }
+                if place.isEmpty { continue }
+            }
             let invitation = lower.contains("invit") || lower.contains("rsvp")
             let name = senderName(hit.sender)
             let source = invitation ? (name.isEmpty ? "invitation" : "invitation from \(name)")

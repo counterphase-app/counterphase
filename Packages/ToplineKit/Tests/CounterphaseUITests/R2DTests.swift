@@ -364,6 +364,26 @@ private struct FakeFetcher: FeedFetching {
         #expect(left == 0, "items go with their feed")
     }
 
+    @Test func interestMatchingUsesWholeWordsAndSkipsSubstringsAndElisions() {
+        let ctx = ReaderContext(interests: ["AI", "Tech"])
+        let geopolitics = SocialItem(
+            id: 1, feedID: 1, creator: "Columnist", title: "Writer defends his Ukraine views in replies",
+            link: nil, published: now, text: "Rejects claims in the Daily Mail about geopolitics. J'ai aussi répondu.", kind: .post)
+        #expect(FeedStore.interest(geopolitics, context: ctx) == nil,
+                "'AI' must not match 'Ukraine', 'claims', 'Daily Mail', or French 'J'ai'")
+        #expect(!FeedStore.why(geopolitics, feedTitle: "Favourite people", context: ctx).hasPrefix("Touches on AI"))
+
+        let realAI = SocialItem(
+            id: 2, feedID: 1, creator: "Researcher", title: "New AI safety benchmark",
+            link: nil, published: now, text: "Comparing open models.", kind: .post)
+        #expect(FeedStore.interest(realAI, context: ctx) == "AI")
+
+        let quotedAI = SocialItem(
+            id: 3, feedID: 1, creator: "Editor", title: "Why 'AI' hype cools",
+            link: nil, published: now, text: "Notes on AI's next phase.", kind: .post)
+        #expect(FeedStore.interest(quotedAI, context: ctx) == "AI")
+    }
+
     @Test func markdownAndTiers() {
         let item = SocialItem(id: 1, feedID: 1, creator: "Ada Fernwood", title: "Why: tomatoes / split?", link: URL(string: "https://fernwood.example.org/t"),
                               published: now, text: "Body text.", kind: .blog, gist: "Watering, not heat.")

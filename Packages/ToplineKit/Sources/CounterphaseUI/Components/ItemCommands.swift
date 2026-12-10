@@ -283,6 +283,7 @@ extension ItemCommandList {
                 l.add("trash", ActionCommand.trash.spec { model.perform(.delete, on: item) }, .lasting, places: [.menu, .hover])
             }
             l.add("later", ActionCommand.later.spec { model.beginLater(for: item) }, .defer)
+            addTrack(&l, item, model: model, palette: p)
             l.add("pin", (item.pinned ? ActionCommand.unpin : .pin).spec(primary: item.pinned ? p.mail : nil) { model.perform(.pin, on: item) },
                   .keep, marker: item.pinned)
         } else if model.canReply(item) {
@@ -291,6 +292,7 @@ extension ItemCommandList {
             if let ctx = model.replyContext(item), ctx.canReplyAll {
                 l.add("replyAll", ActionCommand.replyAll.spec { model.startReply(item, all: true) }, .lead)
             }
+            addTrack(&l, item, model: model, palette: p)       // a sent mail found by search: Waiting on a reply
         }
         // Reading list (Q): saved to read later. Not Later (L), which snoozes. Once on the list: "In Reading list".
         if let readLater = s.readLater {
@@ -325,6 +327,12 @@ extension ItemCommandList {
                                     help: "Hold back newsletters/promotions from \(item.from) and archive this mail, while still letting order confirmations and deliveries through") {
                 model.blockNewsletters(on: item)
             }, .lasting)
+        }
+        if item.inbox, item.why != MattersRules.noteToSelf, !item.from.isEmpty {
+            l.add("blockSender", PillSpec("Block \(item.from)", symbol: "nosign",
+                                          help: "Always hold back mail from \(item.from) and archive this message") {
+                model.blockSender(on: item)
+            }, .lasting, places: [.bar, .menu])
         }
         return l
     }
@@ -431,6 +439,14 @@ extension ItemCommandList {
                 model.toggleAlwaysWeb(item)
             }, .source, places: .bar)
         }
+        // Automatic summaries off or on for its kind, source or account (Ask about this item always stays).
+        for t in model.summaryToggles(item) {
+            l.add("summaries." + t.id, PillSpec(t.title, symbol: t.off ? "text.badge.checkmark" : "text.badge.xmark",
+                                               help: t.off ? "Counterphase summarises \(t.label) again"
+                                                           : "No automatic summaries for \(t.label). Ask about this item still works") {
+                model.toggleSummaries(t)
+            }, .source)
+        }
         if let center = model.taught {
             for (i, pill) in FeedbackMenu.never(item.ruleSubject(), anchor: model.barAnchor(item), center: center).enumerated() {
                 l.add("never\(i)", pill, .lasting, places: .bar)
@@ -438,6 +454,20 @@ extension ItemCommandList {
         } else {
             l.add("mute", ActionCommand.mute.spec(help: "Stop showing this feed") { model.muteFeed(of: item) }, .lasting)
             for (i, pill) in SocialActions.muteMore(item, muteBy: { model.mute($0, of: item) }).enumerated() { l.add("mute\(i)", pill, .lasting) }
+        }
+        // Block a specific author/creator across every feed (even when subscribed to a multi-author site or social feed).
+        if !item.creator.isEmpty, FeedFavourites.fold(item.creator) != FeedFavourites.fold(item.sourceName) {
+            l.add("blockAuthor", PillSpec("Block \(item.creator)", symbol: "nosign",
+                                          help: "Hide posts by \(item.creator) across every feed") {
+                model.mute(.creator, of: item)
+            }, .lasting, places: [.bar, .menu])
+        }
+        // Direct unsubscribe / remove feed (RSS, YouTube channel, podcast, etc.) right from the item menu.
+        if model.unsubscribeFeed != nil, item.feedID > 0, item.source != .grokResearch {
+            l.add("unsubscribeFeed", PillSpec("Unsubscribe from \(item.sourceTitle)", symbol: "minus.circle",
+                                              help: "Remove \(item.sourceTitle) and its items from Feeds") {
+                model.unsubscribe(from: item)
+            }, .lasting, places: [.bar, .menu])
         }
         return l
     }
@@ -531,6 +561,9 @@ enum FavouriteCopy {
         }
         l.add("open", PillSpec("Open", symbol: "arrow.up.right.square", key: "↩", help: "Open in Mail (↩)") { model.open(card.id) }, .finish)
         l.add("later", ActionCommand.later.spec { model.beginLater(for: item) }, .defer)
+        if let center = model.followUps {
+            l.add("track", ActionCommand.track.spec { center.begin(for: item) }, .defer, places: [.menu])
+        }
         l.add("pin", (item.pinned ? ActionCommand.unpin : .pin).spec { model.perform(.pin, on: item) }, .keep, marker: item.pinned)
         // The star (*): add the sender to favourites, or remove them (8 December 2026: on the card itself).
         if let f = s.favourite, f.canStar(item) { l.add("favourite", f.pill(item, tint: ChipHue.amber.color(p)), .keep) }
@@ -549,6 +582,28 @@ enum FavouriteCopy {
     }
 }
 
+// MARK: - Track
+
+extension MailCommands {
+    /// Track (W) beside Later. On the bar only where it helps (the mail is mine, it is an automatic acknowledgement, it
+    /// asks for something, or it is already tracked); otherwise in `…`, right-click and W.
+    static func addTrack(_ l: inout ItemCommandList, _ item: MailItem, model: MailViewModel, palette p: APPalette) {
+        guard let center = model.followUps else { return }
+        let root = model.conversations[item.id]
+        if let f = center.tracker(for: item, root: root) {
+            let day = FollowUpText.day(f.dueAt, calendar: center.calendar)
+            l.add("track", ActionCommand.tracking(String(day.split(separator: " ").first ?? "")).spec(primary: p.mail) {
+                model.beginTrack(for: item)
+            }, .defer, marker: true)
+            return
+        }
+        let facts = ReplyFacts(fromAddr: item.addr, subject: item.subject, snippet: item.snippet, listUnsub: item.bulk)
+        let strong = item.mine || item.needs == .action || (!item.mine && item.replied) || AutoReplyDetector.isAutomated(facts)
+        l.add("track", ActionCommand.track.spec { model.beginTrack(for: item) }, .defer,
+              places: strong ? [.bar, .menu, .hover] : [.menu])
+    }
+}
+
 // MARK: - Reminder
 
 /// A reminder's commands, the same on every Brief row and in Agenda (8 December 2026). The tick on the row is Done; the
@@ -561,10 +616,21 @@ enum FavouriteCopy {
         public var open: () -> Void
         public var showInAgenda: (() -> Void)?
         public var reopen: (() -> Void)?
+        /// "Delete from Reminders…": opens the details on the delete confirm. Nil without a writer for Reminders.
+        public var delete: (() -> Void)?
         public init(done: @escaping () -> Void, later: @escaping () -> Void, open: @escaping () -> Void,
-                    showInAgenda: (() -> Void)? = nil, reopen: (() -> Void)? = nil) {
+                    showInAgenda: (() -> Void)? = nil, reopen: (() -> Void)? = nil, delete: (() -> Void)? = nil) {
             self.done = done; self.later = later; self.open = open; self.showInAgenda = showInAgenda; self.reopen = reopen
+            self.delete = delete
         }
+    }
+
+    public static let deleteTitle = "Delete from Reminders…"
+    public static let deleteHelp = "Asks first, then removes it from Reminders, repeats included"
+
+    private static func addDelete(_ l: inout ItemCommandList, _ a: Actions) {
+        guard let delete = a.delete else { return }
+        l.add("delete", PillSpec(deleteTitle, symbol: "trash", help: deleteHelp) { delete() }, .lasting, places: .menu)
     }
 
     public static let laterHelp = "Move its date in Reminders: this evening, tomorrow, the weekend, next week or a day you pick"
@@ -576,6 +642,7 @@ enum FavouriteCopy {
                   .finish, places: .menu)
             l.add("openInReminders", PillSpec("Open in Reminders", symbol: "arrow.up.right.square", key: a.showInAgenda == nil ? "↵" : nil,
                                               help: "Open it in the Reminders app") { a.open() }, .more, places: .menu)
+            addDelete(&l, a)
             return l
         }
         l.add("done", PillSpec("Done", symbol: "checkmark.circle", key: "X", help: "Tick it off in Reminders. Z undoes") { a.done() },
@@ -588,6 +655,7 @@ enum FavouriteCopy {
         l.add("openInReminders", PillSpec("Open in Reminders", symbol: "arrow.up.right.square", key: a.showInAgenda == nil ? "↵" : nil,
                                           help: "Open it in the Reminders app") { a.open() }, .more, places: .menu)
         l.addCounterphase(.reminder(r), s, summarise: false)
+        addDelete(&l, a)
         return l
     }
 }
@@ -634,14 +702,26 @@ struct ReminderHoverIcons: View {
         public var openInCalendar: () -> Void
         /// "No Leave by for this" or "Show Leave by again".
         public var leaveBy: (title: String, help: String, run: () -> Void)?
+        /// "Delete from Calendar…" (or "Remove from Calendar…" for an invite): opens the details on the delete confirm.
+        /// Nil without a writer, or once the event is known to sit in a calendar that cannot be changed.
+        public var delete: (() -> Void)?
+        /// The event is an invite: it is removed from your calendar, not deleted.
+        public var guest: Bool
         public init(join: (() -> Void)? = nil, later: (() -> Void)? = nil, done: (() -> Void)? = nil, hide: (() -> Void)? = nil,
                     remindMe: (() -> Void)? = nil, runShortcut: (title: String, run: () -> Void)? = nil,
                     changeShortcut: (() -> Void)? = nil, openInCalendar: @escaping () -> Void,
-                    leaveBy: (title: String, help: String, run: () -> Void)? = nil) {
+                    leaveBy: (title: String, help: String, run: () -> Void)? = nil,
+                    delete: (() -> Void)? = nil, guest: Bool = false) {
             self.join = join; self.later = later; self.done = done; self.hide = hide; self.remindMe = remindMe
             self.runShortcut = runShortcut; self.changeShortcut = changeShortcut; self.openInCalendar = openInCalendar
-            self.leaveBy = leaveBy
+            self.leaveBy = leaveBy; self.delete = delete; self.guest = guest
         }
+    }
+
+    public static func deleteTitle(guest: Bool) -> String { guest ? "Remove from Calendar…" : "Delete from Calendar…" }
+    public static func deleteHelp(guest: Bool) -> String {
+        guest ? "Asks first, then takes this invite off your calendar"
+            : "Asks first. A repeating event lets you remove just this one or all future events"
     }
 
     public static func list(_ e: BriefEvent, timeZone: TimeZone, actions a: Actions, services s: ItemCommandServices) -> ItemCommandList {
@@ -677,6 +757,10 @@ struct ReminderHoverIcons: View {
         l.addCounterphase(.event(e, timeZone: timeZone), s, summarise: false)
         if let leave = a.leaveBy {
             l.add("leaveBy", PillSpec(leave.title, symbol: "car", help: leave.help) { leave.run() }, .source, places: .menu)
+        }
+        if let delete = a.delete {
+            l.add("delete", PillSpec(deleteTitle(guest: a.guest), symbol: "trash", help: deleteHelp(guest: a.guest)) { delete() },
+                  .lasting, places: .menu)
         }
         return l
     }

@@ -5,7 +5,9 @@
 // The breeze is six ticks a second that lean the finished picture by a transform, and they run only while this window
 // is the active one, the app is on screen, Low Power Mode is off and Reduce Motion is off. Once in a few minutes
 // something small passes in the air for a few seconds (BonsaiEvents); only then is there a third layer, redrawn twenty
-// times a second, and it is gone again after. Otherwise everything holds still. A folded or hidden section, or a closed
+// times a second, and it is gone again after. While it rains, snows or blows, a weather layer (falling rain or snow,
+// wind wisps) ticks at twenty-four a second; at night three stars twinkle on the breeze's ticks (BonsaiAtmosphere).
+// Held still, that layer is one frame with no timer. Otherwise everything holds still. A folded or hidden section, or a closed
 // panel, means this view is not in the window at all. See `BonsaiMotion` and BonsaiArt's note.
 
 import SwiftUI
@@ -91,8 +93,16 @@ struct BonsaiTreeView: View {
         let time: Double? = sways ? date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86_400) : nil
         let transform = BonsaiMotion.treeTransform(style, time: time, droop: scene.droop, night: 1 - scene.light.day,
                                                    wind: weather?.wind ?? 0, gust: air?.gust ?? 0, tile: tile)
+        // The weather part: rain, snow, wisps and a twinkle, on its own copy so the still parts are not drawn again.
+        var weatherScene = scene
+        weatherScene.wind = weather?.wind ?? 0
+        weatherScene.ambient = time
         return ZStack {
+            BonsaiPicture(scene: scene, part: .sky).equatable()
             BonsaiPicture(scene: scene, part: .ground).equatable()
+            if BonsaiArt.hasWeather(weatherScene) {
+                BonsaiPicture(scene: weatherScene, part: .weather).equatable()
+            }
             BonsaiPicture(scene: scene, part: .tree).equatable()
                 // The breeze + subtle leaf breathing: anchored at the soil line, zero Canvas redraws.
                 .transformEffect(transform)

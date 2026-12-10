@@ -194,6 +194,10 @@ public final class ReadingListModel {
     @ObservationIgnored public var changed: (@MainActor () -> Void)?
     /// Called when an external item is saved or a saved item is marked Done, so Feeds learns from what you save and finish.
     @ObservationIgnored public var onLearningSignal: (@MainActor (SavedItem, FeedSignalKind) -> Void)?
+    /// A new or restored save (Readwise Reader sends it there when sync is on).
+    @ObservationIgnored public var onSaved: (@MainActor (SavedItem) -> Void)?
+    /// Rows that changed status, as they are now, with the status they took (Readwise Reader archives Done ones).
+    @ObservationIgnored public var onStatusChanged: (@MainActor ([SavedItem], SavedStatus) -> Void)?
     @ObservationIgnored var noticeSeconds: Double = 6
 
     private var lastUndo: [Int64: SavedStatus] = [:]
@@ -318,6 +322,10 @@ public final class ReadingListModel {
             text = ReadingListCopy.savedNotice(i.kind)
             if i.mailID == nil && i.feedItemID == nil { onLearningSignal?(i, .saved) }
         case .restored(let i, _): text = "Back on your Reading list" + (i.kind.filter == .watch ? " to watch" : "")
+        }
+        switch outcome {
+        case .saved(let i), .restored(let i, _): onSaved?(i)
+        case .already: break
         }
         reload()
         notice = text
@@ -499,6 +507,7 @@ public final class ReadingListModel {
     public func undo() {
         guard !lastUndo.isEmpty else { return }
         try? store.restoreSavedStatus(lastUndo, now: now())
+        reportStatus(lastUndo)
         lastUndo = [:]
         reload()
         showUndo(nil)
@@ -511,6 +520,7 @@ public final class ReadingListModel {
     func change(_ ids: [Int64], to status: SavedStatus, notice text: String) {
         guard !ids.isEmpty, let before = try? store.setSavedStatus(ids, to: status, now: now()), !before.isEmpty else { return }
         lastUndo = before
+        reportStatus(before.mapValues { _ in status })
         let order = ordered.map(\.id), wasOpen = selectedID
         reload()
         // Done or removed (owner, 4 December 2026): the reader moves on to the next item instead of keeping this one open.
@@ -518,6 +528,16 @@ public final class ReadingListModel {
         if status == .dismissed, let p = playingID, ids.contains(p) { playingID = nil }
         showUndo(text)
         changed?()
+    }
+
+    /// Tells `onStatusChanged` about each status the rows took, read back from the store (so links made since count).
+    private func reportStatus(_ statuses: [Int64: SavedStatus]) {
+        guard let onStatusChanged, !statuses.isEmpty else { return }
+        let rows = (try? store.savedItems(ids: Array(statuses.keys))) ?? []
+        for status in [SavedStatus.saved, .done, .dismissed] {
+            let group = rows.filter { statuses[$0.id] == status }
+            if !group.isEmpty { onStatusChanged(group, status) }
+        }
     }
 
     /// The item after `id` in the order shown before the change (else the one before it), skipping the ones just changed.

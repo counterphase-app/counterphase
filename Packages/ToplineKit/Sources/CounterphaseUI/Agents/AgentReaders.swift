@@ -150,6 +150,10 @@ public enum T3StateReader {
         var failureTitle: String? = nil
         /// When a usage limit lifts, if T3 Code knows.
         var retryAt: Date? = nil
+        /// T3 Code's settle state from `payload_json`.
+        var settledAt: String? = nil
+        var settledOverride: String? = nil
+        var unsettledAt: String? = nil
     }
 
     /// Top-level threads and their helpers touched in the last week, as statuses.
@@ -186,7 +190,8 @@ public enum T3StateReader {
               \(asks), \(json("worktreePath")),
               CASE WHEN \(json("lineage.relationshipToParent")) = 'subagent' THEN \(json("lineage.parentThreadId")) END,
               \(join && p.contains("workspace_root") ? "p.workspace_root" : "NULL"),
-              \(json("modelSelection.model"))
+              \(json("modelSelection.model")),
+              \(json("settledAt")), \(json("settledOverride")), \(json("unsettledAt"))
             FROM \(threads) t \(join ? "LEFT JOIN \(projects) p ON p.project_id = t.project_id" : "")
             WHERE t.deleted_at IS NULL AND t.updated_at >= ?
             ORDER BY t.updated_at DESC LIMIT 160
@@ -198,7 +203,8 @@ public enum T3StateReader {
                 prNumber: AgentWindows.text(v[6]), prURL: AgentWindows.text(v[7]), status: AgentWindows.text(v[8]),
                 done: AgentWindows.text(v[9]), asks: (AgentWindows.text(v[10]) ?? "").split(separator: ",").map(String.init),
                 root: AgentWindows.text(v[13]), worktree: AgentWindows.text(v[11]), parent: AgentWindows.text(v[12]),
-                model: AgentWindows.text(v[14]))
+                model: AgentWindows.text(v[14]),
+                settledAt: AgentWindows.text(v[15]), settledOverride: AgentWindows.text(v[16]), unsettledAt: AgentWindows.text(v[17]))
         }
     }
 
@@ -359,6 +365,11 @@ public enum T3StateReader {
                 return s.with(.done, detail: "Archived")
             }
             let status = r.status ?? ""
+            if r.asks.isEmpty, !live.contains(status), let settled = Self.settledDate(r, fallback: updated) {
+                guard r.parent != nil || now.timeIntervalSince(settled) < AgentWindows.recent else { return nil }
+                s.ts = settled
+                return s.with(.done, detail: "Settled")
+            }
             if !r.asks.isEmpty {
                 let secret = r.asks.allSatisfy { $0 == "secret" }
                 s = s.with(.needsYou, detail: r.asks.contains("user_input") ? "Asks a question" : secret ? "Needs private input" : "Waiting for approval")
@@ -391,6 +402,86 @@ public enum T3StateReader {
             if !fresh { s = s.with(.unavailable, detail: "Status unavailable: the latest changes could not be read") }
             return s
         }
+    }
+
+    /// Returns the timestamp when a T3 thread was settled, or nil if it is currently active/unsettled.
+    static func settledDate(_ r: Row, fallback: Date) -> Date? {
+        if r.settledOverride == "unsettled" { return nil }
+        if r.settledOverride == "settled" {
+            return r.settledAt.flatMap(AgentDates.parse) ?? fallback
+        }
+        guard let settled = r.settledAt.flatMap(AgentDates.parse) else { return nil }
+        if let unsettled = r.unsettledAt.flatMap(AgentDates.parse), unsettled >= settled {
+            return nil
+        }
+        return settled
+    }
+
+    /// On-demand chronological conversation turns for one T3 Code thread (user & assistant messages with folded tool counts).
+    public static func timeline(path: String, thread: String, limit: Int = 24) -> [AgentTimelineTurn] {
+        guard let db = try? ReadOnlySQLite.open(path) else { return [] }
+        let c = db.columns(items)
+        guard ["thread_id", "type", "payload_json"].allSatisfy(c.contains) else { return [] }
+        let createdCol = c.contains("created_at") ? "created_at" : "json_extract(payload_json, '$.createdAt')"
+        let sql = """
+            SELECT rowid, type,
+              substr(coalesce(json_extract(payload_json, '$.text'), json_extract(payload_json, '$.summary'),
+                              json_extract(payload_json, '$.message')), 1, 6000),
+              \(createdCol)
+            FROM \(items)
+            WHERE thread_id = ? AND type NOT IN ('reasoning', 'checkpoint', 'compaction', 'handoff', 'todo_list')
+            ORDER BY rowid DESC LIMIT 240
+            """
+        guard let rows = try? db.rows(sql, [thread]) else { return [] }
+        var turns: [AgentTimelineTurn] = []
+        var pendingSteps = 0
+        for v in rows.reversed() {
+            let rowid = (v[0] as? Int64) ?? Int64(turns.count)
+            let type = AgentWindows.text(v[1]) ?? ""
+            let rawText = (AgentWindows.text(v[2]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let ts = AgentDates.parse(v[3])
+            switch type {
+            case "user_message":
+                guard !rawText.isEmpty else { continue }
+                // Strip internal T3 wrapper tags if present.
+                let cleaned = Self.stripInternalTags(rawText)
+                guard !cleaned.isEmpty else { continue }
+                turns.append(AgentTimelineTurn(id: "t3-u-\(rowid)", role: .user, text: cleaned, timestamp: ts, stepCount: 0))
+                pendingSteps = 0
+            case "assistant_message":
+                guard !rawText.isEmpty else { continue }
+                turns.append(AgentTimelineTurn(id: "t3-a-\(rowid)", role: .assistant, text: rawText, timestamp: ts, stepCount: pendingSteps))
+                pendingSteps = 0
+            case "command_execution", "file_change", "dynamic_tool", "web_search", "file_search", "subagent":
+                pendingSteps += 1
+            default:
+                break
+            }
+        }
+        if turns.count > limit { return Array(turns.suffix(limit)) }
+        return turns
+    }
+
+    private static func stripInternalTags(_ text: String) -> String {
+        if let start = text.range(of: "<user_request>"), let end = text.range(of: "</user_request>") {
+            let inner = text[start.upperBound..<end.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !inner.isEmpty { return inner }
+        }
+        return text
+    }
+}
+
+/// One distilled turn in an observed agent conversation (T3 Code, Claude Code, Codex).
+public struct AgentTimelineTurn: Identifiable, Hashable, Sendable {
+    public enum Role: String, Hashable, Sendable { case user, assistant }
+    public var id: String
+    public var role: Role
+    public var text: String
+    public var timestamp: Date?
+    public var stepCount: Int
+
+    public init(id: String, role: Role, text: String, timestamp: Date? = nil, stepCount: Int = 0) {
+        self.id = id; self.role = role; self.text = text; self.timestamp = timestamp; self.stepCount = stepCount
     }
 }
 
@@ -590,6 +681,36 @@ public enum CodexReader {
             if !fresh { s = s.with(.unavailable, detail: "Status unavailable: the latest changes could not be read") }
             return s
         }
+    }
+
+    /// On-demand chronological conversation turns for one Codex thread from its rollout JSONL.
+    public static func timeline(folder: URL, thread: String, limit: Int = 24) -> [AgentTimelineTurn] {
+        guard let state = try? ReadOnlySQLite.open(folder.appending(path: stateFile).path),
+              state.columns("threads").contains("rollout_path"),
+              let rows = try? state.rows("SELECT rollout_path FROM threads WHERE id = ? LIMIT 1", [thread]),
+              let path = rows.first.flatMap({ AgentWindows.text($0[0]) }), !path.isEmpty,
+              FileManager.default.isReadableFile(atPath: path) else { return [] }
+        let text = AgentFiles.tail(URL(fileURLWithPath: path), bytes: 256 * 1024)
+        var turns: [AgentTimelineTurn] = []
+        var pendingSteps = 0
+        for (idx, rawLine) in text.split(separator: "\n").enumerated() {
+            guard let data = rawLine.data(using: .utf8),
+                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { continue }
+            let ts = (obj["timestamp"] as? String).flatMap(AgentDates.parse)
+            if obj["type"] as? String == "event_msg", let payload = obj["payload"] as? [String: Any] {
+                let pt = payload["type"] as? String ?? ""
+                if pt == "user_message", let msg = (payload["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !msg.isEmpty {
+                    turns.append(AgentTimelineTurn(id: "cx-u-\(idx)", role: .user, text: String(msg.prefix(6000)), timestamp: ts, stepCount: 0))
+                    pendingSteps = 0
+                } else if pt == "agent_message", let msg = (payload["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !msg.isEmpty {
+                    turns.append(AgentTimelineTurn(id: "cx-a-\(idx)", role: .assistant, text: String(msg.prefix(6000)), timestamp: ts, stepCount: pendingSteps))
+                    pendingSteps = 0
+                } else if pt.contains("tool") || pt.contains("command") || pt.contains("exec") {
+                    pendingSteps += 1
+                }
+            }
+        }
+        return turns.count > limit ? Array(turns.suffix(limit)) : turns
     }
 }
 
@@ -851,6 +972,41 @@ public enum ClaudeCodeReader {
             if finished { return h.with(.done, detail: "Finished") }
             return parent.state == .running || now.timeIntervalSince(at) < 600 ? h.with(.running) : h.with(.replied)
         }
+    }
+
+    /// On-demand chronological conversation turns for one Claude Code session from its project JSONL transcript.
+    public static func timeline(folder: URL, session: String, limit: Int = 24) -> [AgentTimelineTurn] {
+        let projects = folder.appending(path: "projects")
+        let dirs = (try? FileManager.default.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? []
+        let targetName = session.split(separator: "/").first.map(String.init) ?? session
+        guard let log = dirs.lazy.map({ $0.appending(path: targetName + ".jsonl") }).first(where: { FileManager.default.isReadableFile(atPath: $0.path) }) else {
+            return []
+        }
+        let text = AgentFiles.tail(log, bytes: 256 * 1024)
+        var turns: [AgentTimelineTurn] = []
+        var pendingSteps = 0
+        for (idx, rawLine) in text.split(separator: "\n").enumerated() {
+            guard let data = rawLine.data(using: .utf8),
+                  let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { continue }
+            let kind = obj["type"] as? String ?? ""
+            let ts = (obj["timestamp"] as? String).flatMap(AgentDates.parse)
+            guard let message = obj["message"] as? [String: Any] else { continue }
+            if kind == "user" {
+                let body = AgentTranscriptText.blocks(message["content"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard !body.isEmpty else { continue }
+                turns.append(AgentTimelineTurn(id: "cc-u-\(idx)", role: .user, text: String(body.prefix(6000)), timestamp: ts, stepCount: 0))
+                pendingSteps = 0
+            } else if kind == "assistant" {
+                if let blocks = message["content"] as? [[String: Any]] {
+                    pendingSteps += blocks.filter { ($0["type"] as? String) == "tool_use" }.count
+                }
+                let body = AgentTranscriptText.blocks(message["content"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard !body.isEmpty else { continue }
+                turns.append(AgentTimelineTurn(id: "cc-a-\(idx)", role: .assistant, text: String(body.prefix(6000)), timestamp: ts, stepCount: pendingSteps))
+                pendingSteps = 0
+            }
+        }
+        return turns.count > limit ? Array(turns.suffix(limit)) : turns
     }
 }
 

@@ -203,14 +203,21 @@ public enum XPeopleAPI {
                 "additionalProperties": false]
     }
 
-    /// How a reply's parent is asked for (shared with research topics).
+    /// How a reply's parent is asked for (shared with research topics). Strengthened 9 December 2026: Marc's
+    /// favourites' replies came back with no parent and headlines like "Repeats old claims" that never said what the
+    /// claim was about. Only the immediate parent and the reply, never the whole thread.
     static let replyRule = """
         A post is a "reply" whenever it answers another post: under someone else's post, in a thread, or under the \
-        author's own post. For every reply you report, fill in_reply_to with the post it answers: its author's \
-        handle, display_name, its x.com url exactly as the search or thread fetch returned it, and its text (at most \
-        300 characters). Fetch the thread only when the search did not already return the post it answers. When you \
-        cannot read that post, still give the handle of the account it answers. in_reply_to is four empty strings \
-        only when the post is not a reply.
+        author's own post. For every reply you report you must fill in_reply_to with the immediate parent post, the \
+        one post it answers (not the rest of the thread): its author's handle, display_name, its x.com url exactly as \
+        the search or thread fetch returned it, and its text as close to verbatim as you have it (at most 300 \
+        characters). Fetch the thread only when the search did not already return the post it answers, and then read \
+        only that parent post. When you cannot read that post, still give the handle of the account it answers. Leave \
+        out a short reply that means nothing on its own ("Uh huh", "Yes", "This", an emoji) when you cannot read the \
+        post it answers. Ground the person's headline and summary in what the replied-to posts are about: name the \
+        subject or claim they responded to (for example "Disputes a claim that Tesla cut prices in China"), never a \
+        vague phrase such as "repeats old claims" or "responds to critics" without saying what about. in_reply_to is \
+        four empty strings only when the post is not a reply.
         """
 
     public static func instructions(leaveOutReplies: Bool) -> String {
@@ -222,7 +229,8 @@ public enum XPeopleAPI {
         schema. Report only what the searches returned: never invent posts, handles, links, times or \
         pictures. people: one entry per account that posted in the period; leave out accounts that posted nothing. \
         For each: handle without @, display_name as X shows it, headline (at most 80 characters naming what they \
-        talked about), summary (one or two sentences on what they said, in your own words), key_points (up to three, \
+        talked about, naming the subject), summary (one or two sentences on what they said and, for replies, what \
+        they were answering, in your own words), key_points (up to three, \
         only when they posted at least three times, else empty). posts: at most \(postsPerPerson) per account, newest \
         first, each with url (the post's x.com address exactly as the search returned it), handle and display_name \
         of the post's author, time in ISO 8601 (empty when unknown), kind ("post", "reply", "quote" or "repost"), \
@@ -331,6 +339,7 @@ public enum XPeopleParser {
                     post.handle = inBatch[author] ?? post.handle
                 }
                 if leaveOutReplies && post.kind == .reply { repliesLeftOut += 1; continue }
+                if isBareReply(post) { dropped += 1; continue }
                 guard seen.insert(post.id).inserted else { continue }
                 var od = digest(owner)
                 guard od.posts.count < max(1, perPerson) else { continue }
@@ -352,6 +361,14 @@ public enum XPeopleParser {
         for i in people.indices { people[i].quiet = quiet }
         return XPeopleResult(responseID: env.responseID, model: env.model, people: people, quiet: quiet,
                              usage: env.usage, incomplete: env.incomplete, dropped: dropped, repliesLeftOut: repliesLeftOut)
+    }
+
+    /// A reply too short to mean anything without the post it answers ("Uh huh", "Yes 👍"), whose parent Grok could not
+    /// read: nothing to show but a shrug, so it goes (9 December 2026).
+    static func isBareReply(_ p: XPost) -> Bool {
+        guard p.kind == .reply, (p.context?.text ?? "").isEmpty, p.images.isEmpty else { return false }
+        let words = p.text.split { $0.isWhitespace || $0.isNewline }
+        return words.count <= 3 && p.text.count <= 24
     }
 
     /// One post object, or nil when it has no x.com address, xAI did not cite it, or it has no text.
@@ -440,8 +457,13 @@ public enum XPostText {
         var head = "• \(p.kind.title): @\(p.handle)"
         if let t = p.time { head += ", " + f.string(from: t) }
         var out = [head, p.text]
-        if let c = p.context, !c.text.isEmpty {
-            out.append("  \(contextLabel(p)): \(c.text)" + (c.url.map { " " + $0.absoluteString } ?? ""))
+        if let c = p.context, !c.text.isEmpty || c.handle != nil {
+            // The parent's author by name and @handle, and its text: Feeds search finds a favourite's reply by what it
+            // answers ("elon musk" finds a reply to Elon Musk's post).
+            var line = "  \(contextLabel(p))"
+            if let n = c.name, !n.isEmpty, n.caseInsensitiveCompare(c.handle ?? "") != .orderedSame { line += " (\(n))" }
+            if !c.text.isEmpty { line += ": \(c.text)" }
+            out.append(line + (c.url.map { " " + $0.absoluteString } ?? ""))
         }
         for i in p.images { out.append("  Picture: \(i)") }
         out.append("  " + p.url.absoluteString)

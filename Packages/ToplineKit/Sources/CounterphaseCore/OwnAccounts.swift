@@ -169,3 +169,60 @@ public enum OwnAccounts {
             && host.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") }
     }
 }
+
+/// The reader's own posts in Feeds (9 December 2026): a personal blog or account whose author or title is the owner's
+/// name (Settings → You) is theirs, so its summary says "Your post…" and never names them in the third person.
+public enum OwnContent {
+    /// True when one of `names` (the item's author, its feed's title) contains the owner's full name as whole words,
+    /// folded for case and accents: "Marc Puricelli", "marc puricelli's blog", "Blog — Marc Puricelli". A one-word
+    /// owner name must match a candidate exactly, so a first name alone never claims someone else's post.
+    public static func isOwner(_ names: [String], owner: String?) -> Bool {
+        let o = tokens(owner ?? "")
+        guard !o.isEmpty else { return false }
+        return names.contains { name in
+            let t = tokens(name)
+            if o.count == 1 { return t == o }
+            guard t.count >= o.count else { return false }
+            return (0...(t.count - o.count)).contains { Array(t[$0..<($0 + o.count)]) == o }
+        }
+    }
+
+    /// Settings → Learning & You → Your sites, as bare hosts: "https://www.Example.org/blog, rowan.example.net" →
+    /// ["example.org", "rowan.example.net"]. Commas, spaces or new lines separate entries; anything without a dot is
+    /// dropped; duplicates go.
+    public static func sites(from text: String) -> [String] {
+        sites(text.split { $0 == "," || $0 == ";" || $0.isWhitespace }.map(String.init))
+    }
+
+    /// Each entry reduced to its host (lower case, no scheme, path, port or `www.`), invalid ones dropped, in order.
+    public static func sites(_ entries: [String]) -> [String] {
+        var seen = Set<String>()
+        return entries.compactMap(host).filter { seen.insert($0).inserted }
+    }
+
+    /// "https://www.Example.org/feed.xml" → "example.org"; nil without a dotted host.
+    public static func host(_ entry: String) -> String? {
+        var s = entry.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let r = s.range(of: "://") { s = String(s[r.upperBound...]) }
+        s = String(s.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+        s = String(s.split(separator: "@").last ?? "")
+        s = String(s.split(separator: ":").first ?? "")
+        while s.hasPrefix("www.") { s.removeFirst(4) }
+        guard s.contains("."), !s.hasPrefix("."), !s.hasSuffix("."),
+              s.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }) else { return nil }
+        return s
+    }
+
+    /// True when one of `urls` (the item's link, its feed's address) is on one of the owner's sites or a subdomain of
+    /// one: "blog.example.org" is on "example.org"; "notexample.org" is not.
+    public static func isOwnSite(_ urls: [String], sites: [String]) -> Bool {
+        let own = Self.sites(sites)
+        guard !own.isEmpty else { return false }
+        return urls.compactMap(host).contains { h in own.contains { h == $0 || h.hasSuffix("." + $0) } }
+    }
+
+    public static func tokens(_ s: String) -> [String] {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+}

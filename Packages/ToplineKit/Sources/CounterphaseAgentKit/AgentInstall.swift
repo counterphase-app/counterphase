@@ -1,7 +1,8 @@
 // `counterphase-agent install <agent>`: the agent's own setup, written into its own folder. Claude Code and Codex get
 // hooks that call the helper at the moments that matter (a turn starts, it waits for the owner, a turn ends), never
 // on every tool step, so Counterphase hears from a busy agent a few times a turn and reads nothing of its own. Hermes
-// gets a short skill telling it when to post. Anything else gets its config and the command to run.
+// gets a short skill telling it when to post. Antigravity CLI (`agy`) gets a named "counterphase" entry in
+// ~/.gemini/config/hooks.json, its config beside its own state in ~/.gemini/antigravity-cli. Anything else gets its config and the command to run.
 //
 // Settings files are merged, not replaced: other keys and hooks stay, earlier Counterphase hooks are swapped for the
 // new ones, and the first change keeps a copy of the file as it was (`<file>.before-counterphase`).
@@ -10,20 +11,21 @@ import Foundation
 
 /// The agents `install` knows how to set up.
 public enum AgentProfile: String, Sendable, CaseIterable, Hashable {
-    case claudeCode = "claude-code", codex, hermes
+    case claudeCode = "claude-code", codex, hermes, antigravity
 
     public var name: String {
         switch self {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
         case .hermes: "Hermes"
+        case .antigravity: "Antigravity CLI"
         }
     }
 
-    /// Claude Code and Codex are coding agents; Hermes is a personal agent.
+    /// Claude Code, Codex and Antigravity CLI are coding agents; Hermes is a personal agent.
     public var kind: AgentKind {
         switch self {
-        case .claudeCode, .codex: .coding
+        case .claudeCode, .codex, .antigravity: .coding
         case .hermes: .personal
         }
     }
@@ -34,6 +36,7 @@ public enum AgentProfile: String, Sendable, CaseIterable, Hashable {
         case .claudeCode: ".claude"
         case .codex: ".codex"
         case .hermes: ".hermes"
+        case .antigravity: ".gemini"
         }
     }
 
@@ -43,7 +46,23 @@ public enum AgentProfile: String, Sendable, CaseIterable, Hashable {
         case .claudeCode: "settings.json"
         case .codex: "hooks.json"
         case .hermes: nil
+        case .antigravity: "config/hooks.json"
         }
+    }
+
+    /// Where its counterphase-agent.json sits inside its folder: beside Antigravity CLI's own state, so the shared
+    /// ~/.gemini folder (Gemini CLI uses it too) gets nothing loose at its top.
+    public var configSubfolder: String? {
+        switch self {
+        case .antigravity: "antigravity-cli"
+        default: nil
+        }
+    }
+
+    /// Antigravity CLI's hooks.json names each set of hooks at its top level; ours is this one key, and the owner's
+    /// other entries are never touched. The others keep events under "hooks".
+    public var namedHooksEntry: String? {
+        self == .antigravity ? "counterphase" : nil
     }
 
     /// Hook event → what it sends. A turn starting is a status; a wait or a finished turn is an `ask`, which passes on
@@ -53,6 +72,8 @@ public enum AgentProfile: String, Sendable, CaseIterable, Hashable {
         switch self {
         case .claudeCode: [("UserPromptSubmit", .status(.working)), ("Notification", .ask(ifQuestion: false)), ("Stop", .ask(ifQuestion: true))]
         case .codex: [("UserPromptSubmit", .status(.working)), ("PermissionRequest", .ask(ifQuestion: false)), ("Stop", .ask(ifQuestion: true))]
+        // A session opening is a quiet idle, each prompt starts a turn, and a turn's end passes on a real question.
+        case .antigravity: [("SessionStart", .status(.idle)), ("PreInvocation", .status(.working)), ("Stop", .ask(ifQuestion: true))]
         case .hermes: []
         }
     }
@@ -81,7 +102,8 @@ public struct AgentInstaller: Sendable {
     /// Where an agent's config lives: in its own folder for the known ones, else ~/.config/counterphase-agent.
     public func configURL(agent: String) -> URL {
         if let p = AgentProfile(agent: agent) {
-            return folder(p).appending(path: AgentConfig.fileName)
+            let base = p.configSubfolder.map { folder(p).appending(path: $0, directoryHint: .isDirectory) } ?? folder(p)
+            return base.appending(path: AgentConfig.fileName)
         }
         return home.home.appending(path: ".config/counterphase-agent/\(agent).json")
     }
@@ -115,6 +137,16 @@ public struct AgentInstaller: Sendable {
 
     /// The settings object with our hooks merged in.
     public func merged(_ settings: [String: Any], _ p: AgentProfile) -> [String: Any] {
+        if let entry = p.namedHooksEntry {
+            // One named entry, replaced whole: other top-level entries (the owner's own hooks) stay as they are.
+            var out = settings
+            var events: [String: Any] = [:]
+            for (event, action) in p.hooks {
+                events[event] = [["hooks": [["type": "command", "command": hookCommand(p, action)]]]]
+            }
+            out[entry] = events
+            return out
+        }
         var out = settings
         var hooks = (settings["hooks"] as? [String: Any]) ?? [:]
         // Drop earlier Counterphase entries everywhere, then add the current ones.
@@ -189,7 +221,7 @@ public struct AgentInstaller: Sendable {
         var result = Result(wrote: [url.path], config: config)
 
         switch profile {
-        case .claudeCode?, .codex?:
+        case .claudeCode?, .codex?, .antigravity?:
             let p = profile!
             let file = folder(p).appending(path: p.hooksFile!)
             var settings: [String: Any] = [:]

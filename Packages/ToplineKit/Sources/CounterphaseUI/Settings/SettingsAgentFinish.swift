@@ -100,11 +100,18 @@ extension SettingsModel {
             if agentsState.readingKey == row.key { f.working = "Reading its key from its reply"; return f }
             return updatesOffer(row, into: f)
         }
-        // On this Mac: nothing to check. Coding agents take hand-overs at once.
+        // On this Mac: nothing to check. Coding agents take hand-overs or run directly from Agents → +.
         var f = AgentFinish(title: "\(name) is added.", note: note)
         if row.known?.handoff != nil {
-            if row.installed { f.title = "\(name) is added. Hand to agent (⇧A) opens it." }
-            else { f.line = "Its app wasn't found on this Mac, so Hand to agent can't open it yet." }
+            if row.installed {
+                if StoreKnowledgeServices.loadSettings(store).handoverEnabled {
+                    f.title = "\(name) is added. Hand to agent (⇧A) opens it."
+                } else {
+                    f.line = "Run it from Agents → +, or turn on Hand to agent."
+                }
+            } else {
+                f.line = "Its app wasn't found on this Mac, so Hand to agent can't open it yet."
+            }
         }
         return updatesOffer(row, into: f)
     }

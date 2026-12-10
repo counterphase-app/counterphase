@@ -66,7 +66,7 @@ struct ItemDetailPopover: View {
     @State private var event: EventDetail?
     @State private var loaded = false
 
-    static let width: CGFloat = 360
+    static let width: CGFloat = 384
 
     /// The edit session when it follows this popover.
     private var session: ItemEditSession? { actions.edit.flatMap { $0.key == subject.key ? $0 : nil } }
@@ -146,12 +146,12 @@ struct ItemDetailPopover: View {
         notes(d?.notes ?? (loaded && d == nil ? r.note : ""))
         footer(deleteHelp: "Delete this reminder" + key("⌫")) {
             if done, let reopen = actions.reopen {
-                PillButton("Mark not done", symbol: "arrow.uturn.backward", help: "Open it again in Reminders") { reopen(); close() }
+                PillButton("Mark not done", symbol: "arrow.uturn.backward", compact: true, help: "Open it again in Reminders") { reopen(); close() }
             } else if !done, let complete = actions.complete {
-                PillButton("Done", symbol: "checkmark", primary: p.today, help: "Tick it off in Reminders (X)") { complete(); close() }
+                PillButton("Done", symbol: "checkmark", primary: p.today, compact: true, help: "Tick it off in Reminders (X)") { complete(); close() }
             }
             if let open = actions.openInReminders {
-                PillButton("Open in Reminders", symbol: "arrow.up.forward.app", help: "Show it in the Reminders app") { open(); close() }
+                PillButton("Open in Reminders", symbol: "arrow.up.forward.app", compact: true, help: "Show it in the Reminders app") { open(); close() }
             }
         }
     }
@@ -205,10 +205,10 @@ struct ItemDetailPopover: View {
         notes(d?.notes ?? "")
         footer(deleteHelp: (session?.guest == true ? "Remove from my calendar" : "Delete this event") + key("⌫")) {
             if let join = actions.join, let url = URL(string: link), url.scheme == "https" {
-                PillButton("Join", symbol: "video", primary: p.today, help: "Open the meeting link") { join(url); close() }
+                PillButton("Join", symbol: "video", primary: p.today, compact: true, help: "Open the meeting link") { join(url); close() }
             }
             if let open = actions.openInCalendar {
-                PillButton("Open in Calendar", symbol: "arrow.up.forward.app", help: "Show it in the Calendar app") { open(); close() }
+                PillButton("Open in Calendar", symbol: "arrow.up.forward.app", compact: true, help: "Show it in the Calendar app") { open(); close() }
             }
         }
     }
@@ -308,23 +308,25 @@ struct ItemDetailPopover: View {
         if let session, session.mode == .confirmDelete {
             ItemDeleteConfirm(session: session, close: close)
         } else {
-            HStack(spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
                 if let session, session.canDelete {
                     QuietIconButton(symbol: "trash", help: deleteHelp) { session.askDelete() }
                 }
-                Spacer(minLength: 0)
-                if let session, session.canEdit {
-                    PillButton("Edit", symbol: "pencil", help: (session.guest ? "Change your alert" : "Change it") + key("E")) {
-                        Task { await session.beginEdit() }
+                FlowRow(spacing: 6) {
+                    if let session, session.canEdit {
+                        PillButton("Edit", symbol: "pencil", compact: true, help: (session.guest ? "Change your alert" : "Change it") + key("E")) {
+                            Task { await session.beginEdit() }
+                        }
                     }
-                }
-                if actions.handOver, let knowledge, knowledge.canHandOver {
-                    PillButton("Hand over", symbol: ActionCommand.handOver.symbol,
-                               help: "Pass this to an agent with a request. You see exactly what goes (⇧A)") {
-                        knowledge.handOver(handoverSubject)
+                    if actions.handOver, let knowledge, knowledge.canHandOver {
+                        PillButton("Hand over", symbol: ActionCommand.handOver.symbol, compact: true,
+                                   help: "Pass this to an agent with a request. You see exactly what goes (⇧A)") {
+                            knowledge.handOver(handoverSubject)
+                        }
                     }
+                    content()
                 }
-                content()
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .padding(.top, 2)
         }

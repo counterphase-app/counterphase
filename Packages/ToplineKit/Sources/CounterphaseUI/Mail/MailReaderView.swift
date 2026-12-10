@@ -530,6 +530,7 @@ struct MailReaderView: View {
                         model.followLink(url, intent: intent, in: item)
                     }, dates: inlineDates, embedsInScrollView: true, compactPadding: inThread,
                     readingStyle: ReadingStyleStore.shared.style,
+                    documentID: item.id,
                     onContentHeight: { height in
                         bodyHeight = height
                     })

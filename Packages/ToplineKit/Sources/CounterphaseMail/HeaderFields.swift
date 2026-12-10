@@ -50,6 +50,8 @@ enum HeaderFields {
         // any the sender wrote.
         header.deliveredTo = addresses(h["delivered-to"]).first?.addr ?? ""
         header.originalTo = addresses(h["x-original-to"]).first?.addr ?? ""
+        header.autoFlags = AutoReplyFlags.flags(autoResponseSuppress: h["x-auto-response-suppress"], returnPathRaw: h["return-path"],
+                                                contentType: h["content-type"])
         return header
     }
 

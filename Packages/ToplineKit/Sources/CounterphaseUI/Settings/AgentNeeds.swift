@@ -2,7 +2,7 @@
 // shown where an agent is added (the finish step), on its Settings card ("What Muse needs") and in onboarding's
 // agents step. These are set in the agent's own service, never in Counterphase, and the list says so. Email agents
 // (Muse, Hermes by email, any mail assistant): read its mailbox, send from it, optionally manage labels, run on a
-// schedule. Coding agents only where it applies: hooks for Claude Code and Codex, Allow replies for T3 Code.
+// schedule. Coding agents only where it applies: hooks for Claude Code, Codex and Antigravity CLI, Allow replies for T3 Code.
 
 import SwiftUI
 import CounterphaseCore
@@ -43,7 +43,7 @@ public struct AgentNeeds: Sendable, Hashable {
     public static func of(_ row: AgentConnection) -> AgentNeeds? {
         if let m = row.mail { return email(row.name, address: m.senders.first) }
         switch row.known {
-        case .claudeCode?, .codex?:
+        case .claudeCode?, .codex?, .antigravity?:
             return AgentNeeds(title: "What \(row.name) needs", whereSet: "Set in \(row.name) on this Mac, not in Counterphase.",
                               items: [Item(line: "Counterphase's hooks in \(row.name)",
                                            help: "So \(row.name) tells Counterphase when it is working, waiting or done. Set up (or Edit → Copy hooks) adds them; nothing else in its settings changes.")])

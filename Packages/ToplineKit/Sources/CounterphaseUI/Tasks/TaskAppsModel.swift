@@ -333,7 +333,7 @@ public final class TaskAppsModel {
     public func closeAdd() { adding = nil }
 
     /// Quick add in Upcoming (Upcoming/QuickAddModel.swift): a to-do the reader has just checked on quick add's own card
-    /// and confirmed with its Add. The only other place a `ConfirmedTask` is made; nothing else calls it. Goes to the
+    /// and confirmed with its Add. With Track's confirmed chooser (`addFollowUp`), the only other places a `ConfirmedTask` is made. Goes to the
     /// app's Inbox. Returns the app's line ("Added to Things.").
     public func addFromQuickAdd(_ draft: TaskDraft) async throws -> String {
         guard draft.isValid, let connector = make(draft.app) else {
@@ -346,6 +346,27 @@ public final class TaskAppsModel {
             return made.message
         } catch let e as TaskAppError {
             throw QuickAddWriteError.notAccepted(e.message(draft.app))
+        }
+    }
+
+    /// Track's "Something to do" (FollowUp/FollowUpCenter.swift) goes to Todoist when it is the ⇧T app: one task with
+    /// the timed due (`due_datetime`) and the mail link, in the remembered project. Nil: Todoist is not the ⇧T app.
+    public var followUpApp: TaskAppKind? { settings.preferred == .todoist ? .todoist : nil }
+
+    /// Adds Track's to-do to the ⇧T app. Returns the app's reference (Todoist's task id) when it gives one.
+    public func addFollowUp(title: String, dueAt: Date, link: URL?) async throws -> String? {
+        guard let app = followUpApp, let connector = make(app) else {
+            throw QuickAddWriteError.notAccepted("Todoist is not connected. Connect it in Settings → Accounts.")
+        }
+        let draft = TaskDraft(app: app, title: title, due: TaskDay(dueAt, calendar: calendar), projectID: settings.todoistProject,
+                              link: link, dueAt: dueAt)
+        guard draft.isValid else { throw QuickAddWriteError.notAccepted("The to-do needs a title.") }
+        do {
+            let made = try await connector.create(ConfirmedTask(draft))
+            created(draft)
+            return made.remoteID
+        } catch let e as TaskAppError {
+            throw QuickAddWriteError.notAccepted(e.message(app))
         }
     }
 

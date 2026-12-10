@@ -1,10 +1,28 @@
 // The Counterphase app. A thin shell: everything lives in Packages/ToplineKit (Counterphase* targets).
 
+import AppKit
 import SwiftUI
 import CounterphaseUI
 
+/// Ensures in-flight mailbox writes (such as a bulk Archive of notifications) finish reaching iCloud/Gmail before
+/// macOS terminates Counterphase, instead of dropping the queue mid-batch.
+@MainActor
+final class CounterphaseAppDelegate: NSObject, NSApplicationDelegate {
+    weak var runtime: CounterphaseRuntime?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let runtime, runtime.hasPendingMailWrites else { return .terminateNow }
+        Task { @MainActor in
+            await runtime.flushPendingMailWrites(timeout: .seconds(25))
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
+
 @main
 struct CounterphaseApp: App {
+    @NSApplicationDelegateAdaptor(CounterphaseAppDelegate.self) private var appDelegate
     /// The runtime on the real store, mailboxes, EventKit and models, or why the store could not be opened.
     @State private var runtime: Result<CounterphaseRuntime, StartupError>
     /// Sparkle updates in Release builds with an update key; nil otherwise (SoftwareUpdater.swift).
@@ -26,7 +44,9 @@ struct CounterphaseApp: App {
         WindowGroup("Counterphase", id: "main") {
             Group {
             switch runtime {
-            case .success(let r): CounterphaseLiveView(runtime: r)
+            case .success(let r):
+                CounterphaseLiveView(runtime: r)
+                    .onAppear { appDelegate.runtime = r }
             case .failure(let e): CounterphaseStartupFailure(reason: e.reason)
             }
             }

@@ -294,4 +294,25 @@ import CounterphaseStore
         await m.pending?.value
         #expect(await preview.hidden.isEmpty)
     }
+
+    @Test func multiSelectArchiveUsesBatchWithProgressUndoAndTracksPendingWrites() async {
+        let fake = Fake(tokens: true)
+        let m = Self.model(fake)
+        m.multiSelectedIDs = [101, 102, 103]
+        #expect(!m.hasPendingMailWrites)
+        m.bulkPerform(.archive)
+        #expect(m.multiSelectedIDs.isEmpty)
+        #expect(m.hasPendingMailWrites, "pending write flag stays true while batch runs")
+        #expect(m.bulkNotice?.tone == .working, "working progress toast shown instead of premature Archived status")
+        #expect(m.bulkNotice?.text == "Archiving 0 of 3…")
+        await m.waitForMailWrites()
+        #expect(!m.hasPendingMailWrites)
+        #expect(await fake.archived == [101, 102, 103])
+        #expect(m.bulkNotice?.tone == .done)
+        #expect(m.bulkNotice?.text == "Archived 3 messages")
+        #expect(m.bulkNotice?.canUndo == true)
+        m.undoBulk()
+        await m.waitForMailWrites()
+        #expect(await fake.undone == [101, 102, 103])
+    }
 }

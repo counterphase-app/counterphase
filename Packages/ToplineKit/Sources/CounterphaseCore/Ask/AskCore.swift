@@ -168,8 +168,12 @@ public enum AskScope: String, Sendable, Hashable, CaseIterable {
             concisely and put the item number in square brackets after each sentence that uses it, like [2] or [1][3]. \
             When the reader refers to a previous answer's sources ("the second one"), use the source order shown after it. \
             Keep it short, plain and human: two to five sentences, or a short list when the reader asks for one. If the \
-            items' content does not contain the answer, reply with exactly \(AskPrompt.notFound) and nothing else — never \
-            guess or stretch a summary to fit. \(AskPrompt.attributionRule) \(AskActionPrompt.answerRule) \(fence.rule) Write British English.
+            question is clearly general knowledge, world history, or personal life advice rather than about the reader's \
+            own mail, feeds, agenda or agents, say briefly: "I'm built to answer questions about your mail, feeds, agenda \
+            and agents — not general knowledge." If one of the items happens to mention the topic, you may add one short \
+            sentence citing it [n], or stop there. Otherwise, if the items' content does not contain the answer, reply \
+            with exactly \(AskPrompt.notFound) and nothing else — never guess or stretch a summary to fit. \
+            \(AskPrompt.attributionRule) \(AskActionPrompt.answerRule) \(fence.rule) Write British English.
             \(PlainStyle.rules)
             """
     }

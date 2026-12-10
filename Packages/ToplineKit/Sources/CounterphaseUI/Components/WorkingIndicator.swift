@@ -1,4 +1,5 @@
 import SwiftUI
+import CounterphaseCore
 
 /// How often the working indicators redraw, and when they hold still (overnight audit, 7 December 2026). Agent rows and
 /// the sidebar can show dots for hours while a session runs, so they redraw at 20 frames a second (the 1.2 s wave
@@ -97,5 +98,98 @@ public struct WorkingBar: View {
         .frame(height: 2)
         .accessibilityElement()
         .accessibilityLabel("Working")
+    }
+}
+
+// MARK: - The working phrase (9 December 2026)
+
+/// Where the assistant model runs, for the working phrase and its hover. Set by the runtime from the "Summaries and
+/// drafts" route each time the model chip is (Runtime/RuntimeR2D.swift); nil shows no phrase (fixtures, AI off).
+@MainActor public enum WorkingPhraseSource {
+    public struct Info: Equatable, Sendable {
+        /// On this Mac or hosted.
+        public var local: Bool
+        /// The route is the built-in model, whose weights may be out of memory (`cold`).
+        public var builtIn: Bool
+        /// The plain fact for the hover: "Running locally on your Mac", "Using OpenAI · gpt-5-mini".
+        public var detail: String
+
+        public init(local: Bool, builtIn: Bool = false, detail: String) {
+            self.local = local; self.builtIn = builtIn; self.detail = detail
+        }
+    }
+
+    public static var current: Info?
+    /// Whether the built-in model's weights are in memory (CounterphaseModels' `BuiltInModel.isLoaded`).
+    public static var isWarm: (@Sendable () async -> Bool)?
+    /// Calls this session, for the seed: two waits in a row start on different words.
+    static var calls = 0
+
+    static func nextSeed(now: Date = Date()) -> Int {
+        calls += 1
+        let day = Calendar(identifier: .gregorian).ordinality(of: .day, in: .year, for: now) ?? 0
+        return ModelWorkingPhrase.seed(dayOfYear: day, call: calls)
+    }
+
+    /// The place for a wait starting now.
+    static func place(_ info: Info) async -> ModelWorkingPhrase.Place {
+        guard info.local else { return .cloud }
+        guard info.builtIn, let isWarm else { return .local(cold: false) }
+        return .local(cold: !(await isWarm()))
+    }
+}
+
+/// A quiet line beside the working dots while the reader waits on a model they asked for: "Putting the kettle on" on
+/// this Mac, "Waiting for it to pick up" for a hosted one (CounterphaseCore/ModelWorkingPhrase.swift). Nothing shows
+/// for the first 400 ms, so a fast answer never flashes a phrase; then one phrase, the next at 5 s, then one every
+/// 6 s, settling on the pool's last word after about 23 s. One `.task` sleeps between changes and goes with the view:
+/// no timers when nothing is running. Reduce Motion keeps the first phrase. The hover names the model plainly;
+/// VoiceOver keeps reading the dots' "Working". Off in Settings → AI & Usage ("Playful waiting notes").
+public struct WorkingPhraseLine: View {
+    @Environment(\.apPalette) private var p
+    @Environment(\.apStaticRendering) private var staticRendering
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(ModelWorkingPhrase.defaultsKey) private var enabled = ModelWorkingPhrase.defaultOn
+    /// Written before the phrase ("· "), where it follows a plain verb.
+    var leading: String
+    @State private var shown: String?
+    @State private var detail = ""
+
+    public init(leading: String = "") { self.leading = leading }
+
+    public var body: some View {
+        Group {
+            if let shown {
+                Text(leading + shown)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(p.faint)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(detail)
+                    .accessibilityHidden(true)
+                    .id(shown)
+                    .transition(reduceMotion ? .identity : .opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: shown)
+        .task(id: enabled && !staticRendering) { await run() }
+    }
+
+    private func run() async {
+        shown = nil
+        guard enabled, !staticRendering, let info = WorkingPhraseSource.current else { return }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let seed = WorkingPhraseSource.nextSeed()
+        let reduce = reduceMotion
+        detail = info.detail
+        var place: ModelWorkingPhrase.Place?
+        while !Task.isCancelled {
+            guard let wake = ModelWorkingPhrase.wake(after: start.duration(to: clock.now), reduceMotion: reduce) else { return }
+            do { try await clock.sleep(until: start.advanced(by: wake)) } catch { return }
+            if place == nil { place = await WorkingPhraseSource.place(info) }
+            guard !Task.isCancelled, let place else { return }
+            shown = ModelWorkingPhrase.shown(at: start.duration(to: clock.now), place: place, seed: seed, reduceMotion: reduce)
+        }
     }
 }

@@ -19,7 +19,21 @@ Hooks are more reliable than reading files, because the agent says it is waiting
 
 ## Wiring the hooks
 
-**Settings → Agents → Set up** (or `counterphase-agent install claude-code|codex`) writes these for you. The same snippets are under **Edit** on the Claude Code and Codex rows in **Settings → Agents**, with copy buttons for pasting by hand.
+**Settings → Agents → Set up** (or `counterphase-agent install claude-code|codex|antigravity`) writes these for you. The same snippets are under **Edit** on the Claude Code, Codex and Antigravity CLI rows in **Settings → Agents**, with copy buttons for pasting by hand.
+
+### Antigravity CLI (`agy`): `~/.gemini/config/hooks.json`
+
+Antigravity CLI names each set of hooks at the top level of its `hooks.json`. Counterphase owns one entry, `"counterphase"`, and never touches the others; its config sits in `~/.gemini/antigravity-cli/counterphase-agent.json`. A session opening sends `idle`, each prompt (`PreInvocation`) sends `working`, and a finished turn (`Stop`) sends `ask --if-question` (a real question, or else idle). Like the others, it never hooks every tool step.
+
+```json
+{
+  "counterphase": {
+    "SessionStart":  [{ "hooks": [{ "type": "command", "command": "'~/.counterphase/bin/counterphase-agent' status idle --agent antigravity --from-hook --quiet || true" }] }],
+    "PreInvocation": [{ "hooks": [{ "type": "command", "command": "'~/.counterphase/bin/counterphase-agent' status working --agent antigravity --from-hook --quiet || true" }] }],
+    "Stop":          [{ "hooks": [{ "type": "command", "command": "'~/.counterphase/bin/counterphase-agent' ask --agent antigravity --from-hook --if-question --quiet || true" }] }]
+  }
+}
+```
 
 ### Claude Code: `~/.claude/settings.json`
 

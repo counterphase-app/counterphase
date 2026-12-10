@@ -289,4 +289,88 @@ import Testing
                                            now: 1000, rules: .lanes)
         #expect(personItem.category == .other && personItem.kind == .people)
     }
+
+    @Test func hideMyEmailUnwrappingAndCommercialAddresses() {
+        let hme = "promo_at_mail_dailynews_example_ch_abc123def4_06b752c5@privaterelay.appleid.com"
+        #expect(Categoriser.unwrapHideMyEmail(hme) == "promo@mail.dailynews.example.ch")
+        #expect(Categoriser.isCommercialAddress(hme))
+
+        let icloudRelay = "offers_at_shop_example_co_uk_tok1_tok2@icloud.com"
+        #expect(Categoriser.unwrapHideMyEmail(icloudRelay) == "offers@shop.example.co.uk")
+        #expect(Categoriser.isCommercialAddress(icloudRelay))
+
+        let editorialRelay = "newsletter_at_dailynews_example_ch_abc123_def456@privaterelay.appleid.com"
+        #expect(Categoriser.unwrapHideMyEmail(editorialRelay) == "newsletter@dailynews.example.ch")
+        #expect(!Categoriser.isCommercialAddress(editorialRelay))
+
+        // Ordinary `_at_` address without two trailing tokens is not mis-decoded.
+        #expect(Categoriser.unwrapHideMyEmail("meet_me_at_the_shop@icloud.com") == nil)
+        #expect(!Categoriser.isCommercialAddress("redaction@dailynews.example.ch"))
+        #expect(!Categoriser.isCommercialAddress("billing@dailynews.example.ch"))
+        #expect(!Categoriser.isCommercialAddress("promoter@dailynews.example.ch"))
+    }
+
+    @Test func standalonePromoFromFavouritePublisherIsHeldWhileNewsStaysWorthReading() {
+        let favs = Favourites(creators: [Creator(match: "Daily Paper", name: "Daily Paper", source: "manual", on: true)])
+
+        // 1. Real news edition from the favourite paper -> Worth reading, newsletter, content.
+        let newsTags = SummaryTags(summary: "Morning news briefing on parliament vote.", senderType: "writer",
+                                   relevance: "none", needs: "none", topics: ["politics"], commercial: false)
+        let newsRow = MatterRow(id: 10, mid: "<news@e>", account: "a", fromName: "Daily Paper",
+                                fromAddr: "newsletter_at_mail_dailypaper_ch_tok1_tok2@privaterelay.appleid.com",
+                                subject: "L'actualité en bref | Parliament vote", ts: 2000,
+                                snippet: "Top stories this morning. Sponsored by Example Watch.", category: "newsletter", bucket: "unsorted")
+        let newsItem = MattersRules.item(newsRow, location: nil, detail: MattersDetail(bulkStrong: true), tags: newsTags,
+                                         favourites: favs, override: nil, nudges: [:], attachments: nil, later: nil,
+                                         now: 2000, rules: .lanes)
+        #expect(newsItem.lane == .worthReading)
+        #expect(newsItem.category == .newsletter && newsItem.kind == .content)
+
+        // 2. Standalone subscription offer from the same favourite paper -> Held back as Promotion!
+        let promoTags = SummaryTags(summary: "Daily Paper is offering a Family subscription for 399 with a 100 voucher.",
+                                    senderType: "writer", relevance: "none", needs: "none",
+                                    topics: ["subscription offer"], commercial: true)
+        let promoRow = MatterRow(id: 11, mid: "<promo@e>", account: "a", fromName: "Daily Paper",
+                                 fromAddr: "promo_at_mail_dailypaper_ch_tok1_tok2@privaterelay.appleid.com",
+                                 subject: "Dernières heures: 4 accès + un bon d'achat de 100.–", ts: 2001,
+                                 snippet: "Profitez de notre offre spéciale Family: 399.– au lieu de 449.–",
+                                 category: "other", bucket: "unsorted")
+        let promoItem = MattersRules.item(promoRow, location: nil, detail: MattersDetail(x: ["strong_promo": 1]), tags: promoTags,
+                                          favourites: favs, override: nil, nudges: [:], attachments: nil, later: nil,
+                                          now: 2001, rules: .lanes)
+        #expect(promoItem.lane == .held && promoItem.why == "Promotion")
+        #expect(promoItem.category == .promotion && promoItem.kind == .shopping)
+
+        // 3. Pre-summary local floor: before AI runs, two-signal (promo@ + bon d'achat) already holds back a favourite.
+        let preSummaryPromo = MattersRules.item(promoRow, location: nil, detail: MattersDetail(x: ["strong_promo": 1]), tags: nil,
+                                                favourites: favs, override: nil, nudges: [:], attachments: nil, later: nil,
+                                                now: 2001, rules: .lanes)
+        #expect(preSummaryPromo.lane == .held && preSummaryPromo.why == "Promotion")
+
+        // 4. Hard escapes still win: pinned, explicit override, replied thread, and billing/action requests!
+        let pinnedPromo = MattersRules.decideLane(detail: MattersDetail(x: ["strong_promo": 1]), category: "promotion",
+                                                  bucket: "unsorted", tags: promoTags, isFavourite: true, pinned: true)
+        #expect(pinnedPromo.lane == .needsYou)
+
+        let overriddenPromo = MattersRules.decideLane(detail: MattersDetail(x: ["strong_promo": 1]), category: "promotion",
+                                                      bucket: "unsorted", tags: promoTags, isFavourite: true, override: .important)
+        #expect(overriddenPromo.lane == .needsYou)
+
+        let billingAction = SummaryTags(summary: "Your payment failed; update your card to keep access.", senderType: "service",
+                                        relevance: "money", needs: "action", action: "update payment card", commercial: true)
+        let billingDecision = MattersRules.decideLane(detail: MattersDetail(), category: "notification", bucket: "unsorted",
+                                                      tags: billingAction, isFavourite: true, bulk: .none)
+        #expect(billingDecision.lane != .held, "a billing action request must not be swallowed by the promotion gate")
+
+        // 5. Article ABOUT sales from newsletter@ does NOT trip the two-signal local floor.
+        let articleAboutSales = CategoriserInput(
+            listUnsub: 1,
+            snippet: "Why winter sales and 50% off vouchers are hurting Swiss retailers.",
+            fromName: "Daily Paper",
+            fromAddr: "newsletter_at_mail_dailypaper_ch_tok1_tok2@privaterelay.appleid.com",
+            subject: "Soldes d'hiver : le casse-tête des commerçants",
+            listUnsubPost: 1
+        )
+        #expect(!Categoriser.isStrongLocalPromotion(articleAboutSales))
+    }
 }

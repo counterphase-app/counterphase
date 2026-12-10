@@ -24,6 +24,9 @@ extension CounterphaseRuntime {
         // Granted folders are read for names, questions and logs; agents that push carry their state (PushInbox.swift).
         agents.load = { PushFallback.read(AgentSourceSettings.load(from: store), pushing: PushRegistry.load(from: store).allowed,
                                           now: now(), calendar: calendar) }
+        agents.loadTimeline = { status in
+            AgentSnapshot.timeline(for: status, sources: AgentSourceSettings.load(from: store))
+        }
         configureAgentSummaries()
         configureT3Replies()
         agents.saveDismissed = { try? store.setSetting(AgentsModel.dismissedKey, json: $0) }
@@ -58,6 +61,14 @@ extension CounterphaseRuntime {
         agents.page.seenGuesses = ((try? store.setting(AgentsModel.seenGuessesKey, as: [String: Double].self)) ?? nil) ?? [:]
         agents.page.saveSeenGuesses = { try? store.setSetting(AgentsModel.seenGuessesKey, json: $0) }
         agents.page.deleteHistory = { agent, stream, day in try? store.deleteAgentHistory(agent: agent, stream: stream, day: day) }
+
+        // Headless local CLI runs (Slice 2, 9 December 2026): lazy XPC client (zero XPC spin-up at launch).
+        let cliRunner = AgentCLIRunnerClient.live(now: now)
+        if let savedFolders = try? store.setting(AgentCLIRunnerClient.foldersKey, as: [String].self) {
+            cliRunner.restoreFolders(savedFolders)
+        }
+        cliRunner.saveFolders = { try? store.setSetting(AgentCLIRunnerClient.foldersKey, json: $0) }
+        agents.cliRunner = cliRunner
 
         let social = shell.social
         social.now = now
@@ -158,7 +169,8 @@ extension CounterphaseRuntime {
         if let model {
             activity.set(.social, "feeds", ActivityText.summarisingPosts)
             let context = ProfilePreferences.load(from: store)
-            let n = await Task.detached { await SocialGists.write(store: store, model: model, context: context, now: now()) }.value
+            let owner = OwnerProfile.load(from: store)?.name
+            let n = await Task.detached { await SocialGists.write(store: store, model: model, context: context, now: now(), owner: owner) }.value
             if n > 0 || fetched > 0 { await shell.social.refresh() }
         }
     }
@@ -185,8 +197,16 @@ extension CounterphaseRuntime {
             case .missing?, nil: installed = false
             }
         }
-        shell.modelChip = ModelChip.make(classifier: setting, glinerInstalled: installed, summaries: try? ModelRouteSetting.load(from: store),
+        let summaries = try? ModelRouteSetting.load(from: store)
+        shell.modelChip = ModelChip.make(classifier: setting, glinerInstalled: installed, summaries: summaries,
                                          summariesError: summariesName.hasPrefix("not available"), progress: glinerProgress, error: glinerError)
+        // The working phrase says where the assistant model runs (Components/WorkingIndicator.swift).
+        WorkingPhraseSource.current = summaries.map { s in
+            let r = s.route
+            return WorkingPhraseSource.Info(local: r.isLocal, builtIn: r.kind == .builtIn,
+                                            detail: ModelWorkingPhrase.detail(local: r.isLocal, provider: r.providerName, model: r.model))
+        }
+        WorkingPhraseSource.isWarm = { await BuiltInModel.isLoaded() }
     }
 
     /// The chip's Download: the same verified install as Settings → Models, then the classifiers are rebuilt.

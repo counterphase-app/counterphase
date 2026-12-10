@@ -68,13 +68,13 @@ struct KnowledgePane: View {
             if let message { GuidedNote(message) }
         }
         GuidedCard {
-            Toggle(isOn: Binding(get: { settings.autoSaveHighlights }, set: { on in run { folders.setAutoSaveHighlights(on); return nil } })) {
-                HStack(spacing: 6) {
-                    Text("Save highlights automatically").font(.system(size: 13.5, weight: .medium)).foregroundStyle(p.ink)
-                    InfoHover(text: "Each item's highlights from focus reading are kept up to date as one note in the Highlights folder.")
-                }
+            HStack(spacing: 6) {
+                Text("Save highlights automatically").font(.system(size: 13.5, weight: .medium)).foregroundStyle(p.ink)
+                InfoHover(text: "Each item's highlights from focus reading are kept up to date as one note in the Highlights folder.")
+                Spacer(minLength: 8)
+                GuidedSwitch("Save highlights automatically",
+                             on: Binding(get: { settings.autoSaveHighlights }, set: { on in run { folders.setAutoSaveHighlights(on); return nil } }))
             }
-            .toggleStyle(.switch).controlSize(.small)
         }
         GuidedCard {
             GuidedHeading("Save automatically", tint: tint)

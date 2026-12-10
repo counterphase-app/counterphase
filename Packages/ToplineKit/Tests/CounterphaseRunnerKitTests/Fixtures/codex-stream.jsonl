@@ -1,0 +1,15 @@
+{"type":"thread.started","thread_id":"0199A213-81C0-7800-8AA1-BBAB2A035A53"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"SECRET_REASONING considering where the tests live"}}
+{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"bash -lc 'rg -n \"@media print\" styles'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"bash -lc 'rg -n \"@media print\" styles'","aggregated_output":"SECRET_TOOL_OUTPUT styles/print.css:1:@media print","exit_code":0,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"bash -lc 'swift test'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"bash -lc 'swift test'","aggregated_output":"SECRET_TOOL_OUTPUT sandbox denied","exit_code":1,"status":"declined"}}
+{"type":"item.completed","item":{"id":"item_3","type":"file_change","changes":[{"path":"/Users/example/Developer/sample-site/styles/print.css","kind":"update"}],"status":"completed"}}
+{"type":"item.started","item":{"id":"item_4","type":"mcp_tool_call","server":"notes","tool":"search","arguments":{"q":"SECRET_TOOL_OUTPUT"},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_4","type":"mcp_tool_call","server":"notes","tool":"search","result":{"content":"SECRET_TOOL_OUTPUT"},"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_5","type":"web_search","query":"css print media query"}}
+{"type":"item.completed","item":{"id":"item_6","type":"todo_list","items":[{"text":"SECRET_REASONING plan","completed":false}]}}
+{"type":"error","message":"SECRET_TOOL_OUTPUT transient"}
+{"type":"item.completed","item":{"id":"item_7","type":"agent_message","text":"I merged the duplicate print rules into one block."}}
+{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":0,"output_tokens":300}}

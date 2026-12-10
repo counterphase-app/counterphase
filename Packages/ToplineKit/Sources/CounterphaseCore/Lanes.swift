@@ -130,15 +130,33 @@ extension Categoriser {
     static let promoStrong = PyRegex(
         #"(\d{1,2}\s*%\s*(off|discount|cashback|rabais|remise|r[ée]duction|descuento|rabatt|sconto|sparen)\b|"#
         + #"\b(save|up to|get|enjoy|extra|take)\s+\d{1,2}\s*%|"#
+        + #"\bsave\s+(\$|£|€|chf\s*)\d+|"#
         + #"(\$|£|€|chf\s*)\d+\s*(off|discount)\b|"#
         + #"\b(flash sale|big sale|winter sale|summer sale|spring sale|autumn sale|clearance|black friday|cyber monday|"#
         + #"free shipping|free delivery|promo code|discount code|coupon|voucher|gift guide|shop now|buy now|"#
-        + #"new arrivals|just dropped|limited[- ]time offer|ends (today|tonight|soon)|last chance to (save|shop|buy)|"#
+        + #"new arrivals|just dropped|limited[- ]time offer|special offer|subscription offer|ends (today|tonight|soon)|last chance to (save|shop|buy)|"#
         + #"half off|money off|"#
-        + #"soldes|vente priv[ée]e|rabais|code promo|bon d\'achat|derni[èe]re chance|"#
+        + #"soldes|vente priv[ée]e|rabais|code promo|bon d\'achat|derni[èe]re chance|offre sp[ée]ciale|au lieu de\s+\d|"#
         + #"rebajas|cup[óo]n|descuento|[úu]ltima oportunidad|"#
-        + #"gutschein|rabatt|sonderangebot|nur heute|"#
+        + #"gutschein|rabatt|sonderangebot|sonderpreis|nur heute|statt\s+\d|"#
         + #"saldi|sconto|buono sconto)\b)"#, ignoreCase: true)
+
+    /// Two-signal local promotion floor: requires BOTH a dedicated promotional sender address (e.g. `promo@`,
+    /// including unwrapped Apple Hide My Email relays) AND strong commercial phrasing in subject/snippet, while
+    /// never firing on replies, security codes, receipts/deliveries, or pure editorial newsletter hosts.
+    public static func isStrongLocalPromotion(_ m: CategoriserInput, isReply: Bool = false, security: Bool = false) -> Bool {
+        guard !isReply, !security else { return false }
+        let subj = m.subject ?? ""
+        if Self.security.matches(subj) { return false }
+        if (delivery.matches(subj) || receipt.matches(subj)) && !promoStrong.matches(subj) { return false }
+        let effective = effectiveAddress(m.fromAddr)
+        let rp = domain(m.returnPath ?? "").lowercased()
+        let fd = domain(effective).lowercased()
+        let uh = (m.listUnsubHost ?? "").lowercased()
+        if editorialHosts.contains(where: { rp.contains($0) || fd.contains($0) || uh.contains($0) }) { return false }
+        let text = subj + " " + (m.snippet ?? "").pyPrefix(160)
+        return isCommercialAddress(m.fromAddr) && promoStrong.matches(text)
+    }
 
     /// Publishing & essay newsletter platforms: a stray promotional word in an article snippet shouldn't flip them to shopping.
     static let editorialHosts = ["substack.com", "beehiiv.com", "ghost.io", "buttondown.email", "buttondown.com",
@@ -151,7 +169,11 @@ extension Categoriser {
     /// notification.
     public static func categorise(_ m: CategoriserInput, _ ev: [String], newsletterSender: Bool = false,
                                   verdict: BulkVerdict) -> (MailCategory, Bool) {
-        guard verdict.strong else { return categorise(m, ev, newsletterSender: newsletterSender) }
+        guard verdict.strong else {
+            let (cat, sec) = categorise(m, ev, newsletterSender: newsletterSender)
+            if !sec && isStrongLocalPromotion(m, security: sec) { return (.promotion, false) }
+            return (cat, sec)
+        }
         let subj = m.subject ?? ""
         if security.matches(subj) { return (.notification, true) }
         let addr = m.fromAddr ?? ""
@@ -161,11 +183,12 @@ extension Categoriser {
         }
         if ev.contains("no-reply") || ev.contains("auto-submitted") { return (.notification, false) }
         let rp = domain(m.returnPath ?? "").lowercased()
-        let fd = domain(addr).lowercased()
+        let fd = domain(effectiveAddress(addr)).lowercased()
         let uh = (m.listUnsubHost ?? "").lowercased()
         let editorial = editorialHosts.contains { rp.contains($0) || fd.contains($0) || uh.contains($0) }
         if editorial { return (.newsletter, false) }
         let text = subj + " " + (m.snippet ?? "").pyPrefix(160)
+        if isCommercialAddress(addr) && promoStrong.matches(text) { return (.promotion, false) }
         let sender = (m.fromName ?? "") + " " + addr
         if !newsletterSender && !newsletter.matches(sender + " " + subj) && promoStrong.matches(text) { return (.promotion, false) }
         return (.newsletter, false)
@@ -203,6 +226,27 @@ extension MattersRules {
         let modelAsks = s.map { $0.needs != "none" && !noisySenders.contains($0.senderType) && !$0.commercial } ?? false
         let threadMine = (x["thread_mine"] ?? 0) != 0
         let security = (x["security"] ?? 0) != 0
+        let strongPromo = (x["strong_promo"] ?? 0) != 0
+
+        // Promotion gate: standalone commercial pitches are held back even when from a favourite or writer,
+        // unless a hard escape applies (pinned, explicit override, a thread you wrote in, security code,
+        // family/school action, or the AI says it asks you to reply/act).
+        let isFamilyAction = s.map { familySenders[$0.senderType] != nil && (familyLife.contains($0.relevance) || $0.needs != "none") } ?? false
+        let isConfirmedPromo: Bool = {
+            guard !threadMine, !security, !isFamilyAction else { return false }
+            if let s {
+                // Full-body AI summary is authoritative: commercial == true and no action/reply requested.
+                return s.commercial && s.needs == "none"
+            }
+            // Pre-summary local floor: only override favourites/writers when two independent local signals agree.
+            return strongPromo
+        }()
+        if isConfirmedPromo {
+            let promoEvidence = facts + (s != nil
+                ? ["The model read this as a standalone commercial offer"]
+                : ["Sent from a promotional address with commercial offer phrasing"])
+            return LaneDecision(.held, "Promotion", s != nil ? .medium : .high, evidence: promoEvidence)
+        }
 
         if bulk.strong && !security {
             if threadMine { return LaneDecision(.needsYou, "A conversation you took part in", .medium, evidence: facts) }

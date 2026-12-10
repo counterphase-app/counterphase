@@ -124,6 +124,9 @@ extension MailViewModel {
                 let out = try await actions.sendNewMessage(request, accountID: accountID, session: session)
                 self.newMailDrafts.remove(session)
                 self.draftsRevision += 1
+                if snapshot.trackIfNoReply {
+                    self.onTrackedSend(nil, accountID, snapshot.subject, snapshot.to, request.messageID)
+                }
                 if let forwardedID = snapshot.forwardedItemID {
                     self.recordForward(itemID: forwardedID, to: snapshot.to,
                                        note: Self.forwardIntro(from: snapshot.text), at: self.wallClock())
@@ -524,6 +527,10 @@ struct NewMailComposeView: View {
                 PillButton("Discard") { model.discardNewMail() }
             }
             .disabled(compose.phase == .saving)
+            if model.followUps != nil, compose.canSend, compose.isEditable {
+                FollowUpComposerChip(on: compose.trackIfNoReply, suggested: FollowUpComposerChip.suggests(text: compose.text, to: compose.to),
+                                     day: model.trackDay) { model.newCompose?.trackIfNoReply.toggle() }
+            }
 
             HStack(spacing: 6) {
                 let isErr: Bool = { if case .failed = compose.phase { true } else { false } }()

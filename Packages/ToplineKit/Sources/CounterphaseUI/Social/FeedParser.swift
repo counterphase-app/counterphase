@@ -308,6 +308,11 @@ public enum FeedParser {
         private var current: Draft?
         private var stack: [String] = []
         private var buffer = ""
+        /// An item's <title>, collected across any child elements (Atom `type="xhtml"` wraps it in a <div>; inline
+        /// <em> or <span> happen too). The shared buffer restarts at every element, so such a title used to come out
+        /// empty and the item was named by its body's first words (9 December 2026, a personal blog's posts).
+        private var titleDepth: Int?
+        private var titleText = ""
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
                     attributes: [String: String] = [:]) {
@@ -318,6 +323,10 @@ public enum FeedParser {
             }
             stack.append(n)
             buffer = ""
+            if n == "title", current != nil, titleDepth == nil, stack.count >= 2, ["item", "entry"].contains(stack[stack.count - 2]) {
+                titleDepth = stack.count
+                titleText = ""
+            }
             if n.hasPrefix("itunes:") { podcast = true }
             if n == "enclosure", (attributes["type"] ?? "").hasPrefix("audio/") { podcast = true }
             if n == "item" || n == "entry" { current = Draft() }
@@ -383,9 +392,16 @@ public enum FeedParser {
             }
         }
 
-        func parser(_ parser: XMLParser, foundCharacters string: String) { buffer += string }
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            buffer += string
+            if titleDepth != nil { titleText += string }
+        }
 
-        func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) { buffer += String(decoding: CDATABlock, as: UTF8.self) }
+        func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+            let s = String(decoding: CDATABlock, as: UTF8.self)
+            buffer += s
+            if titleDepth != nil { titleText += s }
+        }
 
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
             let n = name.lowercased()
@@ -407,7 +423,11 @@ public enum FeedParser {
                 return
             }
             switch n {
-            case "title": if parent == "item" || parent == "entry" { c.title = value }
+            case "title":
+                if titleDepth == stack.count {
+                    c.title = titleText
+                    titleDepth = nil
+                }
             case "guid", "id": if parent == "item" || parent == "entry" { c.guid = value }
             case "link": if kind == .rss, !value.trimmed.isEmpty { c.link = value.trimmed }
             case "comments": if parent == "item", !value.trimmed.isEmpty { c.related.append(value.trimmed) }

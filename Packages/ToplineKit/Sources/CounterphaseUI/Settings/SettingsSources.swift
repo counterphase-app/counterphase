@@ -20,6 +20,8 @@ public struct SourceImport: Sendable, Hashable {
     public var candidates: [SourceCandidate]
     /// Titles already followed (or listed twice).
     public var already: [String]
+    /// The accounts of a following list already followed in Counterphase, shown ticked and greyed in the picker.
+    public var followed: [SourceCandidate] = []
     public var invalid: [OPMLPreview.Invalid]
     public var upgraded: Int
     public var selected: Set<String>
@@ -50,11 +52,41 @@ public struct SourceImport: Sendable, Hashable {
     public static func following(_ list: [SourceCandidate], existing: [FeedSource], section: OutThereSection, heading: String,
                                  origin: Origin = .following) -> SourceImport {
         let known = Set(existing.map(\.identity))
-        var fresh: [SourceCandidate] = [], already: [String] = []
+        var fresh: [SourceCandidate] = [], already: [String] = [], followed: [SourceCandidate] = []
         for c in list where RetiredFeed.matching(c.host) == nil {
-            if known.contains(c.id) { if !already.contains(c.title) { already.append(c.title) } } else { fresh.append(c) }
+            if known.contains(c.id) {
+                if !already.contains(c.title) { already.append(c.title) }
+                if !followed.contains(where: { $0.id == c.id }) { followed.append(c) }
+            } else {
+                fresh.append(c)
+            }
         }
-        return SourceImport(origin: origin, section: section, heading: heading, candidates: fresh, already: already, selectAll: origin != .following)
+        var i = SourceImport(origin: origin, section: section, heading: heading, candidates: fresh, already: already, selectAll: origin != .following)
+        i.followed = followed
+        return i
+    }
+
+    /// A Mastodon or Bluesky following list: chosen in the "Choose who to follow" sheet.
+    public var isSocialFollowing: Bool { origin != .opml && (section == .mastodon || section == .bluesky) }
+
+    /// Whether `c` matches the picker's search (name or handle, ignoring case and accents); everything for an empty one.
+    public static func matches(_ c: SourceCandidate, _ query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        guard !q.isEmpty else { return true }
+        let words = q.split(separator: " ").map(String.init)
+        let hay = (c.title + " " + c.detail).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return words.allSatisfy { hay.contains($0.hasPrefix("@") && $0.count > 1 ? String($0.dropFirst()) : $0) }
+    }
+
+    /// Candidates the search shows, in list order.
+    public func visible(matching query: String) -> [SourceCandidate] { candidates.filter { Self.matches($0, query) } }
+
+    /// Already-followed accounts the search shows.
+    public func visibleFollowed(matching query: String) -> [SourceCandidate] { followed.filter { Self.matches($0, query) } }
+
+    /// Select all / Deselect all, for what the search shows only; choices hidden by the search are kept.
+    public mutating func setAll(_ on: Bool, matching query: String) {
+        for c in visible(matching: query) where c.url != nil { if on { selected.insert(c.id) } else { selected.remove(c.id) } }
     }
 
     public var pickable: [SourceCandidate] { candidates.filter { $0.url != nil } }
@@ -107,6 +139,16 @@ public struct SourceCardStatus: Sendable, Hashable {
     public var count: Int
     public var text: String
     public var tone: Tone
+
+    /// Mastodon's and Bluesky's cards (9 December 2026): profile feeds are public, so without a sign-in the card says
+    /// "1 public feed" rather than suggesting an account is connected; with one, "Signed in · 3 feeds".
+    public static func social(feeds n: Int, signedIn: Bool, waiting: Int, failing: Int) -> SourceCardStatus {
+        let feeds = "\(n) \(signedIn ? "" : "public ")\(n == 1 ? "feed" : "feeds")"
+        if n == 0 { return signedIn ? .init(count: 0, text: "Signed in", tone: .ok) : .init(count: 0, text: "Not set up", tone: .off) }
+        if waiting > 0 { return .init(count: n, text: "Waiting for your OK", tone: .waiting) }
+        if failing > 0 { return .init(count: n, text: failing == 1 ? "1 not reading" : "\(failing) not reading", tone: .problem) }
+        return .init(count: n, text: signedIn ? "Signed in · \(feeds)" : feeds, tone: .ok)
+    }
 }
 
 public struct OutThereSourcesState: Sendable {
@@ -163,6 +205,12 @@ extension SettingsModel {
             let n = feeds(in: s).count
             if n == 0 { return .init(count: 0, text: newsletterSenders.isEmpty ? "None in your mail" : "\(newsletterSenders.count) in your mail", tone: .off) }
             return .init(count: n, text: "Read on this Mac", tone: .ok)
+        case .mastodon, .bluesky:
+            let list = feeds(in: s).filter(\.enabled)
+            let signedIn = s == .mastodon ? social.connection != nil : social.blueskyConnection != nil
+            return SourceCardStatus.social(feeds: list.count, signedIn: signedIn,
+                                           waiting: FeedStore.pendingHosts(list, allowed: allowedHosts).count,
+                                           failing: list.filter { $0.error != nil }.count)
         default:
             let list = feeds(in: s).filter(\.enabled)
             if list.isEmpty { return .init(count: 0, text: "Not set up", tone: .off) }
@@ -267,6 +315,19 @@ extension SettingsModel {
         outThere.lookup = .idle
         outThere.discoveredPick = nil
         added("Added \(f.title.isEmpty ? f.host : f.title).", name: f.title.isEmpty ? f.host : f.title)
+    }
+
+    /// Import podcasts…: the guided sheet. The ticked shows are followed as podcasts (allowing each feed's site).
+    public func openPodcastImport() {
+        let store = store, now = services.now
+        podcastImport = PodcastImportModel(
+            resolver: PodcastImportResolver(http: services.sourcesHTTP),
+            followed: { PodcastImportRow.followed(in: store) },
+            add: { [weak self] rows in
+                let n = await PodcastImportRow.followInBackground(rows, in: store, now: now())
+                if n > 0 { self?.added("Following \(n) imported \(n == 1 ? "show" : "shows").", name: n == 1 ? rows.first?.title : nil) }
+                return n
+            })
     }
 
     /// A show from the podcast finder: its feed is followed as a podcast (Add agrees to its host, stated on hover).
@@ -388,10 +449,32 @@ extension SettingsModel {
         notice = "Signed out of Mastodon. The sign-in was removed from this Mac."
     }
 
-    /// Bluesky by handle: follows are public, so there is nothing to sign in to.
+    /// Bluesky by handle: follows are public, so a handle is enough to read them.
     public func lookUpBluesky() async {
         outThere.problem = nil
         if let i = await social.lookUpBluesky(existing: feeds) { outThere.pendingImport = i }
+    }
+
+    /// Bluesky with an app password, for replying; then who the account follows.
+    public func signInBluesky() async {
+        outThere.problem = nil
+        if let i = await social.signInBluesky(existing: feeds) { outThere.pendingImport = i }
+    }
+
+    public func readBlueskyAgain() async {
+        outThere.problem = nil
+        if let i = await social.readBluesky(existing: feeds) { outThere.pendingImport = i }
+    }
+
+    public func signOutBluesky() async {
+        await social.signOutBluesky()
+        notice = "Signed out of Bluesky. The session was removed from this Mac."
+    }
+
+    /// Mastodon's "Allow replying": a second sign-in that adds the reply permission.
+    public func allowMastodonReplies() async {
+        await social.allowMastodonReplies()
+        if social.connection?.canReply == true { notice = "Replying is allowed. Counterphase posts only when you press Send." }
     }
 
     /// A dropped or chosen CSV: Mastodon's following export or Google Takeout's YouTube subscriptions.
@@ -414,9 +497,13 @@ extension SettingsModel {
     }
 
     /// An OPML file read into the shared preview (and `opmlPreview`, which older callers read).
-    public func previewOPML(_ data: Data, name: String) {
+    public func previewOPML(_ data: Data, name: String, in section: OutThereSection = .feeds) {
         previewOPML(data)
         if !name.isEmpty { updateImport { $0.heading = "From \(name)" } }
+        if section != .feeds, outThere.pendingImport != nil {
+            updateImport { $0.section = section }
+            outThere.section = section
+        }
     }
 
     public func updateImport(_ change: (inout SourceImport) -> Void) {

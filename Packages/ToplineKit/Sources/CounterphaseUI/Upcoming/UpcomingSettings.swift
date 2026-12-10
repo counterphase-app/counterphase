@@ -16,7 +16,7 @@ struct UpcomingSettingsPane: View {
                         subtitle: "Where quick add (⌘N) puts things, and the weather and holidays on each day.", tint: tint)
         }
         // Quick add (Upcoming/QuickAddView.swift): default calendar, list and the times of day.
-        if let quick = model.services.quickAdd { QuickAddSettingsView(model: quick, tint: tint) }
+        if let quick = model.services.quickAdd { QuickAddSettingsView(model: quick, tint: tint).settingAnchor("brief.quickAdd") }
         weatherCard
         holidaysCard
         categoriesCard
@@ -31,13 +31,14 @@ struct UpcomingSettingsPane: View {
                     GuidedNote("About ten days ahead, for home and for towns your calendar takes you to (a flight, a train, a hotel or an event elsewhere). Only town names go to Open-Meteo, a few times a day.")
                 }
                 Spacer()
-                GuidedSwitch(tint: ConsentBox.warm, on: Binding(get: { model.upcomingWeatherOn }, set: { model.upcomingWeatherOn = $0 }))
+                GuidedSwitch("Weather on each day", tint: ConsentBox.warm, on: Binding(get: { model.upcomingWeatherOn }, set: { model.upcomingWeatherOn = $0 }))
             }
             if on {
                 GuidedField(label: "Home", placeholder: homePlaceholder, text: $model.upcoming.place, width: 280)
                 if model.upcoming.weather == nil { GuidedNote("On because the Brief's weather is on. Switch it here to choose for Agenda alone.") }
             }
         }
+        .settingAnchor("brief.agendaWeather")
     }
 
     /// What is used while the field is empty.
@@ -56,7 +57,7 @@ struct UpcomingSettingsPane: View {
                     GuidedNote("Each region's country code and the year go to Nager.Date about once a month; nothing about you.")
                 }
                 Spacer()
-                GuidedSwitch(tint: tint, on: $model.upcoming.holidaysFromWeb)
+                GuidedSwitch("Public holidays from the web", on: $model.upcoming.holidaysFromWeb)
             }
             if model.upcoming.holidaysFromWeb {
                 GuidedHeading("Regions", tint: tint)
@@ -73,6 +74,7 @@ struct UpcomingSettingsPane: View {
                 GuidedNote("The first is home: its Mother's and Father's Day show too. Others' holidays carry their country code.")
             }
         }
+        .settingAnchor("brief.holidays")
     }
 
     @ViewBuilder private func subdivisionMenu(_ r: HolidayRegion) -> some View {
@@ -109,7 +111,7 @@ struct UpcomingSettingsPane: View {
             GuidedHeading("Show on the days", tint: tint)
             ForEach(OccasionCategory.allCases, id: \.self) { c in
                 HStack(alignment: .top, spacing: 10) {
-                    GuidedSwitch(tint: tint, on: Binding(get: { model.upcoming.shows(c) }, set: { model.upcoming.set(c, shown: $0) }))
+                    GuidedSwitch("Show \(c.label) on the days", on: Binding(get: { model.upcoming.shows(c) }, set: { model.upcoming.set(c, shown: $0) }))
                     VStack(alignment: .leading, spacing: 2) {
                         Label(c.label, systemImage: c.symbol).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(p.ink)
                         GuidedNote(c.help)
@@ -118,5 +120,6 @@ struct UpcomingSettingsPane: View {
                 }
             }
         }
+        .settingAnchor("brief.occasions")
     }
 }

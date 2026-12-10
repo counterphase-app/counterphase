@@ -21,6 +21,8 @@ extension CounterphaseRuntime {
             guard await events.requestAccess() == .granted else { throw EventsError.notGranted }
             return try await events.range(from: from, to: to)
         }
+        // Counterphase's own events still show when Calendar access is off, beside the "Calendar access is off" line.
+        shell.upcoming.loadLocalEvents = { from, to in await events.localRange(from: from, to: to) }
         // Weather and holidays on each day (Upcoming/UpcomingExtras.swift): the Brief's Open-Meteo OK and place.
         let extras = UpcomingExtrasService(extras: shell.upcoming.extras, store: deps.store, forecasts: forecastFetcher,
                                            holidays: holidayFetcher, calendar: shell.upcoming.calendar, now: { now() },

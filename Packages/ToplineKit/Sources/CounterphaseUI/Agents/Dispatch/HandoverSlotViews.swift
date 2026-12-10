@@ -24,7 +24,7 @@ public enum HandoverDensity: Sendable, Hashable {
 public struct HandoverStripContent: Hashable, Sendable {
     public enum Tone: Hashable, Sendable { case working, answered, quiet, problem }
     public enum Action: Hashable, Sendable {
-        case read, openInAgents, viewInAgents, retry(String), editRequest, askAgain, openAgain, showFile, fixFolder(String)
+        case read, openInAgents, viewInAgents, retry(String), editRequest, askAgain, openAgain, showFile, fixFolder(String), undo
 
         public var title: String {
             switch self {
@@ -37,6 +37,7 @@ public struct HandoverStripContent: Hashable, Sendable {
             case .openAgain: "Open again"
             case .showFile: "Show file"
             case .fixFolder(let label): label
+            case .undo: "Undo"
             }
         }
     }
@@ -107,12 +108,31 @@ public struct HandoverStripContent: Hashable, Sendable {
         }
     }
 
+    /// A hand-over to an email agent: the undo pause, then sent (it answers when it checks its mail), or not sent.
+    public static func email(_ send: AgentEmailSend, problem: String? = nil) -> HandoverStripContent {
+        switch send.state {
+        case .waiting:
+            return HandoverStripContent(text: "Emailing \(send.name) in a moment", tone: .working, symbol: "envelope", dots: true,
+                                        actions: [.undo])
+        case .sending:
+            return HandoverStripContent(text: "Emailing \(send.name)…", tone: .working, symbol: "envelope", dots: true)
+        case .sent:
+            return HandoverStripContent(text: "Emailed \(send.name). It answers when it checks its mail.", tone: .working, symbol: "envelope")
+        case .failed:
+            return HandoverStripContent(text: problem ?? send.stateLine, tone: .problem, symbol: "exclamationmark.circle",
+                                        actions: [.retry("Retry"), .editRequest])
+        case .uncertain:
+            return HandoverStripContent(text: send.stateLine, tone: .problem, symbol: "questionmark.circle")
+        }
+    }
+
     /// The strip for a slot's state; nil while idle or composing.
     @MainActor public static func of(_ state: HandoverSlotState, model: AgentSendModel) -> HandoverStripContent? {
         switch state {
         case .idle, .composing: return nil
         case .sending(let agent): return sending(agent)
         case .receipt(let r): return receipt(r)
+        case .email(let send): return email(send, problem: model.actionProblems[send.id])
         case .request(let cue):
             let row = model.log.first { $0.id == cue.sendID }
             var content = request(cue, viewed: model.isViewed(cue.sendID),
@@ -164,7 +184,7 @@ public struct HandoverSlot: View {
                 case .idle: EmptyView()
                 case .composing:
                     if let session = model.session { HandoverComposerView(model: model, session: session, density: density) }
-                case .sending, .receipt:
+                case .sending, .receipt, .email:
                     if let content = HandoverStripContent.of(state, model: model) { strip(content, model) }
                 case .request(let cue):
                     if cue.phase == .answered, model.answersOpen.contains(slot) {
@@ -187,6 +207,15 @@ public struct HandoverSlot: View {
     }
 
     private func act(_ action: HandoverStripContent.Action, _ model: AgentSendModel, followUp: Bool = false) {
+        if case .email(let send) = model.slotState(slot) {
+            switch action {
+            case .undo: model.undoEmail(slot: slot, item: item())
+            case .retry: model.retryEmail(slot: slot)
+            case .editRequest: model.compose(item(), slot: slot, target: .email(send.agent))
+            default: break
+            }
+            return
+        }
         let sendID: String? = if case .request(let cue) = model.slotState(slot) { cue.sendID } else { nil }
         switch action {
         case .read: model.setAnswerOpen(true, slot: slot)
@@ -195,6 +224,7 @@ public struct HandoverSlot: View {
         case .openAgain: model.openAgain(slot: slot)
         case .showFile: model.revealFile(slot: slot)
         case .fixFolder: Task { await model.fixFolder(slot: slot, item: item()) }
+        case .undo: break
         case .editRequest, .askAgain:
             let row = sendID.flatMap { id in model.log.first { $0.id == id } }
             if followUp, let row {
@@ -271,6 +301,7 @@ struct HandoverStrip: View {
         case .openAgain: "Opens the agent again with the same request. Nothing runs until you press Return there"
         case .showFile: "Shows the hand-over file in Finder"
         case .fixFolder: "Choose the folder again, then hand over"
+        case .undo: "Takes it back. Nothing has been sent yet"
         }
     }
 }
@@ -367,9 +398,11 @@ struct HandoverComposerView: View {
 
     private var agentMenu: some View {
         Menu {
-            let first = model.targets.first { if case .coding = $0 { true } else { false } }
-            ForEach(model.targets) { t in
-                if t == first, !model.connections.isEmpty { Divider() }
+            let all = model.targets
+            let first = all.first { if case .coding = $0 { true } else { false } }
+            ForEach(all) { t in
+                // Personal agents (Runs API and email) above, the apps on this Mac below.
+                if t == first, t != all.first { Divider() }
                 Button {
                     session.target = t
                     focus = .field
@@ -630,6 +663,9 @@ struct WhatGoesDrawer: View {
                     }
                 }
             }
+            HandoverAttachmentsToggle(attachments: session.attachments, include: $session.includeAttachments,
+                                      available: AgentAttachmentSupport.supports(session.target) && !session.isPersonal,
+                                      targetLabel: session.targetLabel, byEmail: session.isEmail)
             if !session.includedThreadTurns.isEmpty {
                 earlierMessagesList(session.includedThreadTurns)
             }

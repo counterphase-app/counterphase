@@ -28,6 +28,8 @@ public struct PersonalSnapshot: Sendable, Hashable {
     public var teaching = NoiseTeaching()
     /// Posts pushed through counterphase-agent, with the on-Mac model's Brief line and verdict (PushInbox.swift).
     public var pushed = PushJudgements()
+    /// `"agent:postID"` keys for email-agent replies that answer a message the owner sent.
+    public var repliedKeys: Set<String> = []
     public init() {}
 }
 
@@ -89,6 +91,8 @@ public struct PersonalAgentsEngine: Sendable {
         s.filters = PersonalFilters((try? FeedStore(store.db).mutes()) ?? FeedMutes())
         s.teaching = ((try? store.setting(NoiseTeaching.settingKey, as: NoiseTeaching.self)) ?? nil) ?? NoiseTeaching()
         s.pushed = PushJudgements.load(from: store)
+        let emailBook = EmailPairingBook.load(from: store)
+        s.repliedKeys = Set((emailBook.threads ?? [:]).compactMap { $0.value.answers != nil ? $0.key : nil })
         let mids = Set(s.posts.flatMap { $0.post?.items ?? [] }.compactMap { $0.ref?.messageID }.map(PersonalAdmission.messageKey))
         s.mail = Self.mail(for: mids, store: store)
         return s
@@ -234,9 +238,49 @@ public final class PersonalAgentsModel {
     // MARK: Derived
 
     public var brief: PersonalBrief {
-        PersonalAdmission.compute(agents: snapshot.agents, posts: snapshot.posts, items: snapshot.items, series: snapshot.series,
-                                  mail: snapshot.mail, filters: snapshot.filters, handovers: handovers, teaching: snapshot.teaching,
-                                  judged: judged, pushed: snapshot.pushed, rules: rules, now: now(), calendar: calendar)
+        var out = PersonalAdmission.compute(agents: snapshot.agents, posts: snapshot.posts, items: snapshot.items, series: snapshot.series,
+                                            mail: snapshot.mail, filters: snapshot.filters, handovers: handovers, teaching: snapshot.teaching,
+                                            judged: judged, pushed: snapshot.pushed, rules: rules, repliedKeys: snapshot.repliedKeys, now: now(), calendar: calendar)
+        let seen = activeBriefSeenPostIDs
+        if !seen.isEmpty {
+            out.done.removeAll { seen.contains($0.postID) }
+            out.digests = out.digests.compactMap { d in
+                let kept = d.entries.filter { !seen.contains($0.postID) }
+                guard !kept.isEmpty else { return nil }
+                var copy = d
+                copy.entries = kept
+                return copy
+            }
+        }
+        return out
+    }
+
+    private static let briefSeenKey = "counterphase.brief.personalAgentSeenPosts.v1"
+
+    /// Post IDs already opened from the Brief (cleared from Brief only; stays visible in the Agents chat thread).
+    public private(set) var briefSeenPostIDs: Set<String> = []
+    private var loadedBriefSeen = false
+
+    private var activeBriefSeenPostIDs: Set<String> {
+        if engine != nil, !loadedBriefSeen {
+            return Set(UserDefaults.standard.stringArray(forKey: Self.briefSeenKey) ?? [])
+        }
+        return briefSeenPostIDs
+    }
+
+    public func markSeenOnBrief(postIDs: [String]) {
+        if engine != nil, !loadedBriefSeen {
+            briefSeenPostIDs.formUnion(UserDefaults.standard.stringArray(forKey: Self.briefSeenKey) ?? [])
+            loadedBriefSeen = true
+        }
+        let fresh = postIDs.filter { !$0.isEmpty && !briefSeenPostIDs.contains($0) }
+        guard !fresh.isEmpty else { return }
+        briefSeenPostIDs.formUnion(fresh)
+        guard engine != nil else { return }
+        var saved = UserDefaults.standard.stringArray(forKey: Self.briefSeenKey) ?? []
+        saved.append(contentsOf: fresh)
+        if saved.count > 200 { saved = Array(saved.suffix(200)) }
+        UserDefaults.standard.set(saved, forKey: Self.briefSeenKey)
     }
 
     public func setRules(_ all: [KnowledgeRecord]) {

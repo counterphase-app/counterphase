@@ -403,6 +403,7 @@ public actor MailSync {
 
         // New messages, newest first, recorded per batch so an interrupted pull resumes where it stopped.
         let new = present.subtracting(known).sorted(by: >)
+        var peekedUIDs = Set<UInt32>(new)
         for chunk in new.chunked(options.headerBatch) {
             try Task.checkCancellation()
             let messages = try await fetchHeaders(&s, Array(chunk), account: account, folder: folder, validity: validity)
@@ -445,16 +446,18 @@ public actor MailSync {
 
         if isInbox {
             try Task.checkCancellation()
-            let (got, errors) = try await fetchBodies(&s, account: account, folder: folder, validity: validity, now: started)
+            let (got, errors, bodyUIDs) = try await fetchBodies(&s, account: account, folder: folder, validity: validity, now: started)
+            peekedUIDs.formUnion(bodyUIDs)
             run.bodies = got
             if errors == 0, !Task.isCancelled {
                 try store.pruneBodies(now: started)
                 try store.pruneSentText(now: started)
             }
 
-            // Read-only proof: nothing unread before may be read after, unless it left the folder meanwhile.
+            // Read-only proof: nothing unread before that this sync PEEKed may be read after, unless it left the folder meanwhile.
+            // Messages this sync did not PEEK (e.g. read by the user on another device or in Counterphase mid-sync) are not a fault.
             let unreadAfter = try await s.search(unseen)
-            let candidates = unreadBefore.subtracting(unreadAfter)
+            let candidates = unreadBefore.subtracting(unreadAfter).intersection(peekedUIDs)
             let lost = candidates.isEmpty ? [] : try await s.search("UID " + ReadGuard.uidSet(candidates))
             run.unreadBefore = unreadBefore.count
             run.unreadAfter = unreadAfter.count
@@ -513,7 +516,7 @@ public actor MailSync {
     /// Full bodies for messages in this inbox folder that have none yet (and recent delivery/receipt messages in All
     /// Mail, bounded by `archiveTrackerBodyLimit`), with BODY.PEEK so nothing is marked read.
     private func fetchBodies(_ s: inout ReadOnlySession, account: MailAccount, folder: MailFolder,
-                             validity: Int64, now started: Timestamp) async throws -> (got: Int, errors: Int) {
+                             validity: Int64, now started: Timestamp) async throws -> (got: Int, errors: Int, uids: Set<UInt32>) {
         let have = try store.bodyIDs()
         var todo: [UInt32: Int64] = [:]
         for loc in try store.inboxLocations().values
@@ -528,7 +531,8 @@ public actor MailSync {
                 todo[UInt32(c.uid)] = c.msgID
             }
         }
-        return try await fetchBodyUIDs(&s, todo: todo, account: account)
+        let (got, errors) = try await fetchBodyUIDs(&s, todo: todo, account: account)
+        return (got, errors, Set(todo.keys))
     }
 
     /// Fetches full bodies for `todo` (UID → msgID) in batches using BODY.PEEK.

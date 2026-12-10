@@ -36,6 +36,9 @@ public protocol KnowledgeServices: AnyObject {
     /// What a hand-over passes beside the details: the item's text (`body`, or what the item carries itself: a
     /// reminder's notes, the end of an agent's log) and, for a mail, the earlier messages of its thread.
     func handoverContext(for subject: KnowledgeSubject) async -> HandoverContext
+    /// A mail's own attached files (images, PDFs, documents) that may go with a hand-over, decoded from the stored
+    /// message (`MailMIME.extractAttachments`). Empty for other items and for a mail whose body is not kept.
+    func attachments(for subject: KnowledgeSubject) async -> [AgentAttachment]
     var settings: KnowledgeSettings { get set }
     /// `[knowledge]` from counterphase.toml (or the defaults).
     var values: KnowledgeValues { get }
@@ -85,6 +88,8 @@ public struct KnowledgePlatform {
     public var appName: (URL) -> String = { $0.deletingPathExtension().lastPathComponent }
     /// Opens the app at this location.
     public var openAppAt: (URL) -> Bool = { _ in false }
+    /// Evidence of a command-line agent without an app (Claude Code's `~/.claude/projects`); false in tests.
+    public var cliAgent: (HandoverTarget) -> Bool = { _ in false }
 
     public init(copy: @escaping (String) -> Void, chooseFolder: @escaping (String, URL?) -> URL?, chooseSaveURL: @escaping (String) -> URL?,
                 open: @escaping (URL) -> Bool, openApp: @escaping (String) -> Bool, reveal: @escaping (URL) -> Void,
@@ -167,6 +172,12 @@ public struct KnowledgePlatform {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
             return true
         }
+        // The sandbox may ask whether a path exists anywhere (AgentConnections.swift): Claude Code's sessions folder.
+        p.cliAgent = { t in
+            guard t == .claudeCode else { return false }
+            let sessions = DefaultFolders.realHome().appending(path: ".claude/projects", directoryHint: .isDirectory)
+            return FileManager.default.fileExists(atPath: sessions.path)
+        }
         return p
     }
     #endif
@@ -192,6 +203,9 @@ public final class KnowledgeCenter {
     @ObservationIgnored public var services: any KnowledgeServices = MemoryKnowledgeServices() {
         didSet { refreshRecent(); refreshAvailability() }
     }
+    /// Where a hand-over's files are staged for a local coding agent (~/.counterphase/attachments); tests use a
+    /// temporary folder.
+    @ObservationIgnored public var staging: AgentAttachmentStaging = .live
     @ObservationIgnored public var platform: KnowledgePlatform = .live {
         didSet { refreshAvailability() }
     }
@@ -240,7 +254,7 @@ public final class KnowledgeCenter {
             settings.handoverOptInMigrated = true
             services.settings = settings
         }
-        let next = HandoverAvailability(installed: HandoverAvailability.detect(hasApp: platform.hasApp, handler: platform.handler),
+        let next = HandoverAvailability(installed: HandoverAvailability.detect(hasApp: platform.hasApp, handler: platform.handler, cli: platform.cliAgent),
                                         hasFolder: settings.handoverFolder != nil || !settings.handoverFolderPath.isEmpty,
                                         usedBefore: signals.sent || services.everHandedOver(), personalAgents: signals.connected,
                                         pasteAgent: pasteAgents?() ?? false, enabled: settings.handoverEnabled)
@@ -334,6 +348,12 @@ public final class KnowledgeCenter {
     /// Set by the shell: the text selected in the open reader for this item, if any (it goes as the "Selection" part).
     @ObservationIgnored public var selection: (@MainActor (KnowledgeSubject) -> String?)?
 
+    /// Set by the shell: the paired email agents the sheet offers (`AgentSendModel.emailTargets`).
+    @ObservationIgnored public var emailAgents: @MainActor () -> [AgentEmailRecipient] = { [] }
+    /// Set by the shell: hands the sheet's exact payload (and a mail's files) to an email agent through the Agents
+    /// page's outbox (`AgentSendModel.deliver`). The sheet already asked for any confirm.
+    @ObservationIgnored public var handToEmail: (@MainActor (HandoverItem, HandoverIncludes, HandoverPayload, String, [AgentAttachment]) async -> SendOutcome)?
+
     /// Set by the runtime: ⇧A and Hand to agent open the composer in the item's slot. False when no surface on screen
     /// can host it; the sheet is used then.
     @ObservationIgnored public var openComposer: (@MainActor (HandoverItem) -> Bool)?
@@ -387,6 +407,7 @@ public final class KnowledgeCenter {
     public func agentName(_ r: HandoverRecord) -> String {
         if let t = HandoverTarget(rawValue: r.agent) { return t == .other ? "Agent folder" : t.label }
         if r.agent.hasPrefix("dispatch:") { let id = String(r.agent.dropFirst(9)); return agentNames(id) ?? id }
+        if r.agent.hasPrefix(HandoverSlotEmailSend.trailPrefix) { return String(r.agent.dropFirst(HandoverSlotEmailSend.trailPrefix.count)) }
         return r.agent
     }
 
@@ -788,11 +809,24 @@ public final class HandoverDraft: Identifiable {
     public var mode: HandoverMode {
         didSet {
             if mode != oldValue {
-                var s = services.settings
-                s.setMode(mode, for: target)
-                services.settings = s
+                // An email agent's mode lives with this hand-over only; a coding agent's is remembered.
+                if emailAgent == nil {
+                    var s = services.settings
+                    s.setMode(mode, for: target)
+                    services.settings = s
+                }
                 invalidate()
             }
+        }
+    }
+    /// Paired email agents (Muse, say), offered before the apps on this Mac.
+    public let emailTargets: [AgentEmailRecipient]
+    /// The email agent chosen instead of `target`; nil when an app, the folder or the clipboard is chosen.
+    public var emailAgent: String? {
+        didSet {
+            guard emailAgent != oldValue else { return }
+            awaitingConfirm = false
+            invalidate()
         }
     }
     public let presets: [HandoverPresetSpec]
@@ -804,6 +838,12 @@ public final class HandoverDraft: Identifiable {
     public private(set) var safety: HandoverSafetyDecision?
     /// A hand-over was held back because the item is flagged; the button reads "Send anyway".
     public private(set) var awaitingConfirm = false
+    /// The mail's own files (images, PDFs, documents) that can go with it, read when the sheet opens.
+    public private(set) var attachments: [AgentAttachment] = []
+    /// The owner chose to send them (off by default: a file is the item's content, so it is an explicit opt-in).
+    public var includeAttachments = false { didSet { if includeAttachments != oldValue { invalidate() } } }
+    /// The folder the files are staged in for this sheet, fixed so the preview names the exact paths.
+    public let attachmentBatch = UUID()
 
     @ObservationIgnored weak var center: KnowledgeCenter?
     @ObservationIgnored let opened: Date
@@ -820,6 +860,7 @@ public final class HandoverDraft: Identifiable {
         let installed = center.availability.installed
         let paste = center.availability.pasteAgent
         targets = HandoverAvailability.sheetTargets(installed: installed, paste: paste)
+        emailTargets = center.emailAgents()
         // The last choice while it is offered, else the first agent app here, else the agent folder.
         let initialTarget = HandoverAvailability.defaultTarget(remembered: HandoverTarget(rawValue: services.settings.lastAgent), installed: installed,
                                                                paste: paste)
@@ -829,6 +870,7 @@ public final class HandoverDraft: Identifiable {
         prompt = ""
         if let first = presets.first { apply(first) }
         assessSafety()
+        loadAttachments()
     }
 
     private func assessSafety() {
@@ -839,6 +881,46 @@ public final class HandoverDraft: Identifiable {
             self.safety = HandoverSafetyDecision(assessment: a)
         }
     }
+
+    /// Reads the mail's files; the toggle shows once they are known.
+    func loadAttachments() {
+        guard item.subject.kind == .mail else { return }
+        let subject = item.subject
+        let services = services
+        Task { [weak self] in
+            let files = await services.attachments(for: subject)
+            guard let self, self.item.subject.key == subject.key else { return }
+            self.attachments = files
+        }
+    }
+
+    /// The chosen email agent, while it is still offered.
+    public var emailRecipient: AgentEmailRecipient? { emailAgent.flatMap { id in emailTargets.first { $0.agent == id } } }
+
+    /// Where it goes, as the gate and the send see it.
+    public var sendTarget: SendTarget { emailAgent.map { .email($0) } ?? .coding(target) }
+
+    /// The chosen agent's name ("Muse", "Claude Code").
+    public var targetLabel: String { emailRecipient?.name ?? target.label }
+
+    public var limits: HandoverLimits { .of(sendTarget) }
+
+    /// The chosen agent takes files: an email agent as real attachments, a coding agent on this Mac as staged copies.
+    public var takesAttachments: Bool { emailAgent != nil || target.readsLocalFiles }
+
+    /// The files go with this hand-over: chosen, and the agent takes files.
+    public var attachmentsGo: Bool { includeAttachments && !attachments.isEmpty && takesAttachments }
+
+    /// The lines naming the files, added under the request: the names attached to the email, or the staged paths.
+    var attachmentNote: String {
+        guard attachmentsGo else { return "" }
+        if emailAgent != nil { return AgentAttachmentStaging.emailNote(attachments, fromItem: true) }
+        let staging = center?.staging ?? .live
+        return AgentAttachmentStaging.promptNote(staging.plan(attachments, batch: attachmentBatch), list: attachments, fromItem: true)
+    }
+
+    /// The request as it goes: the owner's words and, when files go, where they are.
+    var request: String { AgentAttachmentStaging.prompt(prompt, with: attachmentNote) }
 
     private func ensureSafety() -> HandoverSafetyDecision {
         if let safety { return safety }
@@ -861,12 +943,12 @@ public final class HandoverDraft: Identifiable {
         presetName = preset.name
         prompt = preset.prompt
         // A preset's agent only when it is offered here.
-        if let a = preset.agent, targets.contains(HandoverTarget(a)) { target = HandoverTarget(a) }
+        if let a = preset.agent, targets.contains(HandoverTarget(a)) { target = HandoverTarget(a); emailAgent = nil }
         includes = preset.include.map(HandoverIncludes.init) ?? .defaults(for: item.subject.kind)
     }
 
     private var promptBytes: Int {
-        let p = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let p = request.trimmingCharacters(in: .whitespacesAndNewlines)
         return p.isEmpty ? 0 : p.utf8.count + 2
     }
 
@@ -877,10 +959,11 @@ public final class HandoverDraft: Identifiable {
             if !c.fit.trim.leftOut, c.fit.bytes + need <= c.fit.cap { return c.fit }
             if c.fit.trim.leftOut, need <= c.reserve, need > c.reserve - 4_096 || c.reserve == 0 { return c.fit }
         }
-        let limits = HandoverLimits.of(target)
+        let limits = limits
+        let label = targetLabel
         func make(_ reserve: Int) -> HandoverFit {
             fitBuildCount += 1
-            return HandoverBudget.fit(item, includes: includes, prompt: "", targetLabel: target.label, mode: mode,
+            return HandoverBudget.fit(item, includes: includes, prompt: "", targetLabel: label, mode: mode,
                                       now: opened, limits: limits, reserve: reserve, fence: fence)
         }
         var fit = make(0)
@@ -894,7 +977,7 @@ public final class HandoverDraft: Identifiable {
     }
 
     /// Exactly what will be passed: assembled in O(1) from the cached suffix, identical byte-for-byte to delivery.
-    public var packet: String { HandoverPacket.assemble(prompt: prompt, suffix: fitted().suffix) }
+    public var packet: String { HandoverPacket.assemble(prompt: request, suffix: fitted().suffix) }
 
     /// The packet's UTF-8 byte count, cached arithmetically on keystrokes.
     public var bytes: Int { fitted().bytes + promptBytes }
@@ -904,10 +987,11 @@ public final class HandoverDraft: Identifiable {
     /// The single destination payload shared verbatim between preview and delivery.
     public var payload: HandoverPayload {
         let f = fitted()
-        let full = HandoverPacket.assemble(prompt: prompt, suffix: f.suffix)
+        let text = request
+        let full = HandoverPacket.assemble(prompt: text, suffix: f.suffix)
         let exactFit = HandoverFit(packet: full, suffix: f.suffix, fence: fence, bytes: full.utf8.count,
                                    fullBytes: f.fullBytes + promptBytes, trim: f.trim, cap: f.cap, fits: full.utf8.count <= f.cap)
-        return HandoverPayload(prompt: prompt.trimmingCharacters(in: .whitespacesAndNewlines), packet: full, fit: exactFit,
+        return HandoverPayload(prompt: text.trimmingCharacters(in: .whitespacesAndNewlines), packet: full, fit: exactFit,
                                mode: mode, fence: fence, created: opened)
     }
 
@@ -930,19 +1014,57 @@ public final class HandoverDraft: Identifiable {
         // A flagged item does not go in one click or to the agent folder: the first press is held and logged, the
         // second ("Send anyway") is the reader's explicit confirm.
         let decision = ensureSafety()
-        if !awaitingConfirm, !HandoverGate.allows(decision, target: .coding(target)) {
-            if let entry = HandoverGate.auditEntry(decision, target: .coding(target), now: center.now()) {
+        let sendTarget = sendTarget
+        if !awaitingConfirm, !HandoverGate.allows(decision, target: sendTarget) {
+            if let entry = HandoverGate.auditEntry(decision, target: sendTarget, now: center.now()) {
                 center.recordSecurityAudit(entry)
             }
             awaitingConfirm = true
             return
         }
         let built = payload
+        if let r = emailRecipient {
+            // An email agent: the exact payload as the email's body, a mail's files as real attachments, through the
+            // Agents page's outbox and its undo pause.
+            guard let send = center.handToEmail else {
+                result = HandoverReceipt(status: .failed, lines: [.problem("Nothing was handed over: Mail isn't ready yet. Try again in a moment.")])
+                return
+            }
+            let outcome = await send(item, includes, built, r.agent, attachmentsGo ? attachments : [])
+            result = Self.emailReceipt(outcome, name: r.name)
+            return
+        }
+        if attachmentsGo {
+            // The files first, where the packet says they are; nothing is handed over without them.
+            do {
+                try center.staging.stage(attachments, batch: attachmentBatch, now: center.now())
+            } catch {
+                center.staging.discard(batch: attachmentBatch)
+                let message = (error as? AgentAttachmentProblem)?.message ?? "Could not save the attachments for \(target.label)."
+                result = HandoverReceipt(status: .failed, lines: [.problem("Nothing was handed over: " + message)])
+                return
+            }
+        }
         result = await center.deliver(item, includes: includes, prompt: built.prompt, target: target, mode: built.mode, payload: built)
+        // Not handed over (or cancelled): the staged copies go now. Fixing the folder hands over again and stages them anew.
+        if attachmentsGo, Task.isCancelled || result?.status == .failed { center.staging.discard(batch: attachmentBatch) }
+    }
+
+    /// What a hand-over to an email agent did, as the sheet's receipt shows it. Never "done" when it did not go.
+    static func emailReceipt(_ outcome: SendOutcome, name: String) -> HandoverReceipt {
+        guard outcome.kind != .failed else {
+            return HandoverReceipt(status: .failed, lines: [.problem("Nothing was handed over: " + outcome.message)])
+        }
+        return HandoverReceipt(status: .opened, lines: [.opened("Emailing \(name) from your account"),
+                                                        .next("Undo it on \(name)'s page in Agents during Mail's undo pause"),
+                                                        .next("\(name) answers when it checks its mail")])
     }
 
     /// The primary button's title.
-    public var actionLabel: String { awaitingConfirm ? HandoverGate.confirmLabel : target.actionLabel(hasItem: true) }
+    public var actionLabel: String {
+        if awaitingConfirm { return HandoverGate.confirmLabel }
+        return emailAgent != nil ? "Send" : target.actionLabel(hasItem: true)
+    }
 
     public var canOpenAgain: Bool { result.map { center?.canOpenAgain($0) ?? false } ?? false }
 
@@ -978,6 +1100,8 @@ public final class MemoryKnowledgeServices: KnowledgeServices {
     public var bodies: [String: String] = [:]
     /// Earlier messages of a mail's thread, by item key.
     public var threads: [String: [HandoverThreadTurn]] = [:]
+    /// A mail's attached files, by item key.
+    public var files: [String: [AgentAttachment]] = [:]
     public var settings = KnowledgeSettings()
     public var values = KnowledgeValues.defaults
     public var filePresets: [HandoverPresetSpec] = []
@@ -989,6 +1113,7 @@ public final class MemoryKnowledgeServices: KnowledgeServices {
     public init() {}
 
     public func cachedSummary(_ key: String) -> DeepSummaryResult? { summaries[key] }
+    public func attachments(for subject: KnowledgeSubject) async -> [AgentAttachment] { files[subject.key] ?? [] }
     public func input(for subject: KnowledgeSubject) async -> DeepSummaryInput? { inputs[subject.key] }
     public func summarise(_ input: DeepSummaryInput, force: Bool,
                           progress: @escaping @Sendable (DeepSummaryProgress) -> Void) async throws -> DeepSummaryResult? {

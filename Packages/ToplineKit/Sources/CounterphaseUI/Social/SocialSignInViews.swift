@@ -17,6 +17,7 @@ struct MastodonSignInBlock: View {
     var publicFollows: () -> Void
     var signOut: () -> Void
     var useFile: () -> Void
+    var allowReplies: () -> Void = {}
 
     var body: some View {
         if let c = social.connection {
@@ -40,6 +41,19 @@ struct MastodonSignInBlock: View {
                 }
             }
             .help(c.displayName.isEmpty ? c.handle : "\(c.displayName) (\(c.handle)), following \(c.followingCount)")
+            HStack(spacing: 8) {
+                if c.canReply {
+                    Image(systemName: "arrowshape.turn.up.left").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.faint)
+                    Text("Replying allowed").font(.system(size: 12.5)).foregroundStyle(p.dim).fixedSize()
+                        .help("Reply from the Feeds reader on Mastodon posts. Counterphase posts only when you press Send.")
+                } else {
+                    QuietButton(title: "Allow replying…", color: tint, action: allowReplies)
+                        .disabled(social.mastodon.isWorking || !social.signInAvailable)
+                        .help("Signs in again on \(c.instance) to add permission to find posts and post replies. Counterphase never posts on its own: each reply waits for your Send.")
+                        .fixedSize()
+                }
+                Spacer(minLength: 0)
+            }
         } else {
             HStack(alignment: .bottom, spacing: 10) {
                 GuidedField(label: "Your address", placeholder: "@name@social.example.org", text: $social.mastodonDraft)
@@ -85,27 +99,77 @@ struct MastodonSignInBlock: View {
 
 // MARK: - Bluesky
 
-/// The handle, Look up, and the disclosure. Bluesky's follows are public: no sign-in.
+/// Signed out: the handle with Look up (public follows, no sign-in) and, folded away, an app password to sign in for
+/// replying. Signed in: who, Read again and Sign out.
 struct BlueskyHandleBlock: View {
     @Environment(\.apPalette) private var p
     @Bindable var social: SocialSignIn
     var tint: Color
     var lookUp: () -> Void
+    var signIn: () -> Void
+    var readAgain: () -> Void
+    var signOut: () -> Void
+    @State private var showsPassword = false
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            GuidedField(label: "Your handle", placeholder: "@you.bsky.social", text: $social.blueskyDraft)
-                .onSubmit { if social.canLookUpBluesky { lookUp() } }
-            if social.bluesky.isWorking {
-                WorkingDots(tint: tint).frame(minWidth: 60).padding(.bottom, 8)
-            } else {
-                PillButton("Look up", primary: tint, help: "Reads who you follow from Bluesky's public API. No sign-in.", action: lookUp)
-                    .disabled(!social.canLookUpBluesky)
-                    .padding(.bottom, 3)
+        if let c = social.blueskyConnection {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ChipHue.green.color(p))
+                Text("Signed in as \(c.at)").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1)
+                    .truncationMode(.middle)
+                if c.imported > 0 {
+                    Text("· \(c.imported) \(c.imported == 1 ? "follow" : "follows") imported").font(.system(size: 12.5)).foregroundStyle(p.dim)
+                        .lineLimit(1).fixedSize()
+                }
+                Spacer(minLength: 6)
+                if social.bluesky.isWorking {
+                    WorkingDots(tint: tint)
+                } else {
+                    PillButton("Read again", primary: tint, compact: true,
+                               help: "Reads who you follow again. Accounts you already follow are marked.", action: readAgain)
+                    PillButton("Sign out", compact: true,
+                               help: "Ends the session on Bluesky and deletes it from this Mac. Feeds you follow stay.", action: signOut)
+                }
             }
-        }
-        if let hint = social.blueskyHint {
-            GuidedNote(hint)
+            .help("Replying works from the Feeds reader. Counterphase posts only when you press Send.")
+        } else {
+            HStack(alignment: .bottom, spacing: 10) {
+                GuidedField(label: "Your handle", placeholder: "@you.bsky.social", text: $social.blueskyDraft)
+                    .onSubmit { if social.canLookUpBluesky { lookUp() } }
+                if social.bluesky.isWorking {
+                    WorkingDots(tint: tint).frame(minWidth: 60).padding(.bottom, 8)
+                } else {
+                    PillButton("Look up", primary: tint, help: "Reads who you follow from Bluesky's public API. No sign-in.", action: lookUp)
+                        .disabled(!social.canLookUpBluesky)
+                        .padding(.bottom, 3)
+                }
+            }
+            if let hint = social.blueskyHint {
+                GuidedNote(hint)
+            }
+            if showsPassword {
+                HStack(alignment: .bottom, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("App password").font(.system(size: 12, weight: .medium)).foregroundStyle(p.dim)
+                        SecureField("xxxx-xxxx-xxxx-xxxx", text: $social.blueskyPasswordDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { if social.canSignInBluesky { signIn() } }
+                    }
+                    PillButton("Sign in", primary: tint,
+                               help: "Sends your handle and this app password to bsky.social once. The password is not kept; the session stays in your Keychain.",
+                               action: signIn)
+                        .disabled(!social.canSignInBluesky)
+                        .padding(.bottom, 1)
+                }
+                GuidedNote("Make one in Bluesky → Settings → Privacy and security → App passwords. Only needed to reply.")
+            } else {
+                HStack(spacing: 14) {
+                    QuietButton(title: "Sign in to reply…", color: tint) { showsPassword = true }
+                        .help("Sign in with an app password to reply to Bluesky posts from the reader. Reading needs no sign-in.")
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                }
+            }
         }
         switch social.bluesky {
         case .working(let what): HStack(spacing: 8) { WorkingDots(tint: tint); GuidedNote(what); Spacer(minLength: 0) }

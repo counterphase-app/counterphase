@@ -158,7 +158,7 @@ import CounterphaseStore
     @Test func consolidatedSidebarPanesRouteDeepLinksAndFilterByKeywords() {
         #expect(SettingsPane.sidebarPanes == [
             .general, .appearance, .accounts, .models, .brief,
-            .mail, .social, .agents, .taught, .privacy
+            .mail, .social, .favourites, .agents, .taught, .privacy
         ])
         // Every enum case remains valid and routes to a visible sidebar pane.
         for pane in SettingsPane.allCases {
@@ -172,7 +172,7 @@ import CounterphaseStore
         #expect(SettingsPane.you.sidebarPane == .taught)
         #expect(SettingsPane.storage.sidebarPane == .privacy)
 
-        // Keyword filtering matches titles and nested settings.
+        // Pane filtering matches titles and the settings each pane hosts (SettingsIndex).
         func matching(_ q: String) -> [SettingsPane] { SettingsPane.sidebarPanes.filter { $0.matches(q) } }
         #expect(matching("") == SettingsPane.sidebarPanes)
         #expect(matching("obsidian").contains(.accounts))

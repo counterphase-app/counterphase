@@ -233,7 +233,7 @@ enum BriefFavouriteCandidates {
             let gist = m.summarised ? m.summary : ""
             return FavouriteBriefCandidate(ref: .mail(m.id), source: .mail, author: m.from, address: addr, title: m.subject,
                                            date: Date(timeIntervalSince1970: TimeInterval(m.ts)), text: m.snippet, gist: gist,
-                                           needs: m.needs)
+                                           needs: m.needs, files: m.files)
         }
     }
 
@@ -249,7 +249,8 @@ enum BriefFavouriteCandidates {
             }
             // Grok's text reaches the model only when "Allow AI summaries" is on for X via Grok; otherwise the row
             // shows the digest Counterphase already holds.
-            let allowed = i.aiBlocked == nil
+            // Summaries switched off for its kind, source or account: the row shows, but nothing goes to the model.
+            let allowed = i.automaticAIAllowed
             let date = i.published
             if let x = i.x {
                 if let d = x.person {
@@ -285,7 +286,7 @@ enum BriefFavouriteCandidates {
                 }
             }
             return FavouriteBriefCandidate(ref: .feed(i.id), source: source, author: i.creator, publication: i.sourceTitle,
-                                           title: i.title, date: date, text: i.text, gist: i.gist)
+                                           title: i.title, date: date, text: i.text, gist: i.gist, modelAllowed: allowed)
         }
     }
 }

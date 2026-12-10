@@ -48,14 +48,28 @@ public struct T3Replier: Sendable {
     public var respond: @Sendable (_ thread: String, _ request: String, _ answers: [String: T3Answer]) async -> T3ReplyOutcome
     /// Whether the request still waits, read from T3 Code's store just before sending; nil when it cannot be read.
     public var stillWaiting: @Sendable (_ thread: String, _ request: String) async -> Bool?
+    /// Sends a follow-up message to a thread (queued after any running turn); nil when this replier cannot.
+    public var send: (@Sendable (_ thread: String, _ text: String) async -> T3ReplyOutcome)?
+    /// Marks a thread settled or unsettled in T3 Code; nil when this replier cannot.
+    public var settle: (@Sendable (_ thread: String, _ settled: Bool) async -> T3ReplyOutcome)?
 
     public init(respond: @escaping @Sendable (String, String, [String: T3Answer]) async -> T3ReplyOutcome,
-                stillWaiting: @escaping @Sendable (String, String) async -> Bool?) {
-        self.respond = respond; self.stillWaiting = stillWaiting
+                stillWaiting: @escaping @Sendable (String, String) async -> Bool?,
+                send: (@Sendable (String, String) async -> T3ReplyOutcome)? = nil,
+                settle: (@Sendable (String, Bool) async -> T3ReplyOutcome)? = nil) {
+        self.respond = respond; self.stillWaiting = stillWaiting; self.send = send; self.settle = settle
     }
 }
 
 extension AgentsModel {
+    /// Best-effort sync of archive/undo back to T3 Code (`thread.settle` / `thread.unsettle`).
+    /// Silent no-op when T3 replies are not connected or T3 Code is not running.
+    @discardableResult
+    public func settleT3Thread(_ thread: String, settled: Bool) async -> T3ReplyOutcome? {
+        guard let fn = t3Replier?.settle else { return nil }
+        return await fn(thread, settled)
+    }
+
     // MARK: Routes
 
     /// Where an answer to `r` on `s` could go; nil when the card offers Open only.

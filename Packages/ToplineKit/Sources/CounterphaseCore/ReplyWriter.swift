@@ -76,7 +76,7 @@ public struct ReplyWriter: Sendable, Hashable, Codable {
 
     /// The line the summary prompt carries: "Chris (signed)", "Sam Lee (From name)", "the reader (Marc)".
     public var promptLine: String {
-        if isOwner { return "the reader themselves (\(name))" }
+        if isOwner { return name.isEmpty ? "the reader themselves" : "the reader themselves (\(name))" }
         switch source {
         case .signed: return "\(name) (signed)"
         case .model: return "\(name) (named in the message)"

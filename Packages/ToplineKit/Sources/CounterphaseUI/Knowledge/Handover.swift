@@ -210,6 +210,10 @@ public enum HandoverTarget: String, Sendable, Hashable, CaseIterable, Identifiab
     /// Writes a file in the hand-over folder.
     public var writesFile: Bool { self != .clipboard && self != .chatgpt }
 
+    /// An agent on this Mac that reads files by path: staged attachments can go to it (AgentAttachments.swift). Claude's
+    /// chat, a ChatGPT dot and the clipboard cannot.
+    public var readsLocalFiles: Bool { self == .claudeCode || self == .codex || self == .t3Code || self == .other }
+
     /// The app to offer to open afterwards, by bundle id.
     public var bundleID: String? {
         switch self {

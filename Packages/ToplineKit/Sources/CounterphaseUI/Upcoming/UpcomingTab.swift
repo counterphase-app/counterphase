@@ -52,7 +52,11 @@ public struct UpcomingTab: View {
                     .help("Quick add event or reminder (⌘N)")
                     .accessibilityLabel("Quick add")
                 }
+                #if os(macOS)
+                if let review = model.agendaReview { ScreenshotButton(model: review) }
+                #endif
             }
+            .zIndex(1)      // a long request in the bar drops over Agenda, never under it
             if let quickAdd = model.quickAdd, quickAddOpen || quickAdd.isActive || !quickAdd.note.isEmpty {
                 QuickAddBar(model: quickAdd)
                     .onChange(of: quickAdd.isActive) { _, active in
@@ -76,6 +80,9 @@ public struct UpcomingTab: View {
         .padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(p.background)
+        #if os(macOS)
+        .screenshotIntake(model.agendaReview)
+        #endif
         .onChange(of: model.parcels().map(\.key)) { _, _ in model.parcelsChanged() }
         .onChange(of: model.quickAdd?.focusRequest ?? 0) { _, _ in
             if model.quickAdd != nil { quickAddOpen = true }

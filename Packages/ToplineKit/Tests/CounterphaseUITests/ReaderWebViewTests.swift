@@ -202,4 +202,112 @@ final class LoopbackListener: @unchecked Sendable {
         close(fd)
     }
 }
+
+/// Embedded mail body height measurement (`MessageBodyView.embeddedHeightScript`): verifies that viewport-locking email
+/// CSS (`html, body { height: 100% !important }`, converted `<body style="height: 100%; overflow-x: hidden">`, `100vh`,
+/// `float`, `position: absolute/fixed`) expands to the full content height rather than staying trapped at 240 pt, and
+/// shrinks cleanly when content gets shorter.
+@MainActor @Suite(.serialized) struct MessageBodyHeightTests {
+    private final class HeightRecorder: NSObject, WKScriptMessageHandler {
+        var heights: [CGFloat] = []
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == MessageBodyView.heightHandlerName,
+                  let raw = (message.body as? NSNumber)?.doubleValue else { return }
+            heights.append(CGFloat(raw))
+        }
+    }
+
+    private func measure(untrustedHTML: String, frameHeight: CGFloat = 240) async throws -> CGFloat {
+        let doc = MessageRender.document(untrustedHTML: untrustedHTML)
+        let config = MessageBodyPolicy.configuration()
+        let recorder = HeightRecorder()
+        config.userContentController.add(recorder, contentWorld: .defaultClient, name: MessageBodyView.heightHandlerName)
+        config.userContentController.addUserScript(WKUserScript(source: MessageBodyView.embeddedHeightScript,
+                                                                injectionTime: .atDocumentEnd,
+                                                                forMainFrameOnly: true,
+                                                                in: .defaultClient))
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 900, height: frameHeight), configuration: config)
+        #expect(await ReaderWebView.prepare(webView, rules: BlockAllRules(store: try ReaderWebViewTests.temporaryStore())))
+        let waiter = NavigationWaiter()
+        webView.navigationDelegate = waiter
+        webView.loadHTMLString(doc, baseURL: nil)
+        let deadline = Date().addingTimeInterval(10)
+        while (!waiter.done || recorder.heights.isEmpty), Date() < deadline {
+            ReaderWebViewTests.turnRunLoop()
+            await Task.yield()
+        }
+        webView.navigationDelegate = nil
+        return try #require(recorder.heights.last, "height handler should report a height")
+    }
+
+    @Test func expandsWhenEmailLocksBodyHeightTo100PercentWithOverflow() async throws {
+        // HTMLSanitiser turns `<body style="...">` into `<div style="...">`, while `<style>html, body { height: 100% !important; }`
+        // still targets the wrapper document. Without embedded-scroll CSS this stayed clipped at 240 pt with an inner scrollbar.
+        let html = """
+            <html><head><style>
+            html, body { height: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+            </style></head>
+            <body style="height: 100%; overflow-x: hidden; background: #e9ebed;">
+              <div style="height: 920px; max-width: 600px; margin: 0 auto; background: #fff;">Alert body</div>
+            </body></html>
+            """
+        let height = try await measure(untrustedHTML: html)
+        #expect(height >= 910 && height <= 960, "expected ~920, got \(height)")
+    }
+
+    @Test func expandsViewportHeightScrollWrapper() async throws {
+        let html = """
+            <html><body>
+              <div style="height: 100vh; overflow-y: auto;">
+                <div style="height: 880px;">Long notification</div>
+              </div>
+            </body></html>
+            """
+        let height = try await measure(untrustedHTML: html)
+        #expect(height >= 870 && height <= 940, "expected ~912 (880 + body padding), got \(height)")
+    }
+
+    @Test func expandsViewportHeightWrapperBelowHeader() async throws {
+        let html = """
+            <html><body>
+              <div style="height: 60px;">Logo header</div>
+              <div style="height: 100vh; overflow-y: auto;">
+                <div style="height: 800px;">Long notification</div>
+              </div>
+            </body></html>
+            """
+        let height = try await measure(untrustedHTML: html)
+        #expect(height >= 860 && height <= 930, "expected ~892, got \(height)")
+    }
+
+    @Test func expandsFloatedAndAbsoluteLayouts() async throws {
+        let floated = try await measure(untrustedHTML: "<div style=\"float: left; width: 100%; height: 850px;\">Floated</div>")
+        #expect(floated >= 850 && floated <= 910, "floated expected ~882, got \(floated)")
+        let absolute = try await measure(untrustedHTML: "<div style=\"position: absolute; top: 0; left: 0; height: 840px;\">Absolute</div>")
+        #expect(absolute >= 840 && absolute <= 900, "absolute expected ~856, got \(absolute)")
+    }
+
+    @Test func shrinksFromTallFrameEvenWithBodyHeight100Percent() async throws {
+        let html = """
+            <html><head><style>
+            html, body { height: 100% !important; margin: 0 !important; padding: 0 !important; }
+            </style></head>
+            <body><div style="height: 460px;">Short message</div></body></html>
+            """
+        let height = try await measure(untrustedHTML: html, frameHeight: 1200)
+        #expect(height >= 455 && height <= 480, "expected ~460 (shrunk from 1200), got \(height)")
+    }
+
+    @Test func ignoresHiddenPreheadersWhenMeasuring() async throws {
+        let html = """
+            <html><head><style>body { margin: 0; padding: 0; }</style></head>
+            <body>
+              <div style="display: none; max-height: 0; overflow: hidden;"><div style="height: 1500px;">Preheader</div></div>
+              <div style="height: 310px;">Visible content</div>
+            </body></html>
+            """
+        let height = try await measure(untrustedHTML: html)
+        #expect(height >= 305 && height <= 330, "expected ~310, got \(height)")
+    }
+}
 #endif

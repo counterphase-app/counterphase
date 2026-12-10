@@ -173,7 +173,30 @@ public enum MailFeed {
         let shownReading = Set(reading.map(\.id))
         if !reading.isEmpty {
             rows.append(MailRow(id: "h:reading", kind: .head(.reading, empty: nil), section: .reading))
-            for i in reading { rows.append(MailRow(id: "i:\(i.id)", kind: .compact(i, why: true, solo: true, attachment: .none), section: .reading)) }
+            let explicit = reading.filter { $0.explicitShow }
+            let restReading = reading.filter { !$0.explicitShow }
+            let remainingCap = max(0, caps.readingRows - explicit.count)
+            let readingShown = (explicit + Array(restReading.prefix(remainingCap)))
+                .sorted { $0.ts != $1.ts ? $0.ts > $1.ts : $0.id > $1.id }
+            for i in readingShown {
+                rows.append(MailRow(id: "i:\(i.id)", kind: .compact(i, why: true, solo: true, attachment: .none), section: .reading))
+            }
+            let readingShownIDs = Set(readingShown.map(\.id))
+            let readingMore = reading.filter { !readingShownIDs.contains($0.id) }
+            if !readingMore.isEmpty {
+                let key = "reading-more"
+                let open = expanded.contains(key)
+                rows.append(MailRow(id: "g:" + key, kind: .group(MailGroup(cat: key, label: "More worth reading", items: readingMore,
+                                                                           peek: senders(readingMore), showsCount: true, hue: .violet, open: open)),
+                                    section: .reading))
+                if open {
+                    for (n, i) in readingMore.enumerated() {
+                        rows.append(MailRow(id: "i:\(key):\(i.id)", kind: .compact(i, why: true, solo: false,
+                                                                                   attachment: n == readingMore.count - 1 ? .last : .middle),
+                                            section: .reading))
+                    }
+                }
+            }
         }
 
         var first = true
@@ -205,6 +228,53 @@ public enum MailFeed {
                 }
             }
         }
+        return rows
+    }
+
+    // MARK: By topic, By sender (0.1.2)
+
+    /// The organised groups' key prefix; they start open, and their key in `expanded` means closed.
+    public static let organizedPrefix = "org:"
+
+    /// A mail's topic when Mail is organised by topic: its kind of bulk mail (Newsletters, Receipts, …), "People" for
+    /// mail from people, otherwise nil (Other).
+    public static func topic(_ i: MailItem) -> String? {
+        if i.category != .other { return MailPresentation.groupLabel(i.category.rawValue) }
+        return i.kind == .people ? "People" : nil
+    }
+
+    /// Mail as one open group per topic or per sender: Still to do first (as in the tiers), then the groups newest
+    /// first (newest mail first inside), Other last, then Later. Every row is a group line or a compact row, so the
+    /// keys, selection and archive work as in the tiers.
+    public static func organized(items: [MailItem], mode: MailOrganizationMode, expanded: Set<String>, noAccount: Bool = false) -> [MailRow] {
+        guard mode != .importantRecent else { return build(items: items, expanded: expanded, noAccount: noAccount) }
+        let live = items.filter { $0.later == nil }
+        var rows: [MailRow] = []
+        func group(_ cat: String, _ label: String, _ list: [MailItem], open: Bool, hue: ChipHue) {
+            guard !list.isEmpty else { return }
+            rows.append(MailRow(id: "g:" + cat, kind: .group(MailGroup(cat: cat, label: label, items: list, peek: senders(list),
+                                                                      showsCount: true, hue: hue, open: open))))
+            guard open else { return }
+            for (n, i) in list.enumerated() {
+                rows.append(MailRow(id: "i:\(cat):\(i.id)", kind: .compact(i, why: true, solo: false,
+                                                                     attachment: n == list.count - 1 ? .last : .middle)))
+            }
+        }
+        group("todo", "Still to do", live.filter(\.todo), open: expanded.contains("todo"), hue: MailPresentation.groupHue("todo"))
+        let rest = live.filter { !$0.todo }
+        if rest.isEmpty, items.isEmpty {
+            rows.append(MailRow(id: "h:new", kind: .head(.new, empty: noAccount ? noAccountNote : "The inbox is empty, or nothing has been fetched yet."),
+                                section: .new))
+        }
+        let byTopic = mode == .byTopic
+        let groups = OrganizedGroups.group(rest, name: { (i: MailItem) -> String? in byTopic ? topic(i) : i.from },
+                                           date: { (i: MailItem) -> Timestamp in i.ts }, tie: { (i: MailItem) -> Int64 in i.id })
+        for g in groups {
+            let cat = organizedPrefix + mode.rawValue + ":" + g.key
+            group(cat, g.label, g.items, open: !expanded.contains(cat), hue: g.key == OrganizedGroups.otherKey ? .grey : FeedTheme.hue(for: g.label))
+        }
+        group("later", MailPresentation.groupLabel("later"), items.filter { $0.later != nil }, open: expanded.contains("later"),
+              hue: MailPresentation.groupHue("later"))
         return rows
     }
 

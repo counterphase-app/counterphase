@@ -6,22 +6,6 @@ import SwiftUI
 import CounterphaseCore
 import CounterphaseStore
 
-/// "Counterphase emails Muse your messages and shows its replies here. Muse answers when it checks its mail." Once,
-/// quietly, under the header; the detail on hover.
-struct AgentPromiseLine: View {
-    @Environment(\.apPalette) private var p
-    var name: String
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "envelope").font(.system(size: 10.5)).foregroundStyle(p.faint)
-            Text(AgentMailPromise.line(name)).font(.system(size: 12)).foregroundStyle(p.dim)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .apHelp(AgentMailPromise.help(name))
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// The conversation: day by day, oldest first, newest last (the composer sits right under it).
 struct AgentConversationView: View {
     @Environment(\.apPalette) private var p
@@ -141,6 +125,7 @@ struct ConversationLine: View {
                         .font(.system(size: 13.5)).foregroundStyle(p.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                    if case .mine(let send) = entry.kind, let names = send.attachments { AgentSentAttachmentsLine(names: names) }
                     if case .request(let ex) = entry.kind, let item = ex.item {
                         Button { model.openItem(ex) } label: {
                             HStack(spacing: 5) {

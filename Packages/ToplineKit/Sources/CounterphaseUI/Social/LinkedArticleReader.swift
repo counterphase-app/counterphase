@@ -42,7 +42,9 @@ public struct URLSessionArticlePageFetcher: ArticlePageFetching {
         cfg.timeoutIntervalForRequest = 15
         cfg.timeoutIntervalForResource = 20
         cfg.httpAdditionalHeaders = ["Accept": "text/html,application/xhtml+xml"]
-        session = URLSession(configuration: cfg)
+        // Pages named by a feed or a mail are untrusted: a redirect may lead only to a public host, never to this Mac
+        // or the LAN (`URLSessionConnectionHTTP.RedirectGuard`).
+        session = URLSession(configuration: cfg, delegate: URLSessionConnectionHTTP.RedirectGuard(.publicHosts), delegateQueue: nil)
     }
 
     public func page(_ url: URL) async throws -> String {
@@ -186,11 +188,67 @@ public enum LinkedFeedItems {
                                      articleKind: articleKind(feed.effectiveKind))
     }
 
+    /// On-demand pointer for a Mastodon/Bluesky `.post` that shares a single external article URL (used by Ask about
+    /// this item so Key points / questions read the linked article instead of just the short social post).
+    public static func socialPostPointer(itemID: Int64, store: CounterphaseStore) -> (pointer: LinkedArticle.Pointer, feedID: Int64)? {
+        guard let (row, feed) = try? store.db.read({ db -> (Row, FeedSource)? in
+            guard let item = try Row.fetchOne(db, sql: "SELECT feed_id, text, html, link, guid, post_link, author FROM feed_item WHERE id = ?", arguments: [itemID]),
+                  let f = try Row.fetchOne(db, sql: "SELECT * FROM feed WHERE id = ?", arguments: [item["feed_id"] as Int64]),
+                  let source = FeedStore.source(f) else { return nil }
+            return (item, source)
+        }) else { return nil }
+        guard feed.effectiveKind == .post, SourceProvenance.of(feedURL: feed.url) == .standard, !feed.isLocal else { return nil }
+        let text: String = row["text"] ?? ""
+        let html: String? = row["html"]
+        let link = (row["link"] as String?).flatMap(URL.init(string:))
+        let postLink = (row["post_link"] as String?).flatMap(URL.init(string:))
+        let author = ((row["author"] as String?) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // Extract outbound https URL from text or html (excluding the social server itself)
+        let ownHost = (feed.url.host ?? link?.host ?? "").lowercased()
+        let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        let combined = text + "\n" + (html ?? "")
+        let ns = combined as NSString
+        var found: URL?
+        if let detector {
+            for m in detector.matches(in: combined, range: NSRange(location: 0, length: ns.length)) {
+                guard let u = m.url, u.scheme?.lowercased() == "https",
+                      let host = u.host?.lowercased(), !host.isEmpty,
+                      host != ownHost, !host.hasSuffix("." + ownHost),
+                      PublicHost.isPublic(host),
+                      !Self.isSocialMentionOrTag(u) else { continue }
+                found = u
+                break
+            }
+        }
+        guard let articleURL = found else { return nil }
+        let pointer = LinkedArticle.Pointer(
+            url: articleURL,
+            commentary: String(text.prefix(400)),
+            commentator: author.isEmpty ? feed.displayTitle : author,
+            post: postLink ?? link
+        )
+        return (pointer, feed.id)
+    }
+
+    /// True when `url` is a Fediverse/Bluesky @mention profile or #hashtag link rather than a shared article.
+    public static func isSocialMentionOrTag(_ url: URL) -> Bool {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard let first = parts.first?.lowercased() else { return false }
+        // Mastodon/Fediverse @mention profile: /@alice or /users/alice
+        if first.hasPrefix("@") && parts.count == 1 { return true }
+        if first == "users" && parts.count == 2 { return true }
+        // Mastodon/Fediverse/Bluesky hashtags: /tags/foo, /tag/foo, /hashtag/foo
+        if (first == "tags" || first == "tag" || first == "hashtag") && parts.count <= 2 { return true }
+        // Bluesky profile mention: bsky.app/profile/<handle> (without /post/...)
+        if (url.host?.lowercased() == "bsky.app") && first == "profile" && parts.count == 2 { return true }
+        return false
+    }
+
     /// The text every AI path reads for a link-only item: nil when the item is not one or its source is kept from AI
     /// (then nothing is fetched). `fetch: false` uses only what is cached (no network; the listing when not read yet).
     public static func text(itemID: Int64, store: CounterphaseStore, reader: LinkedArticleReader = .shared,
-                            fetch: Bool = true) async -> LinkedFeedText? {
-        guard let found = pointer(itemID: itemID, store: store) else { return nil }
+                            fetch: Bool = true, includeSocialPost: Bool = false) async -> LinkedFeedText? {
+        guard let found = pointer(itemID: itemID, store: store) ?? (includeSocialPost ? socialPostPointer(itemID: itemID, store: store) : nil) else { return nil }
         guard StoreKnowledgeServices.aiBlocked(feed: found.feedID, store: store) == nil else { return nil }
         let article = fetch ? await reader.article(found.pointer.url) : await reader.cached(found.pointer.url)
         return LinkedFeedText(pointer: found.pointer, text: LinkedArticle.compose(found.pointer, article: article),

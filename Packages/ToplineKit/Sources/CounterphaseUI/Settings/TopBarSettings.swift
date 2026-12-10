@@ -48,8 +48,7 @@ struct OnTheBriefCard: View {
                 HStack {
                     Text(kind.title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(p.ink)
                     Spacer()
-                    GuidedSwitch(tint: tint, on: Binding(get: { model.brief.dayRowOn(kind) }, set: { model.brief.setDayRow(kind, on: $0) }))
-                        .accessibilityLabel("\(kind.title) on the Brief")
+                    GuidedSwitch("\(kind.title) on the Brief", on: Binding(get: { model.brief.dayRowOn(kind) }, set: { model.brief.setDayRow(kind, on: $0) }))
                 }
                 .apHelp(kind.help)
             }

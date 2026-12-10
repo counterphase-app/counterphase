@@ -169,11 +169,11 @@ struct ModelsStep: View {
     }
 
     private var localHelp: String {
-        "Sorting: GLiNER. Assistant: \(localAssistant). Both run on this Mac. Simple rules sort your mail until the download ends. Change either in Settings → AI & Usage."
+        "Sorting: GLiNER. Assistant: \(localAssistant). Both run on this Mac. Best with short, clear requests in the bar. Simple rules sort your mail until the download ends. Change either in Settings → AI & Usage."
     }
 
     private var cloudHelp: String {
-        "Sorting stays on this Mac (GLiNER). The assistant runs at the provider you choose, with your own key, only after you agree below."
+        "Sorting stays on this Mac (GLiNER). The assistant runs at the provider you choose, with your own key, only after you agree below. Follows shorthand and longer requests in the bar more reliably."
     }
 
     private func placeCard(_ place: ModelsPlace, title: String, badge: String?, symbol: String, color: Color, subtitle: String,
@@ -317,7 +317,7 @@ struct AgentsStep: View {
                 }
             }
         }
-        GuidedNote("Messaging your agents with your own text and answering their questions work either way. You can turn Hand to agent on or off any time in Settings → Agents.")
+        GuidedNote("Run Claude Code, Codex or Antigravity here, in a folder you approve — or message your email agents and answer their questions either way. You can turn Hand to agent on or off any time in Settings → Agents.")
         // What an agent that works by email needs on its own side (7 December 2026), before the owner adds one.
         GuidedCard(tint: tint) {
             Text("If your agent works by email").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(p.ink)

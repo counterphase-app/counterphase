@@ -295,7 +295,7 @@ public struct ReadingTidyResult: Sendable, Hashable {
 }
 
 public enum ReadingTidyPrompt {
-    public static let version = "reading-tidy-v1"
+    public static let version = "reading-tidy-v2"
     /// The newest this many items go to the model; older ones keep their score's tier.
     public static let maxItems = 60
 
@@ -309,7 +309,9 @@ public enum ReadingTidyPrompt {
         """
         You keep one person's reading list tidy: articles, newsletters, videos and posts they saved for later. Tag every \
         numbered item "Top" (read or watch it next: at most three or four), "Soon" (this week) or "Someday" (no hurry), \
-        with "why": at most twelve words, from what the item says, such as "Short, and from a writer you follow". Where \
+        with "why": at most twelve words, from what the item says. The examples show form only: "Short, and from \
+        Jason Snell" or "A long read on Lisbon's trams, saved last week". Name the writer or source after the dash \
+        when you mention them; never describe a person only by how the reader relates to them. Where \
         an item has no summary, add "gist": what it is about in at most sixteen words. Under "letGo", list only items \
         that look stale or no longer useful (old news, saved weeks ago and never opened), each with a short "why". \
         Never list more than a third of the items under letGo. Write British English. \(fence.rule) Answer only \
@@ -346,14 +348,15 @@ public enum ReadingTidyPrompt {
             guard let n = number(t["n"]), items.indices.contains(n - 1),
                   let tier = SavedTier.parse((t["tier"] as? String) ?? "") else { continue }
             let id = items[n - 1].id
-            let gist = clean((t["gist"] as? String) ?? "", 160)
-            result.tags[id] = ReadingTidyTag(tier: tier, why: clean((t["why"] as? String) ?? "", 100),
+            // A reason or gist with a stand-in for a person is dropped (OutputChecks); the tier stands.
+            let gist = OutputChecks.accepted(clean((t["gist"] as? String) ?? "", 160))
+            result.tags[id] = ReadingTidyTag(tier: tier, why: OutputChecks.accepted(clean((t["why"] as? String) ?? "", 100)),
                                              gist: items[n - 1].gist.isEmpty && !gist.isEmpty ? gist : nil)
         }
         let cap = max(1, items.count / 3)
         for case let t as [String: Any] in (obj["letGo"] as? [Any]) ?? [] {
             guard result.letGo.count < cap, let n = number(t["n"]), items.indices.contains(n - 1) else { continue }
-            result.letGo[items[n - 1].id] = clean((t["why"] as? String) ?? "", 100)
+            result.letGo[items[n - 1].id] = OutputChecks.accepted(clean((t["why"] as? String) ?? "", 100))
         }
         guard !result.tags.isEmpty || !result.letGo.isEmpty else { return nil }
         return result

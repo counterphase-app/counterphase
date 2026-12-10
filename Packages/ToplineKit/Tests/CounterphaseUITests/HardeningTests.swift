@@ -125,7 +125,7 @@ private func mode(_ url: URL) throws -> Int {
     @Test func everyDestinationIsListedWithItsStatus() {
         let all = NetworkDestinations.all
         let unofficial = Set(all.filter { $0.status == .unofficial }.map(\.name))
-        #expect(unofficial == ["YouTube @handle lookup", "Topics", "Telegram channels"])
+        #expect(unofficial == ["YouTube @handle lookup", "Topics", "Telegram channels", "X profile pictures"])
         #expect(all.first { $0.name == "Weather" }?.attribution?.contains("Open-Meteo") == true)
         #expect(all.first { $0.name == "Telegram channels" }?.what.contains("personal use") == true)
         // Only what this build can reach: no Telegram library, so no "Telegram messages" line (7 December 2026).

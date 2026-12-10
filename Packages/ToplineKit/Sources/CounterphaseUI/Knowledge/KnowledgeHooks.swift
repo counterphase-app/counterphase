@@ -344,6 +344,15 @@ extension ShellModel {
         brief.dispatch = model
         agents.dispatch = model
         if model.knowledge == nil { model.knowledge = knowledge }
+        // Paired email agents (Muse, say) are Hand to agent targets too, through the Agents page's own outbox.
+        model.emailAgents = { [weak self] in self?.agents.pairedEmailRecipients ?? [] }
+        model.emailOutbox = { [weak self] in self?.agents.email }
+        knowledge.emailAgents = { [weak model] in model?.emailTargets ?? [] }
+        knowledge.handToEmail = { [weak model] item, includes, payload, agent, files in
+            guard let model else { return SendOutcome(kind: .failed, message: "Mail isn't ready yet. Try again in a moment.") }
+            return await model.deliver(item: item, includes: includes, prompt: payload.prompt, target: .email(agent), payload: payload,
+                                       confirmed: true, attachments: files)
+        }
         // Use as reply: the answer fills the mail's reply composer for review; nothing is sent.
         model.useAsReply = { [weak self] key, text in self?.useAsReply(itemKey: key, text: text) ?? false }
         knowledge.openComposer = { [weak self, weak model] item in

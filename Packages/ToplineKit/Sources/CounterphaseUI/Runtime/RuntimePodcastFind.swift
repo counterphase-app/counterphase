@@ -20,6 +20,19 @@ extension CounterphaseRuntime {
         finder.saveEpisode = { [weak list] in list?.save($0) ?? "" }
         finder.openShow = { [weak social] in social?.openShow($0) }
         social.podcastFinder = finder
+        social.makePodcastImport = { [weak self, weak social] in
+            PodcastImportModel(
+                resolver: PodcastImportResolver(http: URLSessionConnectionHTTP(maxBytes: URLSessionConnectionHTTP.untrustedMaxBytes, redirects: .publicHosts)),
+                followed: { PodcastImportRow.followed(in: store) },
+                add: { rows in
+                    let n = await PodcastImportRow.followInBackground(rows, in: store, now: now())
+                    if n > 0 {
+                        self?.sourcesChanged(.feeds(adding: n == 1 ? rows.first?.title : nil))
+                        social?.say("Following \(n) imported \(n == 1 ? "show" : "shows"). Their latest episodes arrive in a moment.")
+                    }
+                    return n
+                })
+        }
 
         social.showInfo = { FeedStore(store.db).showInfo(feedID: $0) }
         social.makeShowPage = { [weak self, weak social, weak player, weak list] info in

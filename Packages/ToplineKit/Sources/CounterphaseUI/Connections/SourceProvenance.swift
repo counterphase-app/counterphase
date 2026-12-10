@@ -133,16 +133,13 @@ struct SourceTermsCard: View {
             }
             if source.hasAISwitch {
                 let grok = source == .grokResearch
-                Toggle(isOn: Binding(get: { allowAI }, set: { on in
+                GuidedSwitchRow("Allow AI summaries and hand-over", size: 12.5, on: Binding(get: { allowAI }, set: { on in
                     allowAI = on
                     var policy = SourcePolicy.load(from: store)
                     if grok { policy.grokAI = on } else { policy.telegramAI = on }
                     try? policy.save(to: store)
                     changed()
-                })) {
-                    Text("Allow AI summaries and hand-over").font(.system(size: 12.5)).foregroundStyle(p.text)
-                }
-                .toggleStyle(.checkbox)
+                }))
                 .help(grok ? SourcePolicy.grokNote : SourcePolicy.telegramNote)
                 if grok {
                     GuidedNote(allowAI ? "On: fenced as untrusted data wherever it goes." : SourcePolicy.grokBlockedText + ".")

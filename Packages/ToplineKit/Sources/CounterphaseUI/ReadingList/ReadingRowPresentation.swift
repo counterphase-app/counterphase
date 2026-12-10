@@ -71,9 +71,11 @@ public struct ReadingRowMeta: Equatable, Sendable {
     public var showPlayNextTag: Bool
     public var savedAgo: String
     public var domain: String?
+    /// "Readwise" on items that came from or went to Readwise Reader; nil otherwise.
+    public var sourceBadge: String?
 
     public init(kindSymbol: String, sourceLabel: String, detailText: String? = nil, isPlayingDetail: Bool = false,
-                showPlayNextTag: Bool = false, savedAgo: String, domain: String? = nil) {
+                showPlayNextTag: Bool = false, savedAgo: String, domain: String? = nil, sourceBadge: String? = nil) {
         self.kindSymbol = kindSymbol
         self.sourceLabel = sourceLabel
         self.detailText = detailText
@@ -81,6 +83,7 @@ public struct ReadingRowMeta: Equatable, Sendable {
         self.showPlayNextTag = showPlayNextTag
         self.savedAgo = savedAgo
         self.domain = domain
+        self.sourceBadge = sourceBadge
     }
 }
 
@@ -197,7 +200,8 @@ public struct ReadingRowPresentation: Equatable, Sendable {
             isPlayingDetail: isPlayingDetail,
             showPlayNextTag: showPlayNextTag,
             savedAgo: savedAgo,
-            domain: domain
+            domain: domain,
+            sourceBadge: item.readwiseID == nil ? nil : ReadwiseCopy.badge
         )
     }
 

@@ -59,6 +59,9 @@ public struct BriefContent: Equatable, Sendable {
             // The Brief's line is short; the link beside it opens the right page (BriefView).
             c.errors.append(why.isEmpty ? "Calendar could not be read" : why.hasPrefix(Self.calendarOff) ? Self.calendarOff : why)
         }
+        if let why = inputs.calendarNote, !why.isEmpty {
+            c.errors.append(why.hasPrefix(Self.calendarOff) ? Self.calendarOff : why)
+        }
 
         let reminders = inputs.remindersError == nil ? inputs.reminders : []
         if let why = inputs.remindersError {

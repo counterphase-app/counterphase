@@ -100,16 +100,54 @@ public struct FeedVideo: Sendable, Hashable {
 
 // MARK: - The setting
 
-/// Settings → Feeds → Videos: play in Counterphase (the default) or open them in the browser. With the browser, Play
-/// and Watch here open the video on YouTube and no player is ever made.
+/// What happens to a playing YouTube video when you switch tabs or select another item in Feeds.
+public enum YouTubeBackgroundMode: String, Sendable, CaseIterable, Hashable, Identifiable {
+    /// Floating 16:9 mini video card in the bottom-left area (default).
+    case miniPlayer
+    /// Keeps audio playing in a compact sidebar bar without showing video.
+    case audioOnly
+    /// Stops playback immediately when you leave the video (classic behaviour).
+    case stop
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .miniPlayer: "Mini video player"
+        case .audioOnly: "Audio only"
+        case .stop: "Stop playing"
+        }
+    }
+
+    public var note: String {
+        switch self {
+        case .miniPlayer: "Floats a small 16:9 video in the bottom-left corner when you switch tabs or items."
+        case .audioOnly: "Keeps the audio going in a compact sidebar bar, with one click to pop open the video."
+        case .stop: "Stops playback as soon as you switch to another tab or item."
+        }
+    }
+}
+
+/// Settings → Feeds & Podcasts → Videos / YouTube: play in Counterphase (the default) or open in the browser, and what
+/// happens when you leave a playing video. With the browser, Play and Watch here open the video on YouTube and no
+/// player is ever made.
 public enum FeedVideoSetting {
     public static let key = "counterphase.feeds.playVideosHere"
+    public static let backgroundModeKey = "counterphase.feeds.youtube.backgroundMode.v1"
 
     public static func playsHere(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: key) as? Bool ?? true
     }
 
     public static func set(playsHere: Bool, _ defaults: UserDefaults = .standard) { defaults.set(playsHere, forKey: key) }
+
+    public static func backgroundMode(_ defaults: UserDefaults = .standard) -> YouTubeBackgroundMode {
+        defaults.string(forKey: backgroundModeKey).flatMap(YouTubeBackgroundMode.init(rawValue:)) ?? .miniPlayer
+    }
+
+    public static func set(backgroundMode: YouTubeBackgroundMode, _ defaults: UserDefaults = .standard) {
+        defaults.set(backgroundMode.rawValue, forKey: backgroundModeKey)
+    }
 }
 
 // MARK: - Where the player may go

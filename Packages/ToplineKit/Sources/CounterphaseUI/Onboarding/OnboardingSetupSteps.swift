@@ -72,11 +72,11 @@ struct ConnectStep: View {
         HStack(alignment: .top, spacing: 12) {
             SetupRow(symbol: "checkmark.circle", title: "Reminders", detail: "What is due", tint: p.today, on: flow.sources.reminders) {
                 permission(flow.reminders, on: flow.sources.reminders)
-                GuidedSwitch(tint: p.today, on: Binding(get: { flow.sources.reminders }, set: { v in Task { await flow.setReminders(v) } }))
+                GuidedSwitch("Reminders", on: Binding(get: { flow.sources.reminders }, set: { v in Task { await flow.setReminders(v) } }))
             } extra: { EmptyView() }
             SetupRow(symbol: "calendar", title: "Calendar", detail: "Today and tomorrow", tint: ChipHue.blue.color(p), on: flow.sources.calendar) {
                 permission(flow.calendar, on: flow.sources.calendar)
-                GuidedSwitch(tint: ChipHue.blue.color(p), on: Binding(get: { flow.sources.calendar }, set: { v in Task { await flow.setCalendar(v) } }))
+                GuidedSwitch("Calendar", on: Binding(get: { flow.sources.calendar }, set: { v in Task { await flow.setCalendar(v) } }))
             } extra: { EmptyView() }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -212,7 +212,7 @@ struct ReadyStep: View {
             if flow.isReplay { replayNote }
             HStack(spacing: 8) {
                 Image(systemName: "sparkle.magnifyingglass").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(p.voice)
-                Text("Follow RSS, podcasts, YouTube, Mastodon, Bluesky, or **X (via Grok)** anytime in Settings → Feeds & Podcasts.")
+                Text("Follow RSS, podcasts (**Import podcasts…**), Readwise, YouTube, Mastodon, Bluesky, or **X (via Grok)** anytime in Settings → Feeds & Podcasts.")
                     .font(.system(size: 12)).foregroundStyle(p.dim)
             }
             BetaNoticeLine()

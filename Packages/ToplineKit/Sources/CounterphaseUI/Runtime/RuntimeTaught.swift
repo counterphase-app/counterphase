@@ -42,7 +42,7 @@ struct LiveRuleParser: RuleParsing {
 extension CounterphaseRuntime {
     func configureTaught() {
         let store = store, data = data
-        try? TaughtMigration.run(store: store, now: nowStamp)
+        _ = try? TaughtMigration.run(store: store, now: nowStamp)
         let center = shell.taught
         center.now = deps.now
         center.attach(KnowledgeStore(store.db))

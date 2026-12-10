@@ -71,7 +71,7 @@ struct TravelSettingsCard: View {
                 }
                 Spacer()
                 if !fileEnabled {
-                    GuidedSwitch(tint: ConsentBox.warm, on: Binding(get: { model.brief.travelOn }, set: { model.setTravel(on: $0) }))
+                    GuidedSwitch("Travel times", tint: ConsentBox.warm, on: Binding(get: { model.brief.travelOn }, set: { model.setTravel(on: $0) }))
                 }
             }
             if resolved.waitingForConsent {

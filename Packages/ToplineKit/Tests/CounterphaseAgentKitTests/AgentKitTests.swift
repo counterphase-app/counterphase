@@ -265,6 +265,84 @@ private final class Harness {
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: AgentHome(home: home).helperLink.path) == "/bin/echo")
     }
 
+    @Test func antigravityGetsANamedEntryAndKeepsTheOwnersHooks() throws {
+        let home = try tempHome()
+        let config = home.appending(path: ".gemini/config", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        let mine: [String: Any] = [
+            "my-linter": ["PostToolUse": [["hooks": [["type": "command", "command": "lint --quiet"]]]]],
+            "counterphase": ["Stop": [["hooks": [["type": "command", "command": "old counterphase-agent call"]]]],
+                             "PostToolUse": [["hooks": [["type": "command", "command": "counterphase-agent stale"]]]]]
+        ]
+        try JSONSerialization.data(withJSONObject: mine).write(to: config.appending(path: "hooks.json"))
+        let h = Harness(home)
+        #expect(h.run("install", "antigravity") == 0)
+
+        let data = try Data(contentsOf: config.appending(path: "hooks.json"))
+        let obj = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let linter = try #require(obj["my-linter"] as? [String: [[String: Any]]], "the owner's entry stays")
+        #expect(((linter["PostToolUse"]?.first?["hooks"] as? [[String: Any]])?.first?["command"] as? String) == "lint --quiet")
+        let ours = try #require(obj["counterphase"] as? [String: [[String: Any]]])
+        #expect(Set(ours.keys) == ["SessionStart", "PreInvocation", "Stop"], "never on every tool step")
+        func commands(_ event: String) -> [String] {
+            (ours[event] ?? []).flatMap { ($0["hooks"] as? [[String: Any]]) ?? [] }.compactMap { $0["command"] as? String }
+        }
+        #expect(commands("PreInvocation") == [AgentInstaller(home: AgentHome(home: home)).hookCommand(.antigravity, .status(.working))])
+        #expect(commands("SessionStart").first?.contains("status idle --agent antigravity --from-hook --quiet") == true)
+        #expect(commands("Stop").count == 1 && commands("Stop")[0].contains("ask --agent antigravity --from-hook --if-question --quiet"))
+        #expect(commands("Stop").allSatisfy { $0.hasSuffix("|| true") })
+        #expect(FileManager.default.fileExists(atPath: config.appending(path: "hooks.json.before-counterphase").path))
+
+        // Its config sits beside Antigravity CLI's own state, not loose in ~/.gemini.
+        let cfg = home.appending(path: ".gemini/antigravity-cli/\(AgentConfig.fileName)")
+        #expect(AgentConfig.load(cfg)?.name == "Antigravity CLI")
+        #expect(!FileManager.default.fileExists(atPath: home.appending(path: ".gemini/\(AgentConfig.fileName)").path))
+        let hello = try #require(try h.inbox().first)
+        #expect(hello.event == .hello && hello.agent == "antigravity" && hello.kind == .coding)
+
+        // Again: one entry, the owner's untouched.
+        #expect(h.run("install", "antigravity") == 0)
+        let again = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: config.appending(path: "hooks.json"))) as? [String: Any])
+        #expect(Set(again.keys) == ["my-linter", "counterphase"])
+        #expect(String(decoding: try Data(contentsOf: config.appending(path: "hooks.json")), as: UTF8.self).components(separatedBy: "ask --agent antigravity").count == 2)
+        #expect(AgentInstaller(home: AgentHome(home: home)).hooksInstalled(.antigravity))
+    }
+
+    @Test func antigravityInstallsIntoAnEmptyHomeAndRefusesABrokenFile() throws {
+        let home = try tempHome()
+        let h = Harness(home)
+        #expect(h.run("install", "antigravity", "--print") == 0)
+        #expect(h.out.first?.contains(".gemini/config/hooks.json") == true && h.out.first?.contains("\"counterphase\"") == true)
+        #expect(!FileManager.default.fileExists(atPath: home.appending(path: ".gemini").path))
+        #expect(h.run("install", "antigravity") == 0)
+        #expect(FileManager.default.fileExists(atPath: home.appending(path: ".gemini/config/hooks.json").path))
+
+        let broken = try tempHome("broken")
+        let config = broken.appending(path: ".gemini/config", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: true)
+        try Data("[1, 2]".utf8).write(to: config.appending(path: "hooks.json"))
+        let b = Harness(broken)
+        #expect(b.run("install", "antigravity") != 0)
+        #expect(try String(contentsOf: config.appending(path: "hooks.json"), encoding: .utf8) == "[1, 2]", "never clobbered")
+    }
+
+    @Test func doctorChecksAntigravityHooks() throws {
+        let home = try tempHome()
+        let h = Harness(home)
+        #expect(h.run("doctor", "--agent", "antigravity") == 1)
+        #expect(h.out.contains { $0.contains("not set up yet: run counterphase-agent install antigravity") })
+        h.run("install", "antigravity")
+        h.out = []
+        #expect(h.run("doctor", "--agent", "antigravity") == 1, "still waiting for the owner")
+        #expect(h.out.contains { $0.contains("Antigravity CLI hooks are in place") })
+        // Hooks removed by hand: doctor says so.
+        try Data("{}".utf8).write(to: home.appending(path: ".gemini/config/hooks.json"))
+        h.out = []
+        h.run("doctor", "--agent", "antigravity")
+        #expect(h.out.contains { $0.contains("Antigravity CLI hooks are missing") })
+        #expect(AgentKind.of(agent: "antigravity") == .coding)
+    }
+
     @Test func printChangesNothing() throws {
         let home = try tempHome()
         let h = Harness(home)

@@ -344,6 +344,7 @@ public enum MailOptimism {
             var m = item
             m.lane = lane
             m.matters = lane == .needsYou && m.later == nil
+            if lane == .worthReading { m.explicitShow = true }
             m.why = why
             m.confidence = .high
             (m.tier, m.todo) = Freshness.mail(m, now: now, opened: opened ? [m.id] : [])

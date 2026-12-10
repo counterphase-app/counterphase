@@ -36,6 +36,14 @@ extension T3Replier {
                     let file = isDir.boolValue ? url.appending(path: "statev2.sqlite") : url
                     return T3StateReader.isPending(path: file.path, thread: thread, request: request)
                 }
+            },
+            send: { thread, text in
+                guard let key = token() else { return .unauthorised }
+                return await T3ReplyClient.granted(grant).send(token: key, thread: thread, text: text)
+            },
+            settle: { thread, settled in
+                guard let key = token() else { return .unauthorised }
+                return await T3ReplyClient.granted(grant).settle(token: key, thread: thread, settled: settled)
             })
     }
 }

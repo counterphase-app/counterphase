@@ -189,6 +189,42 @@ public struct StockChip: NetworkBriefChip {
     public var notFoundProblem: String { "No quote for \(spec.symbol ?? ""). Try the Yahoo symbol: AAPL, VOD.L, SAP.DE." }
 }
 
+/// Live Yahoo Finance company-name → symbol search (called only after the owner consented to `BriefChipHosts.stock`).
+public enum StockSearch {
+    struct Response: Decodable {
+        struct Quote: Decodable {
+            var symbol: String?
+            var shortname: String?
+            var longname: String?
+            var exchDisp: String?
+            var quoteType: String?
+        }
+        var quotes: [Quote]?
+    }
+
+    public static func search(_ raw: String, limit: Int = 5) async -> [StockLookup.Hit] {
+        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 2, let enc = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "https://\(BriefChipHosts.stock)/v1/finance/search?q=\(enc)&quotesCount=\(limit)&newsCount=0") else {
+            return []
+        }
+        var req = URLRequest(url: url)
+        req.timeoutInterval = 5
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue("Counterphase/1.0", forHTTPHeaderField: "User-Agent")
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              let decoded = try? JSONDecoder().decode(Response.self, from: data) else {
+            return []
+        }
+        return (decoded.quotes ?? []).compactMap { quote in
+            guard let sym = quote.symbol?.trimmingCharacters(in: .whitespacesAndNewlines), !sym.isEmpty else { return nil }
+            let name = (quote.shortname ?? quote.longname ?? sym).trimmingCharacters(in: .whitespacesAndNewlines)
+            return StockLookup.Hit(symbol: sym, name: name, exchange: quote.exchDisp ?? "")
+        }
+    }
+}
+
 // MARK: - Flight: adsb.lol (opt-in, keyless)
 
 public struct AdsbFlightChip: NetworkBriefChip {

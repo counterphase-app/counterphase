@@ -90,7 +90,7 @@ public struct AnthropicProvider: ModelProvider {
         var body: [String: Any] = [
             "model": model,
             "max_tokens": request.maxTokens,
-            "messages": request.messages.map { ["role": $0.role.rawValue, "content": $0.text] },
+            "messages": request.messages.map(Self.message),
         ]
         if let system = request.system { body["system"] = system }
         if stream { body["stream"] = true }
@@ -114,6 +114,16 @@ public struct AnthropicProvider: ModelProvider {
         }
         urlRequest.httpBody = try HTTP.json(body)
         return urlRequest
+    }
+
+    /// A text message as a string; with images, content blocks: the images first, then the text (Messages API vision).
+    static func message(_ m: ChatMessage) -> [String: Any] {
+        guard !m.images.isEmpty else { return ["role": m.role.rawValue, "content": m.text] }
+        var blocks: [[String: Any]] = m.images.map {
+            ["type": "image", "source": ["type": "base64", "media_type": $0.mediaType, "data": $0.data.base64EncodedString()]]
+        }
+        blocks.append(["type": "text", "text": m.text])
+        return ["role": m.role.rawValue, "content": blocks]
     }
 
     // MARK: Response parsing

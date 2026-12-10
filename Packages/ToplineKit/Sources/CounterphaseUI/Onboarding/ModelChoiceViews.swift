@@ -69,12 +69,12 @@ struct SummaryChoiceView: View {
     var body: some View {
         let localRecommended = onDevice.map { $0.apple.isComing || $0.builtInRecommended || !servers.isEmpty } ?? true
         VStack(spacing: 12) {
-            ChoiceCard(title: "On this Mac", subtitle: "Apple Intelligence, Counterphase's built-in model, or a model server you run writes the summaries and reply drafts. Nothing leaves this Mac.",
+            ChoiceCard(title: "On this Mac", subtitle: "Apple Intelligence, Counterphase's built-in model, or a model server you run writes the summaries and reply drafts. Nothing leaves this Mac. Best with short, clear requests in the bar.",
                        symbol: "lock.laptopcomputer", tint: p.today, badge: localRecommended ? "Recommended" : nil, selected: draft.place == .onThisMac,
                        select: { draft.place = .onThisMac }) {
                 localContent
             }
-            ChoiceCard(title: "Cloud with your key", subtitle: "A hosted model writes them. Only what matters, or what you open, is sent.",
+            ChoiceCard(title: "Cloud with your key", subtitle: "A hosted model writes them. Only what matters, or what you open, is sent. Follows shorthand and longer requests in the bar more reliably.",
                        symbol: "key", tint: ConsentBox.warm, selected: draft.place == .withAPIKey,
                        select: { draft.place = .withAPIKey }) {
                 VStack(alignment: .leading, spacing: 10) {

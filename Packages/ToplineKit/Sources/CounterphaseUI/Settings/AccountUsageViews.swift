@@ -129,8 +129,7 @@ struct AccountUsageSection: View {
                     HStack {
                         Text(agent.name).font(.system(size: 13.5)).foregroundStyle(p.ink)
                         Spacer(minLength: 8)
-                        GuidedSwitch(tint: tint, on: Binding(get: { on }, set: { _ in model.toggleAgent(agent, account: accountID) }))
-                            .accessibilityLabel("\(agent.name) uses this account")
+                        GuidedSwitch("\(agent.name) uses this account", on: Binding(get: { on }, set: { _ in model.toggleAgent(agent, account: accountID) }))
                     }
                     if on { details(agent, account: account, folders: folders) }
                 }

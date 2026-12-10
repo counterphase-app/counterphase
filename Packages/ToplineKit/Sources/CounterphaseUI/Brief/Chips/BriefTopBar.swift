@@ -205,6 +205,37 @@ struct ChipPopover: View {
             }
             .lineLimit(1)
             if let steps = display.value.steps, !steps.isEmpty { DayPartsGrid(steps: steps) }
+            if display.spec.kind == .weather,
+               let tomorrow = model.calendar.date(byAdding: .day, value: 1, to: now),
+               let dayWeather = model.settings.days[DayKey(BriefChipDates.iso(tomorrow, calendar: model.calendar))],
+               let forecast = dayWeather.awayForecast ?? dayWeather.home {
+                let place = dayWeather.awayName ?? dayWeather.homeName
+                HStack(spacing: 8) {
+                    Text("Tomorrow")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(p.dim)
+                    if place.lowercased() != (display.label ?? "").lowercased(), !place.isEmpty {
+                        Text("· \(place)")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(p.faint)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: forecast.symbol)
+                        .font(.system(size: 13))
+                        .foregroundStyle(p.voice)
+                    Text("\(Int(forecast.high.rounded()))° / \(Int(forecast.low.rounded()))°")
+                        .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(p.ink)
+                    Text(forecast.condition)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(p.dim)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: APRadius.tile, style: .continuous).fill(p.card2))
+                .apHelp(dayWeather.help)
+            }
             Text(display.help).font(.system(size: 12.5)).foregroundStyle(p.dim).fixedSize(horizontal: false, vertical: true)
             if let a = display.value.attribution {
                 Link(a.text, destination: a.url).font(.system(size: 12)).foregroundStyle(p.faint)

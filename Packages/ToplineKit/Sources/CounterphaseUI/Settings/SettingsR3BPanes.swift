@@ -78,8 +78,10 @@ struct OutThereFeedsCard: View {
                     if f.fileFields.contains("mode") {
                         Text(f.mode == .live ? "Live" : "Digest").font(.system(size: 12)).foregroundStyle(p.dim)
                     } else {
-                        QuietButton(title: f.mode == .live ? "Live" : "Digest") { model.setFeedMode(f.id, f.mode == .live ? .digest : .live) }
-                            .help("Digest: gathered into the daily digest. Live: shown as it arrives.")
+                        ChipPicker(options: [(FeedMode.live, "Live"), (FeedMode.digest, "Digest")],
+                                   selection: Binding(get: { f.mode }, set: { model.setFeedMode(f.id, $0) }), tint: tint,
+                                   help: { $0 == .live ? "Live: shown as it arrives" : "Digest: gathered into the daily digest" })
+                            .fixedSize()
                     }
                     if f.enabled {
                         QuietButton(title: f.muted ? "Unmute" : "Mute") { model.setFeedMuted(f.id, !f.muted) }
@@ -126,6 +128,7 @@ struct OutThereNewslettersCard: View {
                 }
             }
         }
+        .settingAnchor("social.newsletters")
     }
 }
 

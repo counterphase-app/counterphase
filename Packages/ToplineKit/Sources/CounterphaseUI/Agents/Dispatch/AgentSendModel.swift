@@ -17,8 +17,9 @@ import CounterphaseModels
 public enum SendTarget: Hashable, Sendable, Identifiable {
     case agent(String)
     case coding(HandoverTarget)
-    /// An agent that sends updates by email from a confirmed address: written to by email (AgentEmailSend.swift), by its
-    /// pairing's agent id. Only the Agents page's bar and the Brief's quick reply use it; never the item composer.
+    /// An agent that sends updates by email from a confirmed address (Muse, say): written to by email
+    /// (AgentEmailSend.swift), by its pairing's agent id. The Agents page's bar, the Brief's quick reply, and Hand to
+    /// agent (9 December 2026), where the item goes in the email body and a mail's files as real attachments.
     case email(String)
 
     public var id: String {
@@ -96,6 +97,8 @@ public final class AgentSendModel {
     public private(set) var actionProblems: [String: String] = [:]
     /// Unsent requests, by slot, kept until the app quits or the request is sent.
     @ObservationIgnored var drafts: [String: String] = [:]
+    /// Where files for local coding agents are staged (~/.counterphase/attachments); tests use a temporary folder.
+    @ObservationIgnored public var staging: AgentAttachmentStaging = .live
     /// Addresses a hand-over has gone to (a personal agent's full address): the first one to a new address shows the
     /// exact packet before Send.
     @ObservationIgnored var disclosedOrigins: Set<String>
@@ -108,6 +111,8 @@ public final class AgentSendModel {
     var customFolder: [String: String]
     /// Newest requests for the outbox and cues.
     public private(set) var log: [DispatchSend] = []
+    /// Hand-overs to email agents, by slot: the outbox row to follow, and what Undo puts back in the composer.
+    public private(set) var emailSlots: [String: HandoverSlotEmailSend] = [:]
     static let conversationPageSize = 50
     private var conversationLimits: [String: Int] = [:]
     private var conversations: [String: [DispatchSend]] = [:]
@@ -174,6 +179,10 @@ public final class AgentSendModel {
     @ObservationIgnored public var sourcesChanged: (@MainActor (SourceChange) -> Void)?
     /// Records a content-free security audit row (a held-back hand-over). Falls back to the hand-over coordinator's.
     @ObservationIgnored public var recordSecurityAudit: (@Sendable (SecurityAuditEntry) -> Void)?
+    /// The paired email agents that can be written to (the runtime reads them from the email pairing book).
+    @ObservationIgnored public var emailAgents: @MainActor () -> [AgentEmailRecipient] = { [] }
+    /// Messages to email agents: the same undo pause and outbox as the Agents page's composer (the runtime sets it).
+    @ObservationIgnored public var emailOutbox: @MainActor () -> AgentEmailOutbox? = { nil }
 
     func audit(_ entry: SecurityAuditEntry?) {
         guard let entry else { return }
@@ -203,9 +212,25 @@ public final class AgentSendModel {
 
     // MARK: Agents
 
-    /// Personal agents first, then the coding agents on this Mac (none that is not installed), then the agent folder and
-    /// the clipboard (HandoverAvailability.sheetTargets, from the shell's cached detection).
-    public var targets: [SendTarget] { connections.map { .agent($0.id) } + codingTargets.map { .coding($0) } }
+    /// Personal agents first (Runs API, then email), then the coding agents on this Mac (none that is not installed),
+    /// then the agent folder and the clipboard (HandoverAvailability.sheetTargets, from the shell's cached detection).
+    public var targets: [SendTarget] {
+        connections.map { .agent($0.id) } + emailTargets.map { .email($0.agent) } + codingTargets.map { .coding($0) }
+    }
+
+    /// Paired email agents with a confirmed address, by name. One that is also connected over a Runs API (the same
+    /// name or id) is offered once, through the API.
+    public var emailTargets: [AgentEmailRecipient] {
+        let connected = Set(connections.flatMap { [$0.id.lowercased(), AgentConnections.key($0.name)] })
+        var seen = Set<String>()
+        return emailAgents()
+            .filter { !connected.contains($0.agent.lowercased()) && !connected.contains(AgentConnections.key($0.name)) }
+            .filter { seen.insert($0.agent).inserted }
+            .sorted { ($0.name.lowercased(), $0.agent) < ($1.name.lowercased(), $1.agent) }
+    }
+
+    /// The email agent behind `.email(id)`, while it is still paired.
+    public func emailRecipient(_ id: String) -> AgentEmailRecipient? { emailAgents().first { $0.agent == id } }
 
     /// The coding hand-over targets offered. Without the shell's coordinator (previews), every one.
     public var codingTargets: [HandoverTarget] {
@@ -258,7 +283,7 @@ public final class AgentSendModel {
         switch t {
         case .agent(let id): connection(id)?.name ?? id
         case .coding(let c): c.label
-        case .email(let id): id
+        case .email(let id): emailRecipient(id)?.name ?? id
         }
     }
 
@@ -266,7 +291,9 @@ public final class AgentSendModel {
         switch t {
         case .agent(let id): connection(id).map { "Sends to \($0.name) at \($0.originLabel) (\($0.kind.label) API)" } ?? id
         case .coding(let c): c.help
-        case .email: "Emails the agent from your account; it answers by email in the same thread"
+        case .email(let id):
+            emailRecipient(id).map { "Emails \($0.name) at \($0.address) from your account; it answers by email when it checks its mail" }
+                ?? "Emails the agent from your account; it answers by email in the same thread"
         }
     }
 
@@ -343,7 +370,7 @@ public final class AgentSendModel {
         let cue: AgentRequestCue? = HandoverSlotKey.isPrompt(key)
             ? promptSends[key].flatMap { id in log.first { $0.id == id } }.map { self.cue($0) }
             : self.cue(forItem: key)
-        return .resolve(composing: session?.slot == key, sending: pending[key], receipt: receipts[key], cue: cue)
+        return .resolve(composing: session?.slot == key, sending: pending[key], receipt: receipts[key], cue: cue, email: emailSend(slot: key))
     }
 
     /// Opens the composer in the item's slot (⇧A, the pill, the hover glyph), or in a prompt slot without an item. An
@@ -459,16 +486,36 @@ public final class AgentSendModel {
         let text = payload.prompt
         let slot = s.slot, item = s.item, includes = s.includes, target = s.target, destination = s.destination
         let placeholder = s.placeholderOverride
+        // An email agent gets the mail's files as real attachments; a coding agent gets staged copies.
+        let mailed = s.attachmentsGo && !s.stagesAttachments ? s.attachments : []
+        let undo = HandoverSlotEmailSend(id: "", prompt: s.prompt, includes: includes, includeAttachments: s.includeAttachments)
+        if s.stagesAttachments {
+            // The files first, where the packet says they are; nothing is handed over without them.
+            do {
+                try staging.stage(s.attachments, batch: s.attachmentBatch, now: now())
+            } catch {
+                staging.discard(batch: s.attachmentBatch)
+                s.problem = (error as? AgentAttachmentProblem)?.message ?? "Could not save the attachments for \(label(target))."
+                return
+            }
+        }
         pending[slot] = label(target)
         drafts[slot] = s.prompt
         session = nil
+        let batch = s.stagesAttachments ? s.attachmentBatch : nil
         Task { [weak self] in
             guard let self else { return }
             let outcome = await deliver(item: item, includes: includes, prompt: text, target: target, destination: destination,
-                                        slot: slot, payload: payload, confirmed: true)
+                                        slot: slot, payload: payload, confirmed: true, attachments: mailed)
+            if case .email = target, var sent = emailSlots[slot], outcome.kind != .failed {
+                sent.prompt = undo.prompt; sent.includes = undo.includes; sent.includeAttachments = undo.includeAttachments
+                emailSlots[slot] = sent
+            }
             pending[slot] = nil
             // Nothing was saved or handed over (the request could not be written): back to the composer with the reason.
             if outcome.kind == .failed, outcome.retryID == nil, outcome.receipt?.failure == nil {
+                // The staged copies went nowhere: removed now (a folder to fix or a retry keeps them, as its prompt names them).
+                if let batch { staging.discard(batch: batch) }
                 if session == nil {
                     let again = compose(item, slot: slot, target: target, placeholder: placeholder)
                     again.includes = includes
@@ -490,7 +537,7 @@ public final class AgentSendModel {
     /// send it (the composer's own check ran); otherwise a flagged item is refused here for one-click and folder targets.
     public func deliver(item rawItem: HandoverItem?, includes: HandoverIncludes = HandoverIncludes(), prompt text: String, target: SendTarget,
                         destination: AgentDestination? = nil, slot: String? = nil, payload: HandoverPayload? = nil,
-                        confirmed: Bool = false) async -> SendOutcome {
+                        confirmed: Bool = false, attachments: [AgentAttachment] = []) async -> SendOutcome {
         let item = allowsItemHandover ? rawItem : nil
         if let item, !confirmed, HandoverGate.isGated(target) {
             let d = HandoverSafetyDecision(assessment: await HandoverGate.assessAsync(item))
@@ -550,21 +597,114 @@ public final class AgentSendModel {
                                                      includes: includes)
             }
             return SendOutcome.coding(receipt, target: t)
-        case .email:
-            // Written from the Agents page or the Brief through AgentsModel.sendEmail; never from the item composer.
-            return SendOutcome(kind: .failed, message: "Write to this agent from its page in Agents.")
+        case .email(let id):
+            return deliverEmail(item: item, includes: includes, prompt: text, agent: id, mode: effectiveMode, slot: slot,
+                                payload: payload, attachments: attachments)
+        }
+    }
+
+    /// Hand to an email agent: the request and the item (the exact previewed packet, fenced as untrusted) as the email's
+    /// body, a mail's files as real attachments, through the same undo pause and outbox as the Agents page's composer.
+    /// The trail records it once it went, never during the pause (an Undo leaves no trace).
+    private func deliverEmail(item: HandoverItem?, includes: HandoverIncludes, prompt text: String, agent id: String, mode: HandoverMode,
+                              slot: String?, payload: HandoverPayload?, attachments: [AgentAttachment]) -> SendOutcome {
+        guard let r = emailRecipient(id) else { return SendOutcome(kind: .failed, message: "This agent has no address to write to.") }
+        guard let outbox = emailOutbox() else { return SendOutcome(kind: .failed, message: "Mail isn't ready yet. Try again in a moment.") }
+        var body = text
+        if let item {
+            let built = payload ?? HandoverPayload.build(item: item, includes: includes, prompt: text, targetLabel: r.name, mode: mode,
+                                                         now: now(), limits: .of(SendTarget.email(id)))
+            guard built.fit?.fits ?? true else {
+                return SendOutcome(kind: .failed, message: "The request and the item's details alone are over \(HandoverLimits.inline.capLabel). Shorten the request.")
+            }
+            body = built.packet ?? text
+        }
+        switch outbox.send(body, to: r, attachments: attachments) {
+        case .success(let row):
+            if let slot { emailSlots[slot] = HandoverSlotEmailSend(id: row.id, prompt: text, includes: includes, includeAttachments: !attachments.isEmpty) }
+            if let item, let knowledge {
+                let subject = item.subject
+                outbox.onSettled(row.id) { [weak knowledge] done in
+                    guard let knowledge else { return }
+                    let status: HandoverStatus = switch done.state {
+                    case .sent: .sent
+                    case .uncertain: .check
+                    default: .failed
+                    }
+                    knowledge.services.recordHandover(subject, agent: HandoverSlotEmailSend.trailPrefix + r.name, file: nil,
+                                                      status: status.rawValue, via: "email", ref: nil)
+                    knowledge.services.log("handover:email", ok: status != .failed)
+                    knowledge.refreshRecent()
+                }
+            }
+            let wait = row.until.map { max(1, Int($0.timeIntervalSince(row.at).rounded())) }
+            return SendOutcome(kind: .sent, message: wait.map { "Emailing \(r.name) in \($0) s · Undo" } ?? "Emailing \(r.name)…")
+        case .failure(let p):
+            return SendOutcome(kind: .failed, message: p.message)
+        }
+    }
+
+    /// The email a slot's hand-over is following, as the outbox has it now; nil once undone or gone from the trail.
+    public func emailSend(slot: String) -> AgentEmailSend? {
+        guard let id = emailSlots[slot]?.id, !id.isEmpty else { return nil }
+        return emailOutbox()?.sends.first { $0.id == id }
+    }
+
+    /// The strip's Undo during the pause: nothing was sent, and the composer comes back with the request as it was.
+    public func undoEmail(slot: String, item: HandoverItem?) {
+        guard let kept = emailSlots[slot], let send = emailSend(slot: slot), let outbox = emailOutbox(),
+              outbox.undoWithFiles(kept.id) != nil else { return }
+        emailSlots[slot] = nil
+        let again = compose(item, slot: slot, target: .email(send.agent))
+        again.prompt = kept.prompt
+        again.includes = kept.includes
+        again.includeAttachments = kept.includeAttachments
+    }
+
+    /// The strip's Retry after a failed email: the same message again, after the pause.
+    public func retryEmail(slot: String) {
+        guard var kept = emailSlots[slot], let outbox = emailOutbox() else { return }
+        switch outbox.retry(kept.id) {
+        case .success(let row):
+            kept.id = row.id
+            emailSlots[slot] = kept
+            actionProblems[row.id] = nil
+        case .failure(let p):
+            actionProblems[kept.id] = p.message
         }
     }
 
     /// Sends a request directly to `target` from the bar on an agent's page, with the item a follow-up is about (only
     /// while Hand to agent is on; otherwise sends the user's own text without item context).
-    public func quickSend(target: SendTarget, prompt raw: String, item: HandoverItem? = nil) async -> SendOutcome {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return SendOutcome(kind: .failed, message: "Write a message first.") }
+    public func quickSend(target: SendTarget, prompt raw: String, item: HandoverItem? = nil,
+                          attachments: [AgentAttachment] = []) async -> SendOutcome {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty || !attachments.isEmpty else { return SendOutcome(kind: .failed, message: "Write a message first.") }
+        let batch = UUID()
+        if !attachments.isEmpty {
+            // Files go to an agent on this Mac as staged copies it can read; a remote agent cannot read them.
+            guard case .coding(let t) = target, t.readsLocalFiles else {
+                return SendOutcome(kind: .failed, message: AgentAttachmentSupport.unsupportedLine)
+            }
+            do {
+                let paths = try staging.stage(attachments, batch: batch, now: now())
+                text = AgentAttachmentStaging.prompt(text, with: AgentAttachmentStaging.promptNote(paths, list: attachments, fromItem: false))
+            } catch let p as AgentAttachmentProblem {
+                staging.discard(batch: batch)
+                return SendOutcome(kind: .failed, message: p.message)
+            } catch {
+                staging.discard(batch: batch)
+                return SendOutcome(kind: .failed, message: "Could not save the files for \(t.label).")
+            }
+        }
         var full = allowsItemHandover ? item : nil
         if let attached = full, let knowledge { full = await knowledge.filled(attached) }
         let outcome = await deliver(item: full, prompt: text, target: target)
         if outcome.kind != .failed { remember(target, kind: nil) }
+        // Failed or cancelled with nothing to retry: the staged copies went nowhere and go now.
+        if !attachments.isEmpty, Task.isCancelled || (outcome.kind == .failed && outcome.retryID == nil && outcome.receipt?.failure == nil) {
+            staging.discard(batch: batch)
+        }
         return outcome
     }
 
@@ -593,8 +733,13 @@ public final class AgentSendModel {
         pending[slot] = nil
     }
 
-    /// The reader moved on: the receipt leaves the slot (the item keeps its "Handed to …" chip).
-    public func dismissReceipt(slot: String) { receipts[slot] = nil }
+    /// The reader moved on: the receipt leaves the slot (the item keeps its "Handed to …" chip). An email still in its
+    /// undo pause or sending stays, so Undo is there when the item comes back.
+    public func dismissReceipt(slot: String) {
+        receipts[slot] = nil
+        if let state = emailSend(slot: slot)?.state, state == .waiting || state == .sending { return }
+        if emailSlots[slot] != nil { emailSlots[slot] = nil }
+    }
 
     /// The line after Send. A request from the window says what happens next and offers View (owner, 4 December 2026:
     /// "Sent to Hermes ✓" and then nothing); it never promises a channel such as email or Telegram.

@@ -10,8 +10,15 @@
 // drawn only when something about them changes: the light every ten minutes, a drink, growth. The breeze does not
 // redraw the tree at all; it leans the finished picture a hair (`BonsaiMotion.lean`, a transform on its layer). Only
 // the air is drawn as it moves, and only while something is in it: the watering can, or one of the rare events in
-// BonsaiEvents.swift (a leaf, a butterfly, a bee, a firefly, a few drops of rain, snow, a glint, mist). Each is a
-// handful of small shapes; the rest of the time that layer does not exist.
+// BonsaiEvents.swift (a leaf, a butterfly, a bee, a firefly, a few drops of rain, snow, a glint, mist, a small bird
+// that perches for a moment). Each is a handful of small shapes; the rest of the time that layer does not exist.
+//
+// The sky (moon and stars at night, a faint wash in grey weather) is a still part like the ground; steady rain, snow,
+// wind wisps and twinkling stars are a `.weather` part that exists only while there is weather (BonsaiAtmosphere.swift).
+//
+// Seasonal life that stays put is drawn with the tree, so it costs nothing to keep: buds on the maple and fresh tips on
+// the juniper in spring. In companion mode (BonsaiPet.swift) the pot has a small face and a happy tree a few sparkles,
+// also drawn with the ground and the tree; its care reactions are the drink's short burst in the air layer.
 
 import SwiftUI
 
@@ -37,12 +44,27 @@ public struct BonsaiScene: Sendable, Hashable {
     public var pour: Double?
     /// True during a drink that unlocked a new growth stage (for a short growth pulse).
     public var grew: Bool = false
+    /// Companion mode (BonsaiPet.swift): the face on the pot and, when happy, a few sparkles. Nil: the calm tree.
+    public var pet: BonsaiPetLook?
+    /// During `pour`, what is being done when it is not a plain drink: a mist, a trim, some sun (companion mode).
+    public var care: BonsaiCareAction?
+    /// During `pour`, companion mode's heart or leaf popping up.
+    public var carePop: Bool = false
+    /// The wind from the Brief's weather, 0 calm … 1 strong, for the `.weather` part's wisps and slanting rain. The
+    /// view sets it on that part's copy only, so the cached ground, sky and tree do not depend on it.
+    public var wind: Double = 0
+    /// Seconds (any steady clock) for the `.weather` part's falling rain and snow, wisps and twinkle; nil holds it as
+    /// one still frame (Reduce Motion, Low Power Mode, an inactive window, a static render).
+    public var ambient: Double?
 
     public init(style: BonsaiStyle, growth: Double = 4, droop: Double = 0, light: BonsaiLight = .noon, year: Double = 0.45,
                 dark: Bool = false, sky: BonsaiSky? = nil, air: BonsaiAir? = nil, wet: Double = 0, pour: Double? = nil,
-                grew: Bool = false) {
+                grew: Bool = false, pet: BonsaiPetLook? = nil, care: BonsaiCareAction? = nil, carePop: Bool = false,
+                wind: Double = 0, ambient: Double? = nil) {
         self.style = style; self.growth = growth; self.droop = droop; self.light = light; self.year = year
         self.dark = dark; self.sky = sky; self.air = air; self.wet = wet; self.pour = pour; self.grew = grew
+        self.pet = pet; self.care = care; self.carePop = carePop
+        self.wind = min(1, max(0, wind)); self.ambient = ambient
     }
 }
 
@@ -53,9 +75,10 @@ public struct BonsaiShape {
     public var line: CGFloat?
 }
 
-/// The three parts of a picture (see the note at the top).
+/// The parts of a picture, back to front (see the note at the top, and BonsaiAtmosphere.swift for the sky and the
+/// weather).
 public enum BonsaiPart: Sendable, Hashable, CaseIterable {
-    case ground, tree, air
+    case sky, ground, weather, tree, air
 }
 
 public enum BonsaiArt {
@@ -95,12 +118,18 @@ public enum BonsaiArt {
     /// The shapes of one part, or of the whole picture back to front.
     public static func shapes(_ scene: BonsaiScene, part: BonsaiPart? = nil) -> [BonsaiShape] {
         var b = Builder(scene)
+        if part == nil || part == .sky {
+            b.skyBackdrop()
+        }
         if part == nil || part == .ground {
             b.sunlight()
             b.shadow()
             b.stand()
             b.pot()
             b.fallen()
+        }
+        if part == nil || part == .weather {
+            b.weather()
         }
         if part == nil || part == .tree {
             b.tree()
@@ -114,6 +143,9 @@ public enum BonsaiArt {
 
     /// Whether anything is in the air: when not, that part is not drawn at all.
     public static func hasAir(_ scene: BonsaiScene) -> Bool { scene.air != nil || scene.pour != nil }
+
+    /// Whether the weather part has anything in it: when not, it is not drawn at all.
+    public static func hasWeather(_ scene: BonsaiScene) -> Bool { BonsaiAtmosphere.hasWeather(scene) }
 
     // MARK: Plans
 
@@ -443,15 +475,56 @@ extension BonsaiArt {
                 }
                 fill(beads, BonsaiColor(scene.dark ? 0xA9CDEE : 0x6F9CC4, scene.sky == .rain ? 0.48 : 0.34))
             }
-            if let w = scene.pour {   // rings where the water lands
-                for i in 0..<2 {
-                    let u = (CGFloat(w) - 0.42 - CGFloat(i) * 0.14) / 0.4
+            face(top: top, base: base, cx: cx, potIsDark: scene.style == .maple)
+            if let w = scene.pour, scene.care == nil || scene.care == .water {   // delicate rings where the water lands
+                var rings = Path()
+                var strongest: CGFloat = 0
+                for i in 0..<3 {
+                    let u = (CGFloat(w) - 0.42 - CGFloat(i) * 0.12) / 0.4
                     guard u > 0, u < 1 else { continue }
-                    let rx = 3 + 9 * u
-                    stroke(Path(ellipseIn: CGRect(x: root.x - rx, y: top - 1.6 - rx * 0.16, width: rx * 2, height: rx * 0.32)),
-                           BonsaiColor(0xBFE3FA, Double(1 - u) * 0.9), 0.7)
+                    let rx = min(halfTop - 2.5, 3 + 9.5 * u)
+                    rings.addEllipse(in: CGRect(x: root.x - rx, y: top - 1.6 - rx * 0.16, width: rx * 2, height: rx * 0.32))
+                    strongest = max(strongest, (1 - u) * (1 - 0.25 * CGFloat(i)))
                 }
+                if !rings.isEmpty { stroke(rings, BonsaiColor(0xBFE3FA, Double(strongest) * 0.9), 0.6) }
             }
+        }
+
+        /// Companion mode: a small face on the front of the pot, by its mood. Still, drawn with the ground.
+        mutating func face(top: CGFloat, base: CGFloat, cx: CGFloat, potIsDark: Bool) {
+            guard let pet = scene.pet else { return }
+            let ink = BonsaiColor(potIsDark || scene.dark ? 0xF4ECDF : 0x2B201A, potIsDark ? 0.82 : 0.72)
+            let eyeY = top + (base - top) * 0.36, mouthY = top + (base - top) * 0.6
+            let gap: CGFloat = 3.4
+            var eyes = Path(), mouth = Path()
+            if pet.mood == .sleepy {
+                for side: CGFloat in [-1, 1] {
+                    eyes.move(to: CGPoint(x: cx + side * gap - 1.1, y: eyeY))
+                    eyes.addQuadCurve(to: CGPoint(x: cx + side * gap + 1.1, y: eyeY), control: CGPoint(x: cx + side * gap, y: eyeY + 1.1))
+                }
+                stroke(eyes, ink, 0.55)
+            } else {
+                for side: CGFloat in [-1, 1] {
+                    eyes.addEllipse(in: CGRect(x: cx + side * gap - 0.8, y: eyeY - 0.9, width: 1.6, height: 1.8))
+                }
+                fill(eyes, ink)
+            }
+            switch pet.mood {
+            case .happy:
+                mouth.move(to: CGPoint(x: cx - 1.9, y: mouthY - 0.4))
+                mouth.addQuadCurve(to: CGPoint(x: cx + 1.9, y: mouthY - 0.4), control: CGPoint(x: cx, y: mouthY + 1.9))
+                var blush = Path()
+                for side: CGFloat in [-1, 1] { blush.addEllipse(in: CGRect(x: cx + side * 5.6 - 1.2, y: mouthY - 1.3, width: 2.4, height: 1.3)) }
+                fill(blush, BonsaiColor(0xF08C9A, 0.42))
+            case .content, .sleepy:
+                mouth.move(to: CGPoint(x: cx - 1.3, y: mouthY))
+                mouth.addQuadCurve(to: CGPoint(x: cx + 1.3, y: mouthY), control: CGPoint(x: cx, y: mouthY + 0.9))
+            case .thirsty:
+                mouth.addEllipse(in: CGRect(x: cx - 0.75, y: mouthY - 0.5, width: 1.5, height: 1.5))
+            case .wanting:
+                mouth.move(to: CGPoint(x: cx - 1.3, y: mouthY + 0.3)); mouth.addLine(to: CGPoint(x: cx + 1.3, y: mouthY + 0.3))
+            }
+            stroke(mouth, ink, 0.6)
         }
 
         // MARK: Tree
@@ -532,6 +605,65 @@ extension BonsaiArt {
                          CGSize(width: plan.apex.width * (0.8 + 0.2 * g) * (1 - 0.06 * d),
                                 height: plan.apex.height * (0.8 + 0.2 * g) * (1 - 0.22 * d)), 0)
             foliage([crown] + pads, growth: growth)
+            buds([crown] + pads)
+            sparkles(crown.0)
+        }
+
+        /// Spring: a few buds on the maple and pale new tips on the juniper (the cherry already flowers). Flat dots
+        /// drawn with the tree, so they cost nothing once drawn.
+        mutating func buds(_ pads: [(centre: CGPoint, size: CGSize, index: Int)]) {
+            guard scene.style != .cherry else { return }
+            let spring = BonsaiLight.bell(scene.year, centre: 0.27, width: 0.07) * (1 - 0.7 * min(1, max(0, scene.droop)))
+            guard spring > 0.08 else { return }
+            var path = Path()
+            for pad in pads {
+                let rx = pad.size.width * scale, ry = pad.size.height * scale
+                for k in 0..<2 {
+                    let h = BonsaiArt.hash(pad.index * 2 + k, 0xB0D)
+                    let x = pad.centre.x + (h * 2 - 1) * rx * 0.7
+                    let y = pad.centre.y - ry * (0.55 + 0.25 * BonsaiArt.hash(pad.index * 2 + k, 0xB0E))
+                    let r: CGFloat = scene.style == .juniper ? 0.95 : 0.85 + 0.25 * h
+                    path.addEllipse(in: CGRect(x: min(85, max(3, x)) - r, y: min(90, max(3, y)) - r, width: r * 2, height: r * 2))
+                }
+            }
+            let tone = scene.style == .juniper ? BonsaiColor(0xC9E39A) : BonsaiColor(0xE07F86)
+            fill(path, lit(tone).alpha(0.85 * spring))
+        }
+
+        /// Companion mode, a happy tree: three small sparkles about the crown. Still, drawn with the tree.
+        mutating func sparkles(_ crown: CGPoint) {
+            guard let pet = scene.pet, pet.mood == .happy else { return }
+            var stars = Path()
+            let spots: [(CGFloat, CGFloat, CGFloat)] = [(-17, -6, 1.9), (15, -11, 1.6), (6, 7, 1.25)]
+            for (dx, dy, r0) in spots {
+                let r = r0 * (0.8 + 0.4 * CGFloat(pet.vitality))
+                Builder.star(&stars, at: CGPoint(x: min(84, max(4, crown.x + dx)), y: min(84, max(4, crown.y + dy))), r: r)
+            }
+            fill(stars, BonsaiColor(scene.dark ? 0xFFF2BE : 0xF5C84C, 0.55 + 0.35 * pet.vitality))
+        }
+
+        /// A four-pointed sparkle.
+        static func star(_ path: inout Path, at c: CGPoint, r: CGFloat) {
+            path.move(to: CGPoint(x: c.x, y: c.y - r)); path.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: c)
+            path.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: c); path.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: c)
+            path.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: c)
+            path.closeSubpath()
+        }
+
+        /// A small heart centred on `c`.
+        static func heart(at c: CGPoint, size w: CGFloat) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: c.x, y: c.y + w * 0.45))
+            p.addCurve(to: CGPoint(x: c.x - w * 0.5, y: c.y - w * 0.1), control1: CGPoint(x: c.x - w * 0.18, y: c.y + w * 0.25),
+                       control2: CGPoint(x: c.x - w * 0.5, y: c.y + w * 0.12))
+            p.addCurve(to: CGPoint(x: c.x, y: c.y - w * 0.18), control1: CGPoint(x: c.x - w * 0.5, y: c.y - w * 0.45),
+                       control2: CGPoint(x: c.x - w * 0.08, y: c.y - w * 0.45))
+            p.addCurve(to: CGPoint(x: c.x + w * 0.5, y: c.y - w * 0.1), control1: CGPoint(x: c.x + w * 0.08, y: c.y - w * 0.45),
+                       control2: CGPoint(x: c.x + w * 0.5, y: c.y - w * 0.45))
+            p.addCurve(to: CGPoint(x: c.x, y: c.y + w * 0.45), control1: CGPoint(x: c.x + w * 0.5, y: c.y + w * 0.12),
+                       control2: CGPoint(x: c.x + w * 0.18, y: c.y + w * 0.25))
+            p.closeSubpath()
+            return p
         }
 
         mutating func foliage(_ pads: [(centre: CGPoint, size: CGSize, index: Int)], growth: Double) {
@@ -640,7 +772,57 @@ extension BonsaiArt {
             case .flurry: flurry(air)
             case .glint: glint(air)
             case .mist: mist(air)
+            case .bird: bird(air)
             }
+        }
+
+        /// A small bird flies in, perches on the foliage for a few seconds with a hop and a tilt of its head, and is
+        /// off again. Three fills: its body, its breast and its beak and eye.
+        mutating func bird(_ air: BonsaiAir) {
+            let spots = perches()
+            guard !spots.isEmpty else { return }
+            let h = BonsaiArt.hash(air.seed, 61)
+            let perch = spots[air.seed % spots.count]
+            let seat = CGPoint(x: min(80, max(8, perch.x)), y: min(80, max(10, perch.y - 3)))
+            let fromLeft = h < 0.5
+            let t = air.time, arrive = 2.0, leave = air.kind.length - 2.2
+            let start = CGPoint(x: fromLeft ? 4 : 84, y: 8 + 8 * BonsaiArt.hash(air.seed, 67))
+            let end = CGPoint(x: fromLeft ? 84 : 4, y: 6)
+            var pos: CGPoint, flying: Bool
+            if t < arrive {
+                let u = CGFloat(BonsaiLight.smooth(0, 1, t / arrive))
+                pos = CGPoint(x: start.x + (seat.x - start.x) * u, y: start.y + (seat.y - start.y) * u - 6 * sin(.pi * u))
+                flying = true
+            } else if t < leave {
+                // A hop now and then.
+                let hop = max(0, sin((t - arrive) * 2.4)) > 0.92 ? 0.9 : 0
+                pos = CGPoint(x: seat.x, y: seat.y - CGFloat(hop))
+                flying = false
+            } else {
+                let u = CGFloat(BonsaiLight.smooth(0, 1, (t - leave) / (air.kind.length - leave)))
+                pos = CGPoint(x: seat.x + (end.x - seat.x) * u, y: seat.y + (end.y - seat.y) * u - 4 * sin(.pi * u))
+                flying = true
+            }
+            pos = CGPoint(x: min(80, max(8, pos.x)), y: min(86, max(8, pos.y)))      // the whole bird stays in the tile
+            let alpha = Builder.envelope(air, rise: 0.4, fall: 0.5)
+            let facing: CGFloat = (t < leave) == fromLeft ? 1 : -1
+            let tilt = flying ? 0 : CGFloat(0.18 * sin(t * 1.3 + Double(air.seed)))
+            let move = CGAffineTransform(translationX: pos.x, y: pos.y).scaledBy(x: 1.35 * facing, y: 1.35).rotated(by: tilt)
+            var body = Path()
+            body.addEllipse(in: CGRect(x: -2.4, y: -1.6, width: 4.6, height: 3.2))
+            body.addEllipse(in: CGRect(x: 1.1, y: -3.1, width: 2.6, height: 2.6))         // head
+            body.move(to: CGPoint(x: -2.0, y: -0.4)); body.addLine(to: CGPoint(x: -4.6, y: -1.6)); body.addLine(to: CGPoint(x: -4.2, y: 0.4))
+            body.closeSubpath()                                                             // tail
+            let flap = flying ? CGFloat(sin(t * 22)) : 0
+            body.move(to: CGPoint(x: -0.8, y: -0.8)); body.addLine(to: CGPoint(x: -2.6, y: -2.2 - 2.4 * flap)); body.addLine(to: CGPoint(x: 0.9, y: -1.0))
+            body.closeSubpath()                                                             // wing
+            fill(body.applying(move), lit(BonsaiColor(0x7B6352)).alpha(alpha))
+            fill(Path(ellipseIn: CGRect(x: 0.2, y: -0.9, width: 2.3, height: 2.1)).applying(move), lit(BonsaiColor(0xE28A4F)).alpha(alpha))
+            var face = Path()
+            face.addEllipse(in: CGRect(x: 2.4, y: -2.4, width: 0.75, height: 0.75))
+            face.move(to: CGPoint(x: 3.6, y: -2.0)); face.addLine(to: CGPoint(x: 4.8, y: -1.6)); face.addLine(to: CGPoint(x: 3.6, y: -1.3))
+            face.closeSubpath()
+            fill(face.applying(move), BonsaiColor(0x231C18, 0.9 * alpha))
         }
 
         /// In and out gently: 0 → 1 over the first `rise` seconds, back to 0 over the last `fall`.
@@ -933,6 +1115,13 @@ extension BonsaiArt {
         mutating func pouring() {
             guard let pour = scene.pour else { return }
             let w = CGFloat(min(1, max(0, pour)))
+            if scene.carePop { pop(w) }
+            switch scene.care {
+            case .mist?: misting(w); return
+            case .trim?: trimming(w); return
+            case .sun?: sunning(w); return
+            case .water?, nil: break
+            }
             let presence = min(1, w / 0.1) * min(1, max(0, (0.9 - w) / 0.16))
             let tilt = -0.62 * min(1, max(0, (w - 0.06) / 0.16)) * min(1, max(0, (0.78 - w) / 0.14))
             let centre = CGPoint(x: 70, y: 13 - 3 * (1 - min(1, w / 0.12)))
@@ -985,6 +1174,102 @@ extension BonsaiArt {
                 }
                 fill(stars, glint)
             }
+            perk(w)
+        }
+
+        /// The leaves perk up at the end of a drink: two fresh little leaves rise from the crown and fade.
+        mutating func perk(_ w: CGFloat) {
+            let u = (w - 0.62) / 0.36
+            guard u > 0, u < 1 else { return }
+            let crown = perches()[0]
+            var path = Path()
+            for side: CGFloat in [-1, 1] {
+                let c = CGPoint(x: min(84, max(4, crown.x + side * (3 + 3 * u))), y: min(86, max(4, crown.y - 4 - 6 * u)))
+                path.addPath(Builder.leafPath().applying(CGAffineTransform(translationX: c.x, y: c.y).rotated(by: side * (0.7 + 0.5 * u)).scaledBy(x: 0.8, y: 0.8)))
+            }
+            fill(path, leaf(BonsaiColor(0x8CC46A)).alpha(Double(sin(.pi * u)) * 0.85))
+        }
+
+        /// Companion mode: a little heart (or, for a trim, a leaf) pops up from the crown.
+        mutating func pop(_ w: CGFloat) {
+            let u = (w - 0.45) / 0.5
+            guard u > 0, u < 1 else { return }
+            let crown = perches()[0]
+            let c = CGPoint(x: min(82, max(6, crown.x + 6)), y: min(80, max(6, crown.y - 6 - 10 * u)))
+            let a = Double(sin(.pi * u))
+            if scene.care == .trim {
+                fill(Builder.leafPath().applying(CGAffineTransform(translationX: c.x, y: c.y).rotated(by: -0.6).scaledBy(x: 1.3, y: 1.3)),
+                     leaf(BonsaiColor(0x7FBF5E)).alpha(a))
+            } else {
+                fill(Builder.heart(at: c, size: 4.2 + 1.4 * sin(.pi * u)), BonsaiColor(0xF0728F, 0.9 * a))
+            }
+        }
+
+        /// A mist: a small spray bottle at the top right, and a fan of fine droplets settling on the foliage.
+        mutating func misting(_ w: CGFloat) {
+            let presence = Double(min(1, w / 0.1) * min(1, max(0, (0.9 - w) / 0.16)))
+            if presence > 0.01 {
+                var bottle = Path()
+                bottle.addRoundedRect(in: CGRect(x: 69, y: 9, width: 7, height: 10), cornerSize: CGSize(width: 2, height: 2))
+                bottle.addRect(CGRect(x: 70.5, y: 6, width: 4, height: 3))
+                bottle.addRect(CGRect(x: 67, y: 6.4, width: 4, height: 1.4))
+                fill(bottle, lit(BonsaiColor(scene.dark ? 0xA9D3D9 : 0x7DB6BF)).alpha(presence))
+            }
+            var drops = Path()
+            for i in 0..<12 {
+                let u = (w - 0.12 - CGFloat(i % 4) * 0.05) / 0.5
+                guard u > 0, u < 1 else { continue }
+                let spread = CGFloat(i) / 11
+                let x = 66 - (40 * spread + 10) * u
+                let y = 7 + (14 + 30 * spread) * u
+                drops.addEllipse(in: CGRect(x: max(3, x) - 0.6, y: min(88, y) - 0.6, width: 1.2, height: 1.2))
+            }
+            fill(drops, BonsaiColor(scene.dark ? 0xCDEBFA : 0x8CC7EA, 0.8))
+        }
+
+        /// A trim: small scissors snip at a pad and two clippings fall to the stand.
+        mutating func trimming(_ w: CGFloat) {
+            let spots = perches()
+            let at = spots[min(spots.count - 1, 1)]
+            let c = CGPoint(x: min(78, max(10, at.x + 5)), y: min(80, max(10, at.y)))
+            let presence = Double(min(1, w / 0.1) * min(1, max(0, (0.85 - w) / 0.15)))
+            if presence > 0.01 {
+                let open = 0.25 + 0.25 * abs(sin(Double(w) * 18))
+                var blades = Path()
+                for side: Double in [-1, 1] {
+                    let a = CGFloat(side * open)
+                    let tip = CGPoint(x: c.x - 7 * cos(a), y: c.y - 7 * sin(a))
+                    blades.move(to: c); blades.addLine(to: tip)
+                    blades.addEllipse(in: CGRect(x: c.x + 2.2 * cos(a) - 1.2, y: c.y + 2.2 * sin(a) - 1.2, width: 2.4, height: 2.4))
+                }
+                stroke(blades, lit(BonsaiColor(0x9AA5AE)).alpha(presence), 0.8)
+            }
+            var clippings = Path()
+            for i in 0..<2 {
+                let u = (w - 0.3 - CGFloat(i) * 0.1) / 0.55
+                guard u > 0, u < 1 else { continue }
+                let x = c.x - 6 + CGFloat(i) * 4 + 3 * sin(u * 6)
+                let y = c.y + (93 - c.y) * u * u
+                clippings.addPath(Builder.leafPath().applying(CGAffineTransform(translationX: min(84, max(4, x)), y: min(93.5, y)).rotated(by: u * 5)))
+            }
+            fill(clippings, leafColour())
+        }
+
+        /// Some sun: a warm glow and a few short rays about the crown.
+        mutating func sunning(_ w: CGFloat) {
+            let a = Double(sin(.pi * min(1, max(0, w))))
+            let crown = perches()[0]
+            let c = CGPoint(x: min(70, max(18, crown.x)), y: min(60, max(18, crown.y)))
+            let r: CGFloat = 13 + 4 * w
+            fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), BonsaiColor(0xFFD98A, 0.18 * a))
+            var rays = Path()
+            for i in 0..<8 {
+                let ang = CGFloat(i) * .pi / 4 + w * 0.6
+                let r0 = r + 1, r1 = r + 4 + 2 * sin(w * .pi)
+                rays.move(to: CGPoint(x: c.x + r0 * cos(ang), y: c.y + r0 * sin(ang)))
+                rays.addLine(to: CGPoint(x: c.x + r1 * cos(ang), y: c.y + r1 * sin(ang)))
+            }
+            stroke(rays, BonsaiColor(0xF5B942, 0.7 * a), 0.9)
         }
     }
 }

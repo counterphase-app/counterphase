@@ -332,7 +332,7 @@ extension AgentsModel {
     func isRunsAgent(_ key: String) -> Bool {
         if page.connections.contains(where: { $0.key == key && !$0.dispatch.isEmpty }) { return true }
         if dispatch?.connections.contains(where: { rowKey(dispatch: $0.id) == key }) == true { return true }
-        return exchanges.contains(where: { rowKey(dispatch: $0.agent) == key })
+        return exchangeIndex.byRow[key] != nil
     }
 
     /// Whether an agent's page is a single-column chat conversation: email agents (Muse) and Runs API personal agents (Hermes).
@@ -354,8 +354,14 @@ extension AgentsModel {
         return ids
     }
 
-    /// A personal agent's conversation (email or Runs API), as its page shows it.
+    /// A personal agent's conversation (email or Runs API), as its page shows it. Built once per change and kept per
+    /// agent, so switching back to an agent, R, ⋯ and the keys read it instead of building it again.
     public func conversation(of key: String) -> AgentConversation {
+        _ = derivedRevision
+        return derived.conversation(key).get(now: now()) { buildConversation(of: key) }
+    }
+
+    private func buildConversation(of key: String) -> AgentConversation {
         let target = emailTarget(key)
         let runs = isRunsAgent(key)
         guard target != nil || runs else { return AgentConversation() }
@@ -510,7 +516,7 @@ extension AgentsModel {
         return AgentConversation(entries: visibleEntries, clearedCount: cleared, showsCleared: shows)
     }
 
-    /// Snapshot the evidence once per conversation render. From options read the connected accounts from SQLite.
+    /// Snapshot the evidence once per conversation render. From options are the outbox's loaded list: no store read here.
     func conversationReceipts() -> AgentConversationReceipts {
         var answered = email?.answers ?? [:]
         if let threads = push?.email.threads {
@@ -519,7 +525,7 @@ extension AgentsModel {
                 answered[mid] = min(answered[mid] ?? post.ts, post.ts)
             }
         }
-        return AgentConversationReceipts(answered: answered, pickups: push?.email.pickups ?? [:], options: email?.fromOptions() ?? [])
+        return AgentConversationReceipts(answered: answered, pickups: push?.email.pickups ?? [:], options: email?.accountOptions ?? [])
     }
 
     public func receipt(_ s: AgentEmailSend) -> AgentSendReceipt { conversationReceipts().receipt(s) }
@@ -703,17 +709,18 @@ extension AgentsModel {
 
     /// Sends the composer's words, in the thread of the line it answers when there is one.
     @discardableResult
-    public func sendInConversation(_ text: String, to id: String, key: String, from: ReplyFromOption? = nil) -> SendOutcome {
+    public func sendInConversation(_ text: String, to id: String, key: String, from: ReplyFromOption? = nil,
+                                   attachments: [AgentAttachment] = []) -> SendOutcome {
         let target = replyTarget(of: key)
         defer { if target != nil { page.replyingTo[key] = nil } }
         switch target?.kind {
         case .status(let s)?:
-            return sendEmail(text, to: id, about: s, from: from)
+            return sendEmail(text, to: id, about: s, from: from, attachments: attachments)
         case .post(let p)?:
             guard let email else { return SendOutcome(kind: .failed, message: "Mail isn't ready yet. Try again in a moment.") }
             guard let r = emailRecipient(id) else { return SendOutcome(kind: .failed, message: "This agent has no address to write to.") }
             let thread = push?.email.threads?[p.agent + ":" + p.postID]
-            switch email.send(text, to: r, from: from, thread: thread, about: nil) {
+            switch email.send(text, to: r, from: from, thread: thread, about: nil, attachments: attachments) {
             case .success(let row):
                 let wait = row.until.map { max(1, Int($0.timeIntervalSince(row.at).rounded())) }
                 return SendOutcome(kind: .sent, message: wait.map { "Emailing \(r.name) in \($0) s · Undo" } ?? "Emailing \(r.name)…")
@@ -724,7 +731,7 @@ extension AgentsModel {
             guard let email else { return SendOutcome(kind: .failed, message: "Mail isn't ready yet. Try again in a moment.") }
             guard let rcp = emailRecipient(id) else { return SendOutcome(kind: .failed, message: "This agent has no address to write to.") }
             let thread = r.mid.isEmpty ? nil : AgentEmailThread(messageID: r.mid, subject: r.subject)
-            switch email.send(text, to: rcp, from: from, thread: thread, about: nil) {
+            switch email.send(text, to: rcp, from: from, thread: thread, about: nil, attachments: attachments) {
             case .success(let row):
                 let wait = row.until.map { max(1, Int($0.timeIntervalSince(row.at).rounded())) }
                 return SendOutcome(kind: .sent, message: wait.map { "Emailing \(rcp.name) in \($0) s · Undo" } ?? "Emailing \(rcp.name)…")
@@ -732,7 +739,7 @@ extension AgentsModel {
                 return SendOutcome(kind: .failed, message: problem.message)
             }
         default:
-            return sendEmail(text, to: id, from: from)
+            return sendEmail(text, to: id, from: from, attachments: attachments)
         }
     }
 

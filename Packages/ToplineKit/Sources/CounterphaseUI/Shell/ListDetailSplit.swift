@@ -78,21 +78,30 @@ final class SplitDrag {
     }
 }
 
+/// Non-reactive box holding the latest tab width so `PanelDivider` reads the exact live max-width on drag without
+/// forcing SwiftUI to re-evaluate the split view body on every 1pt window resize frame.
+final class LiveWidthRef {
+    var width: CGFloat
+    init(_ width: CGFloat = 1100) { self.width = width }
+}
+
 /// List │ reader with a draggable divider between them. `content` is the tab's width (for the clamp).
 struct ListDetailSplit<List: View, Detail: View>: View {
     var widths: PanelWidths
     var panel: ResizablePanel
     var content: CGFloat
+    var liveContent: LiveWidthRef?
     let list: List
     let detail: Detail
     @State private var drag: SplitDrag
 
     /// `drag` is for tests, which move the divider without a mouse.
-    init(widths: PanelWidths, panel: ResizablePanel, content: CGFloat, drag: SplitDrag? = nil,
+    init(widths: PanelWidths, panel: ResizablePanel, content: CGFloat, liveContent: LiveWidthRef? = nil, drag: SplitDrag? = nil,
          @ViewBuilder list: () -> List, @ViewBuilder detail: () -> Detail) {
         self.widths = widths
         self.panel = panel
         self.content = content
+        self.liveContent = liveContent
         self.list = list()
         self.detail = detail()
         _drag = State(initialValue: drag ?? SplitDrag())
@@ -100,10 +109,11 @@ struct ListDetailSplit<List: View, Detail: View>: View {
 
     var body: some View {
         let shown = drag.live ?? SplitLayout.listWidth(panel, stored: widths[panel], content: content)
+        let liveRef = liveContent
         HStack(spacing: 0) {
             list.frame(width: shown)
             PanelDivider(widths: widths, panel: panel, edge: .leading, current: { shown },
-                         resize: { [drag, panel, content] in drag.move(panel, to: $0, content: content) },
+                         resize: { [drag, panel, content, liveRef] in drag.move(panel, to: $0, content: liveRef?.width ?? content) },
                          end: { [drag, widths, panel] in drag.end(panel, in: widths) })
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }

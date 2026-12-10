@@ -5,6 +5,10 @@
 // to…", "forward…", "remember that…". Ask only ever opens the reply box, New message or the quick-add card.
 // `Omnibar` (CounterphaseCore) decides what ↩ does; `OmnibarModel` holds the text and what the page supplies;
 // `OmnibarField` is the shared Ask field with the pill, ⌘K and the clear button.
+// 9 December 2026 (docs/proposals/2026-12-09-omnibar-actions-and-whimsy-fable.md, slice 1): the bar grows to five lines
+// over the page instead of pushing it down, the filter lets go once the words read as a sentence, and several events
+// and reminders said at once ("a brain-dump") show "Review ↩" and open the one review sheet. Esc steps back one rung
+// at a time: dictation, then the text, then the answer or card, then the keyboard.
 
 import SwiftUI
 import Observation
@@ -12,14 +16,25 @@ import CounterphaseCore
 
 @MainActor @Observable
 public final class OmnibarModel {
-    /// What is typed. Setting it filters the page at once (`onText`), unless Ask waits for an answer.
+    /// What is typed. Setting it filters the page at once (`onText`), unless Ask waits for an answer. Once the words
+    /// read as a sentence (a line break, more than eight words, a request or a brain-dump: `Omnibar.filters`), the
+    /// filter lets go: the page is told "" once and shows its normal list while the reader writes.
     public var text = "" {
         didSet {
             guard text != oldValue else { return }
             picked = false
-            if !muted { onText?(text) }
+            guard !muted else { return }
+            if Omnibar.filters(text) {
+                released = false
+                onText?(text)
+            } else if !released {
+                released = true
+                if let onRelease { onRelease() } else { onText?("") }
+            }
         }
     }
+    /// The filter let go of the page for the text now in the bar.
+    public private(set) var released = false
     /// The reader stepped to a result with ↑ or ↓ since the text last changed: ↩ opens it.
     public private(set) var picked = false
     /// Bumped by ⌘F, ⌘K and "/": the field takes the keyboard.
@@ -29,6 +44,8 @@ public final class OmnibarModel {
 
     /// Filters or searches the page for the text.
     @ObservationIgnored public var onText: (@MainActor (String) -> Void)?
+    /// The words stopped filtering (`Omnibar.filters`): the page shows its normal list. Nil tells `onText` "".
+    @ObservationIgnored public var onRelease: (@MainActor () -> Void)?
     /// How many results the text shows now.
     @ObservationIgnored public var resultCount: @MainActor () -> Int = { 0 }
     /// ↑ (−1) and ↓ (+1) through the results.
@@ -56,13 +73,15 @@ public final class OmnibarModel {
         muted = true
         self.text = text
         muted = false
+        released = false
     }
 
     public func focus() { focusRequest += 1 }
 
-    /// ↑ or ↓ in the field. Returns whether there was anything to step through.
+    /// ↑ or ↓ in the field. Returns whether there was anything to step through. Once the text has a line break, or
+    /// the filter let go, the keys move the caret instead.
     @discardableResult public func step(_ delta: Int) -> Bool {
-        guard !awaiting(), let move, resultCount() > 0 else { return false }
+        guard !awaiting(), !released, !text.contains(where: \.isNewline), let move, resultCount() > 0 else { return false }
         move(delta)
         picked = true
         return true
@@ -128,13 +147,10 @@ public struct OmnibarField: View {
                 return onEscape?() ?? false
             },
             focusToken: model.focusRequest,
-            onUndo: ask.map { ask in {
-                guard ask.rememberedNow != nil else { return false }
-                Task { await ask.undoRemember() }
-                return true
-            } },
+            onUndo: ask.map { ask in { ask.undoLast() } },
             omni: AskInputOmni(pill: pill, shortcut: "⌘K", onMove: { model.step($0) }, onClear: { model.clear() },
-                               clearsWhenEmpty: clearsWhenEmpty, onFocus: { model.focused = $0 })
+                               clearsWhenEmpty: clearsWhenEmpty, onFocus: { model.focused = $0 }),
+            overlaysGrowth: true
         )
         .quickAddCard(quickAdd, isPresented: $cardShown)
         .onChange(of: ask?.quickAddRequest) { _, _ in if quickAdd != nil { cardShown = true } }
@@ -143,15 +159,21 @@ public struct OmnibarField: View {
     private var pill: AskInputOmni.Pill? {
         switch model.enter {
         case .openPicked, .openFirst: AskInputOmni.Pill(title: "Open", strong: false, help: OmnibarCopy.openHelp)
-        case .ask: AskInputOmni.Pill(title: model.awaiting() ? "Answer" : "Ask", strong: model.awaiting() || Omnibar.looksLikeAsk(model.text),
-                                     help: OmnibarCopy.askHelp)
+        case .ask:
+            if !model.awaiting(), Omnibar.dump(model.text) != nil {
+                AskInputOmni.Pill(title: "Review", strong: true, help: OmnibarCopy.reviewHelp)
+            } else {
+                AskInputOmni.Pill(title: model.awaiting() ? "Answer" : "Ask", strong: model.awaiting() || Omnibar.looksLikeAsk(model.text),
+                                  help: OmnibarCopy.askHelp)
+            }
         case .nothing: nil
         }
     }
 }
 
 enum OmnibarCopy {
-    static let help = "Type to filter at once. ↑ ↓ step through what shows; ↩ opens it, or asks when you have not stepped to anything (⌘K)"
+    static let help = "Type to filter at once. ↑ ↓ step through what shows; ↩ opens it, or asks when you have not stepped to anything. ⇧↩ or ⌥↩ starts a new line; Esc steps back (⌘K)"
+    static let reviewHelp = "Reads this into events and reminders for you to check. Nothing is added yet (↩)"
     static let askHelp = "Ask a question, or say what to do: add a reminder or an event, write, reply, forward, remember. Nothing is sent or saved without you (↩)"
     static let openHelp = "Open it (↩)"
 }

@@ -43,6 +43,54 @@ public struct GrokFavouritesState: Codable, Sendable, Hashable {
     }
 }
 
+/// Favourite people on X at a glance, for the Refresh X bar and the never-seen line in Feeds (9 December 2026).
+public struct XFavouritesStatus: Sendable, Hashable {
+    public struct Hint: Sendable, Hashable, Identifiable {
+        public var handle: String
+        public var name: String
+        public var id: String { handle.lowercased() }
+    }
+    /// On, with the reader's OK and at least one handle.
+    public var active: Bool
+    public var costPerRun: Double?
+    public var lastSuccessAt: Date?
+    /// Favourite handles never seen posting after three checks, that the reader has not called just quiet.
+    public var neverSeen: [Hint]
+    /// Per lower-cased handle.
+    public var checks: [String: GrokPersonCheck]
+
+    public init(active: Bool, costPerRun: Double? = nil, lastSuccessAt: Date? = nil, neverSeen: [Hint] = [], checks: [String: GrokPersonCheck] = [:]) {
+        self.active = active; self.costPerRun = costPerRun; self.lastSuccessAt = lastSuccessAt; self.neverSeen = neverSeen; self.checks = checks
+    }
+
+    /// "Refresh X (~$0.02 via xAI)" once a refresh has been priced, else "Refresh X (uses xAI credits)".
+    public var refreshTitle: String { Self.refreshTitle(costPerRun: costPerRun) }
+
+    public static func refreshTitle(costPerRun: Double?) -> String {
+        guard let c = costPerRun, c > 0 else { return "Refresh X (uses xAI credits)" }
+        return "Refresh X (~" + (c < 0.01 ? "<$0.01" : String(format: "$%.2f", c)) + " via xAI)"
+    }
+
+    /// "Last refreshed 2 h ago", or "Not refreshed yet".
+    public func lastLine(now: Date) -> String {
+        guard let at = lastSuccessAt else { return "Not refreshed yet" }
+        switch AgeText.short(at, now: now) {
+        case "now": return "Last refreshed just now"
+        case "yesterday": return "Last refreshed yesterday"
+        case let a: return "Last refreshed \(a) ago"
+        }
+    }
+
+    /// The one calm line: "No posts found yet for @name" or "3 accounts have shown no posts".
+    public var neverSeenLine: String? {
+        switch neverSeen.count {
+        case 0: return nil
+        case 1: return "No posts found yet for @\(neverSeen[0].handle) (\(neverSeen[0].name))."
+        default: return "\(neverSeen.count) accounts have shown no posts yet: " + neverSeen.map { "@" + $0.handle }.joined(separator: ", ") + "."
+        }
+    }
+}
+
 public enum GrokFavouritesOutcome: Sendable, Equatable {
     case done(posts: Int, batches: Int)
     case off
@@ -70,7 +118,7 @@ public enum GrokFavouritesOutcome: Sendable, Equatable {
         switch self {
         case .done(let n, _): return "Refreshed: \(n) \(n == 1 ? "post" : "posts")."
         case .off: return "Favourite people on X is off."
-        case .noHandles: return "Add @handles in Settings → Learning & You → Favourite people first."
+        case .noHandles: return "Add an X handle to a favourite person in Settings → Favourites first."
         case .needsConsent: return "Tick the box to allow sending to xAI first."
         case .needsKey: return "Add your xAI API key first."
         case .notDue: return "Not due yet."
@@ -90,14 +138,24 @@ public enum GrokFavouritesFeed {
     /// The label of the topic Settings used to add by hand ("Follow on X"); the automatic feed replaces it.
     static let legacyLabel = GrokFavourites.title
 
-    /// Prioritised favourite people with their X handles (aliases written as @handle).
+    /// Prioritised favourite people with their X handles (aliases written as @handle, or a pasted x.com link).
     public static func people(_ store: CounterphaseStore) -> [(name: String, handles: [String])] {
         let people = (try? FavouritePeopleStore(store.db).all()) ?? []
         return people.filter(\.prioritise).compactMap { p in
-            let raw = p.aliases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { $0.hasPrefix("@") }.joined(separator: ", ")
-            let handles = GrokHandles.list(raw).handles
+            let handles = handles(aliases: p.aliases)
             return handles.isEmpty ? nil : (p.name, handles)
         }
+    }
+
+    /// The X handles among a person's aliases: "@name" and pasted x.com / twitter.com profile links (9 December
+    /// 2026: a pasted link used to be taken for a nickname and never checked). Other aliases are nicknames.
+    public static func handles(aliases: [String]) -> [String] {
+        var out: [String] = []
+        for a in aliases.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where a.hasPrefix("@") || GrokHandles.isXLink(a) {
+            guard let h = GrokHandles.normalise(a), !out.contains(where: { $0.caseInsensitiveCompare(h) == .orderedSame }) else { continue }
+            out.append(h)
+        }
+        return out
     }
 
     /// Every favourite @handle, de-duplicated, in name order.
@@ -265,7 +323,7 @@ extension GrokResearchRunner {
 
     /// Keeps each person's latest digest (people who posted nothing keep their earlier one), then writes the feed's
     /// items in the chosen layout. Returns the guids of the items now current.
-    func record(_ results: [XPeopleResult], handles: [String], layout: GrokFavouritesLayout, now: Date) throws -> [String] {
+    func record(_ results: [XPeopleResult], handles: [String], layout: GrokFavouritesLayout, now: Date, updateQuiet: Bool = true) throws -> [String] {
         let names = GrokFavouritesFeed.names(store)
         var kept = GrokFavouritesDigests.load(store)
         let stamp = Int64(now.timeIntervalSince1970)
@@ -283,9 +341,90 @@ extension GrokResearchRunner {
         // Everyone shown gets this refresh's quiet line.
         let quietNow = Array(Set(results.flatMap(\.quiet).map { $0.lowercased() })).sorted()
         let quietHandles = handles.filter { quietNow.contains($0.lowercased()) }
-        for k in kept.people.keys { kept.people[k]?.digest.quiet = quietHandles.filter { $0.lowercased() != k } }
+        if updateQuiet { for k in kept.people.keys { kept.people[k]?.digest.quiet = quietHandles.filter { $0.lowercased() != k } } }
         try kept.save(store)
         return try GrokFavouritesFeed.write(store, kept, layout: layout, now: now)
+    }
+
+    /// First check (9 December 2026): a handle just added to or changed on a favourite person is asked about once at
+    /// once, a week back, so a typo or an empty account shows in a minute instead of days later. One small xAI call;
+    /// only when Favourite people on X is on, with the reader's OK and the key. It is not a refresh: the schedule and
+    /// the per-run cost estimate are left alone.
+    public func firstCheck(_ handle: String, now: Date) async -> GrokFavouritesOutcome {
+        let settings = GrokStateBox.settings(store)
+        guard settings.favourites.enabled else { return .off }
+        guard let h = GrokHandles.normalise(handle) else { return .noHandles }
+        let handles = GrokFavouritesFeed.handles(store)
+        guard handles.contains(where: { $0.caseInsensitiveCompare(h) == .orderedSame }) else { return .noHandles }
+        guard effective().hasConsent else { return .needsConsent }
+        guard hasKey() else { return .needsKey }
+        if let until = GrokStateBox.state(store).retryAt, until > now { return .xaiWaiting(until: until) }
+        let claim = GrokFavourites.topicID + ":\(ObjectIdentifier(store).hashValue)"
+        guard GrokStateBox.claim(claim) else { return .running }
+        defer { GrokStateBox.release(claim) }
+        let leaveOutReplies = settings.favourites.leaveOutReplies
+        let since = now.addingTimeInterval(-GrokFavourites.firstCheckLookback)
+        let answer = await request(GrokFavourites.spec([h]), lookbackHours: Int(GrokFavourites.firstCheckLookback / 3600), purpose: .people,
+                                   maxPosts: GrokFavourites.maxPosts(for: 1), budget: false, leaveOutReplies: leaveOutReplies,
+                                   personSince: [h: since], now: now)
+        let result: XPeopleResult
+        switch answer {
+        case .success(let data):
+            do { result = try XPeopleParser.parse(data, batch: [h], leaveOutReplies: leaveOutReplies) } catch GrokResearchError.failed(let why) {
+                return .failed("xAI could not finish: \(why)")
+            } catch {
+                return .failed("xAI's answer could not be read.")
+            }
+        case .failure(.unavailable): return .needsKey
+        case .failure(.failed(let why)), .failure(.http(_, let why)): return .failed(why)
+        }
+        var posted: [String: Date?] = [:]
+        for d in result.people where !d.posts.isEmpty { posted[d.handle.lowercased()] = d.newest }
+        if !posted.isEmpty {
+            _ = try? record([result], handles: handles, layout: settings.favourites.showAs, now: now, updateQuiet: false)
+        }
+        GrokStateBox.update(store) { s in
+            var f = s.favourites ?? GrokFavouritesState()
+            f.people = GrokFavourites.checked(f.people ?? [:], asked: [h], posted: posted, now: now)
+            s.favourites = f
+        }
+        return .done(posts: result.postCount, batches: 1)
+    }
+
+    /// "It's just quiet": no more hint for this handle until it changes (a changed handle starts fresh).
+    public func acknowledgeQuiet(_ handle: String) {
+        GrokStateBox.update(store) { s in
+            var f = s.favourites ?? GrokFavouritesState()
+            var people = f.people ?? [:]
+            var c = people[handle.lowercased()] ?? GrokPersonCheck()
+            c.acknowledgedQuiet = true
+            people[handle.lowercased()] = c
+            f.people = people
+            s.favourites = f
+        }
+    }
+
+    /// What Feeds and Settings show about Favourite people on X, read from what is stored (no request).
+    public func xStatus(now: Date) -> XFavouritesStatus {
+        let settings = GrokStateBox.settings(store)
+        let state = GrokStateBox.state(store).favourites ?? GrokFavouritesState()
+        let people = GrokFavouritesFeed.people(store)
+        var checks = state.people ?? [:]
+        // Backfill lastPostAt from stored digests for 0.1.1 upgraders whose GrokPersonCheck predates lastPostAt.
+        let digests = GrokFavouritesDigests.load(store)
+        for (handle, entry) in digests.people {
+            let key = handle.lowercased()
+            if checks[key]?.lastPostAt == nil {
+                var c = checks[key] ?? GrokPersonCheck()
+                c.lastPostAt = entry.digest.posts.compactMap(\.time).max() ?? entry.at
+                checks[key] = c
+            }
+        }
+        let hinted = people.flatMap { p in XHandleHealth.hinted(p.handles, checks: checks, now: now).map { (handle: $0, name: p.name) } }
+        return XFavouritesStatus(active: settings.favourites.enabled && effective().hasConsent && !people.isEmpty,
+                                 costPerRun: state.costPerRun, lastSuccessAt: state.lastSuccessAt,
+                                 neverSeen: hinted.map { XFavouritesStatus.Hint(handle: $0.handle, name: $0.name) },
+                                 checks: checks)
     }
 
     /// The reader switched between one card per person and one card per post: the items are rewritten from the

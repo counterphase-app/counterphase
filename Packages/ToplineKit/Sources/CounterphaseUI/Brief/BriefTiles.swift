@@ -237,6 +237,7 @@ struct AgendaEventRow: View {
             : model.noTravelRule(e) == nil
                 ? ("No Leave by for this", "No travel time or Leave by for this event. A repeating one: every time", { model.setNoTravel(e, true) })
                 : ("Show Leave by again", "Travel time and Leave by again", { model.setNoTravel(e, false) })
+        let offer = model.deleteOffer(card)
         return EventCommands.list(e, timeZone: model.calendar.timeZone, actions: EventCommands.Actions(
             join: e.url.isEmpty ? nil : { model.open(card.id) },
             later: model.offersLater(e) ? { model.beginEventLater(e) } : nil,
@@ -245,7 +246,8 @@ struct AgendaEventRow: View {
             runShortcut: (shortcut, { model.runShortcut(e) }),
             changeShortcut: model.handoffs.shortcutName == nil ? nil : { model.runShortcut(e, rename: true) },
             openInCalendar: { model.navigate(.appURL(UpcomingModel.calendarAppURL)) },
-            leaveBy: leaveBy), services: services)
+            leaveBy: leaveBy,
+            delete: offer == nil ? nil : { model.beginDelete(card) }, guest: offer?.guest ?? false), services: services)
     }
 }
 
@@ -315,7 +317,8 @@ struct AgendaReminderRow: View {
             done: { model.complete(r) },
             later: { model.beginReminderLater(r) },
             open: { RemindersSource.openURL(r.id).map { model.navigate(.appURL($0)) } },
-            showInAgenda: { model.open(BriefCard.reminder(r).id) }), services: services)
+            showInAgenda: { model.open(BriefCard.reminder(r).id) },
+            delete: model.deleteOffer(.reminder(r)) == nil ? nil : { model.beginDelete(.reminder(r)) }), services: services)
         if model.reminderLater == nil { l.commands.removeAll { $0.id == "later" } }
         return l
     }
@@ -332,7 +335,7 @@ public final class LocalOrderHistory {
     public func update(orders: [SpendingOrder]) {
         spendingHints = orders.compactMap { order in
             guard order.merchant.contains(".") else { return nil }
-            return OrderHistoryHint(merchant: order.merchant, domain: order.merchant, text: order.subject)
+            return OrderHistoryHint(merchant: order.merchant, domain: order.merchant, text: "", subject: order.subject)
         }
         rebuild()
     }
@@ -374,8 +377,8 @@ struct BuyReminderPill: View {
         .buttonStyle(.plain)
         .fixedSize()
         .onHover { hover = $0 }
-        .apHelp("Search \"\(link.query)\" on \(link.label)")
-        .accessibilityLabel(Text("Shop \(link.query) on \(link.label)"))
+        .apHelp(link.help)
+        .accessibilityLabel(Text(link.opensSearch ? "Shop \(link.query) on \(link.label)" : "Open \(link.label)"))
     }
 }
 

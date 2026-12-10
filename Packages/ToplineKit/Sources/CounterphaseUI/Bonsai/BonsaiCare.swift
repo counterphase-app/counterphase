@@ -42,16 +42,19 @@ public enum BonsaiStyle: String, Codable, CaseIterable, Sendable, Identifiable, 
     }
 }
 
-/// One tree's record. Small on purpose: two dates and a number.
+/// One tree's record. Small on purpose: two dates and a number (and, once companion mode has been used, its own small
+/// record, `pet`).
 public struct BonsaiTree: Codable, Sendable, Hashable {
     public var planted: Date
     /// Nil until the first drink.
     public var lastWatered: Date?
     /// Days of care counted so far (see `BonsaiCare.water`). Growth comes from this alone, so neglect never undoes it.
     public var tended: Double
+    /// Companion mode's care (BonsaiPet.swift); nil until it is first used. Never affects growth.
+    public var pet: BonsaiPetCare?
 
-    public init(planted: Date, lastWatered: Date? = nil, tended: Double = 0) {
-        self.planted = planted; self.lastWatered = lastWatered; self.tended = max(0, tended)
+    public init(planted: Date, lastWatered: Date? = nil, tended: Double = 0, pet: BonsaiPetCare? = nil) {
+        self.planted = planted; self.lastWatered = lastWatered; self.tended = max(0, tended); self.pet = pet
     }
 
     public init(from decoder: any Decoder) throws {
@@ -60,6 +63,7 @@ public struct BonsaiTree: Codable, Sendable, Hashable {
         lastWatered = try? c.decodeIfPresent(Date.self, forKey: .lastWatered)
         let t = (try? c.decodeIfPresent(Double.self, forKey: .tended)) ?? 0
         tended = t.isFinite ? max(0, t) : 0
+        pet = try? c.decodeIfPresent(BonsaiPetCare.self, forKey: .pet)
     }
 }
 
@@ -218,6 +222,7 @@ public struct BonsaiGarden: Codable, Sendable, Hashable {
         var tree = self[new] ?? BonsaiTree(planted: had.planted)
         tree.tended = max(tree.tended, had.tended)
         tree.lastWatered = [tree.lastWatered, had.lastWatered].compactMap { $0 }.max()
+        if tree.pet == nil { tree.pet = had.pet }
         guard tree != self[new] else { return false }
         self[new] = tree
         return true
@@ -238,16 +243,20 @@ public struct BonsaiPreferences: Codable, Sendable, Hashable {
     /// You answered the Brief's old offer, or used its switch: read once, for the panel's first look
     /// (`ExtrasLegacy`). A "no" there leaves the section hidden.
     public var offerAnswered: Bool
+    /// Companion mode ("Tamagotchi mode", BonsaiPet.swift): off by default, so the calm tree is untouched.
+    public var pet: Bool
 
-    public init(enabled: Bool = false, style: BonsaiStyle = .juniper, offerShown: Date? = nil, offerAnswered: Bool = false) {
+    public init(enabled: Bool = false, style: BonsaiStyle = .juniper, offerShown: Date? = nil, offerAnswered: Bool = false, pet: Bool = false) {
         self.enabled = enabled
         self.style = style
         self.offerShown = offerShown
         self.offerAnswered = offerAnswered
+        self.pet = pet
     }
 
     enum CodingKeys: String, CodingKey {
         case enabled, style, styles, offerShown, offerAnswered
+        case pet = "companion"
     }
 
     /// Reads this build's record and the first version's, which had `styles` (one to three trees at once) and no
@@ -261,6 +270,7 @@ public struct BonsaiPreferences: Codable, Sendable, Hashable {
         style = one ?? BonsaiStyle.allCases.first(where: several.contains) ?? .juniper
         offerShown = try? c.decodeIfPresent(Date.self, forKey: .offerShown)
         offerAnswered = (try? c.decodeIfPresent(Bool.self, forKey: .offerAnswered)) ?? false
+        pet = (try? c.decodeIfPresent(Bool.self, forKey: .pet)) ?? false
     }
 
     /// `styles` is still written, as the one plant, so a build from before there was one tree shows the same one.
@@ -271,6 +281,7 @@ public struct BonsaiPreferences: Codable, Sendable, Hashable {
         try c.encode([style], forKey: .styles)
         try c.encodeIfPresent(offerShown, forKey: .offerShown)
         try c.encode(offerAnswered, forKey: .offerAnswered)
+        if pet { try c.encode(pet, forKey: .pet) }      // absent while off: the calm record reads exactly as before
     }
 
     /// The tree to show: none until one is planted.
@@ -373,6 +384,8 @@ public enum BonsaiMotion {
     public static let pourSeconds: TimeInterval = 1.8
     /// Something in the air (BonsaiEvents): twenty a second for its few seconds.
     public static let event: TimeInterval = 1.0 / 20
+    /// Rain, snow or wind around the tree (BonsaiAtmosphere): a calm twenty-four a second while it lasts.
+    public static let atmosphere: TimeInterval = 1.0 / 24
     /// Still: the light and the "last watered" words only change slowly.
     public static let still: TimeInterval = 600
 
@@ -388,17 +401,20 @@ public enum BonsaiMotion {
     }
 
     /// Seconds between ticks. `event`: what is in the air right now, if anything. Mist drifts so slowly that the
-    /// breeze's six a second are enough for it.
-    public static func interval(_ c: BonsaiConditions, pouring: Bool, event: BonsaiEventKind? = nil) -> TimeInterval {
+    /// breeze's six a second are enough for it. `weather`: rain, snow or wind keeps the weather part moving at
+    /// `atmosphere`; the night's twinkle alone is slow enough for the breeze.
+    public static func interval(_ c: BonsaiConditions, pouring: Bool, event: BonsaiEventKind? = nil,
+                                weather: BonsaiWeather? = nil) -> TimeInterval {
         if pouring && pours(c) { return pour }
         guard sways(c) else { return still }
-        guard let event, event != .mist else { return breeze }
-        return self.event
+        if let event, event != .mist { return self.event }
+        return BonsaiAtmosphere.animates(weather) ? atmosphere : breeze
     }
 
     /// The tick after `date`. Held still, that is the next ten-minute mark, where the light's picture changes.
-    public static func next(after date: Date, _ c: BonsaiConditions, pouring: Bool, event: BonsaiEventKind?) -> Date {
-        let step = interval(c, pouring: pouring, event: event)
+    public static func next(after date: Date, _ c: BonsaiConditions, pouring: Bool, event: BonsaiEventKind?,
+                            weather: BonsaiWeather? = nil) -> Date {
+        let step = interval(c, pouring: pouring, event: event, weather: weather)
         guard step >= still else { return date.addingTimeInterval(step) }
         return settled(date).addingTimeInterval(still)
     }

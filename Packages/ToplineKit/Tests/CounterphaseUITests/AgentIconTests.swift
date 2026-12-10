@@ -40,6 +40,16 @@ import CounterphaseStore
         #expect(resolve(codex, hosts: ["com.mitchellh.ghostty": Self.ghostty]) == AgentIconResolver.monogram(codex))
     }
 
+    @Test func antigravityWearsItsAppThenItsTerminalThenItsInitials() {
+        let agy = AgentIconSpec(key: "antigravitycli", name: "Antigravity CLI", apps: [.antigravity], host: "com.mitchellh.ghostty")
+        let app = URL(fileURLWithPath: "/Applications/Antigravity.app")
+        #expect(resolve(agy, apps: [.antigravity: app], hosts: ["com.mitchellh.ghostty": Self.ghostty]) == .app(app))
+        #expect(resolve(agy, hosts: ["com.mitchellh.ghostty": Self.ghostty]) == .app(Self.ghostty))
+        #expect(resolve(agy) == AgentIconResolver.monogram(agy))
+        #expect(AgentApp.antigravity.pick([(app, "Antigravity")]) == app)
+        #expect(AgentApp.antigravity.pick([(URL(fileURLWithPath: "/Applications/Gemini.app"), "Gemini")]) == nil)
+    }
+
     @Test func theColourIsStablePerAgent() {
         #expect(AgentIconResolver.hue("Muse") == AgentIconResolver.hue("Muse"))
         #expect(AgentIconResolver.hue("Muse") == AgentIconResolver.hue(" muse "), "case and spacing don't change it")
@@ -84,6 +94,7 @@ import CounterphaseStore
         let dots = MailAssistant(id: "a1", kind: .chatgptDots, name: "Dots", senders: ["dots@example.test"], created: now)
         #expect(dots.iconSpec.apps == [.chatGPT])
         #expect(AgentIconSpec.apps(known: .t3Code) == [.t3Code])
+        #expect(AgentIconSpec.apps(known: .antigravity) == [.antigravity])
         #expect(AgentIconSpec.plain(key: "muse", name: "Muse", reach: .email).apps.isEmpty)
     }
 

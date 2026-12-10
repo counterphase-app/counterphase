@@ -63,6 +63,11 @@ extension AgentsModel {
         return push?.email.pairings[id].flatMap(AgentEmailRecipient.init)
     }
 
+    /// The paired email agents with a confirmed address (Muse, say), as Hand to agent offers them.
+    public var pairedEmailRecipients: [AgentEmailRecipient] {
+        (push?.email.pairings.values.map { $0 } ?? []).compactMap(AgentEmailRecipient.init)
+    }
+
     /// A mail assistant's question by email (the Brief's "Asks you by email" card) as a status, so it opens and is
     /// answered like the others: keyed "mail:<mail id>".
     public func assistantStatus(_ u: AssistantUpdate) -> AgentStatus {
@@ -90,11 +95,12 @@ extension AgentsModel {
     /// Emails `text` to the agent behind `target` (the Agents page's bar, the Brief's quick reply): the undo pause,
     /// then Mail's writer. `about` threads it to that update. Returns the line to show.
     @discardableResult
-    public func sendEmail(_ text: String, to id: String, about s: AgentStatus? = nil, from: ReplyFromOption? = nil) -> SendOutcome {
+    public func sendEmail(_ text: String, to id: String, about s: AgentStatus? = nil, from: ReplyFromOption? = nil,
+                          attachments: [AgentAttachment] = []) -> SendOutcome {
         guard let email else { return SendOutcome(kind: .failed, message: "Mail isn't ready yet. Try again in a moment.") }
         guard let r = emailRecipient(id) else { return SendOutcome(kind: .failed, message: "This agent has no address to write to.") }
         let thread = s.flatMap { emailThread($0, agent: r.agent) }
-        switch email.send(text, to: r, from: from, thread: thread, about: s?.dismissKey) {
+        switch email.send(text, to: r, from: from, thread: thread, about: s?.dismissKey, attachments: attachments) {
         case .success(let row):
             let wait = row.until.map { max(1, Int($0.timeIntervalSince(row.at).rounded())) }
             return SendOutcome(kind: .sent, message: wait.map { "Emailing \(r.name) in \($0) s · Undo" } ?? "Emailing \(r.name)…")

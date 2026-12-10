@@ -578,8 +578,17 @@ public struct TaughtMark: Sendable, Hashable {
     public var effect: RuleEffect
     public var record: String
     public var why: String
-    public init(effect: RuleEffect, record: String, why: String) { self.effect = effect; self.record = record; self.why = why }
-    public init(_ w: RuleWinner) { self.init(effect: w.effect, record: w.record.id, why: w.why) }
+    /// True when the winning rule is only an unconditional single-target source/author star (More on one source or
+    /// writer), rather than an item-, topic- or compound-target rule.
+    public var isSourceStar: Bool
+    public init(effect: RuleEffect, record: String, why: String, isSourceStar: Bool = false) {
+        self.effect = effect; self.record = record; self.why = why; self.isSourceStar = isSourceStar
+    }
+    public init(_ w: RuleWinner) {
+        let star = w.effect == .more && w.record.targets.count == 1 && !w.record.isConditional
+            && [.source, .author].contains(w.record.targets[0].kind)
+        self.init(effect: w.effect, record: w.record.id, why: w.why, isSourceStar: star)
+    }
 }
 
 /// One rule deciding one item (`know_fire`).

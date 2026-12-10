@@ -51,6 +51,7 @@ public struct OnboardingView: View {
         HStack(spacing: 10) {
             WaveMark(bars: p.voice, slash: p.voice).frame(width: 22, height: 22)
             Text("Counterphase").font(.system(size: 15, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1).fixedSize()
+            BetaBadge()
             if flow.isReplay {
                 StatusPill(text: "Replay", color: p.mail)
                     .help("A replay over your own setup. Nothing is saved until you finish; closing it saves nothing.")

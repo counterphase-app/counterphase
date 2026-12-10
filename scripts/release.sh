@@ -8,9 +8,9 @@
 #                                 notarisation or stapling, the appcast written to dist/; lists what is missing
 #
 # Environment: VERSION file (CFBundleShortVersionString), BUILD_NUMBER (default: the commit count of HEAD),
-# NOTARY_PROFILE (default: counterphase-notary; or NOTARY_APPLE_ID + NOTARY_PASSWORD), RELEASE_HOST=site|github (default site: the zip and dmg are staged in
-# site/downloads/ for Netlify; github: a GitHub Release on RELEASE_REPO), RELEASE_REPO (default
-# mpuricelli/counterphase), PUBLISH=1 uploads and deploys (never by default; never in a dry run), NETLIFY_SITE (the
+# NOTARY_PROFILE (default: counterphase-notary; or NOTARY_APPLE_ID + NOTARY_PASSWORD), RELEASE_HOST=github|site (default github: a GitHub Release on RELEASE_REPO; site: the zip and dmg are staged in
+# site/downloads/ for Netlify), RELEASE_REPO (default
+# counterphase-app/counterphase), PUBLISH=1 uploads and deploys (never by default; never in a dry run), NETLIFY_SITE (the
 # Netlify site name or ID, for PUBLISH=1), SPARKLE_ACCOUNT (default ed25519), SPARKLE_BIN, KEEP_WORK=1 keeps
 # .build/release afterwards.
 #
@@ -40,8 +40,8 @@ fi
 WORK=$ROOT/.build/release
 DIST=$ROOT/dist
 SITE=$ROOT/site
-RELEASE_HOST=${RELEASE_HOST:-site}
-RELEASE_REPO=${RELEASE_REPO:-mpuricelli/counterphase}
+RELEASE_HOST=${RELEASE_HOST:-github}
+RELEASE_REPO=${RELEASE_REPO:-counterphase-app/counterphase}
 PUBLISH=${PUBLISH:-0}
 SPARKLE_ACCOUNT=${SPARKLE_ACCOUNT:-ed25519}
 # shellcheck source=scripts/sparkle-tools.sh
@@ -288,6 +288,15 @@ for helper in "$APP"/Contents/Helpers/*; do
     grep -q "flags=.*runtime" <<<"$HINFO" || die "${helper#$APP/} lacks the hardened runtime."
     echo "    signed ${helper#$APP/} (hardened runtime)"
 done
+# The headless CLI runner (docs/proposals/2026-12-09-agents-pane-redesign-fable.md §3.3): unsandboxed by design, so
+# it must carry the hardened runtime and no entitlements at all (signed in the nested loop above).
+RUNNER=$APP/Contents/XPCServices/CounterphaseRunner.xpc
+[ -d "$RUNNER" ] || die "Contents/XPCServices/CounterphaseRunner.xpc is missing."
+RINFO=$(codesign -dvv "$RUNNER" 2>&1)
+grep -q "flags=.*runtime" <<<"$RINFO" || die "CounterphaseRunner.xpc lacks the hardened runtime."
+RENTS=$(codesign -d --entitlements - --xml "$RUNNER" 2>/dev/null || true)
+! grep -q "<key>" <<<"$RENTS" || die "CounterphaseRunner.xpc has entitlements; it must have none."
+echo "    checked Contents/XPCServices/CounterphaseRunner.xpc (hardened runtime, no entitlements)"
 # Xcode expands build settings in the entitlements file; codesign does not. Sparkle's mach-lookup exceptions name the
 # bundle ID through $(PRODUCT_BUNDLE_IDENTIFIER), so sign with an expanded copy.
 SIGN_ENTITLEMENTS=$WORK/entitlements.expanded.plist

@@ -46,7 +46,7 @@ public enum FeedLifts {
     }
 
     public static func lift(for item: SocialItem, index: AliasIndex) -> FeedLift? {
-        let fields: [(MatchPlace, String)] = [(.author, item.creator), (.subject, item.title), (.body, String(item.text.prefix(1500)))]
+        let fields: [(MatchPlace, String)] = [(.author, item.creator), (.subject, item.title), (.body, FeedStore.matchText(item, limit: 1500, title: false))]
         let hits = index.match(fields).compactMap { h -> MentionHit? in
             guard h.record == KnowledgeRecord.ownerID else { return h }
             var h = h
@@ -318,12 +318,21 @@ public struct FeedListOptions: Sendable, Hashable {
     public var learning = FeedLearning.none
     /// Settings → Feeds → "Show something new now and then": nil leaves For you as ranked.
     public var explore: FeedExploreOptions?
+    /// Calm / Balanced / Show more: sets tier caps and per-source throttling in Favourites and For you.
+    public var calmness: FeedCalmness = .balanced {
+        didSet { tierCap = calmness.feedTierCap }
+    }
+    /// Calm / Balanced / Show more: items Favourites and For you show before "Show N more".
+    public var tierCap = FeedRanking.tierCap
+    /// Important & recent (the tiers), By topic or By author or source (`FeedRanking.organized`).
+    public var organization: FeedOrganizationMode = .importantRecent
 
     public init(grouping: FeedGrouping = .source, expanded: Set<String> = [], quiet: Bool = false, quietOpen: Set<String> = [],
                 topics: [Int64: String] = [:], fold: Bool = true, folded: Set<FeedSection> = [], learning: FeedLearning = .none,
-                explore: FeedExploreOptions? = nil) {
+                explore: FeedExploreOptions? = nil, calmness: FeedCalmness = .balanced) {
         self.grouping = grouping; self.expanded = expanded; self.quiet = quiet; self.quietOpen = quietOpen
         self.topics = topics; self.fold = fold; self.folded = folded; self.learning = learning; self.explore = explore
+        self.calmness = calmness; self.tierCap = calmness.feedTierCap
     }
 
     /// Whether a section shows only its header.
@@ -334,7 +343,11 @@ public struct FeedListOptions: Sendable, Hashable {
         return s == .held ? !expanded.contains("held") : folded.contains(s)
     }
 
-    func isOpen(group key: String) -> Bool { !fold || (quiet ? quietOpen.contains(key) : expanded.contains(key)) }
+    func isOpen(group key: String) -> Bool {
+        // The By topic / By author groups start open; their key in `expanded` means closed, whatever Quiet says.
+        if key.hasPrefix(FeedRanking.organizedPrefix) { return !fold || !expanded.contains(key) }
+        return !fold || (quiet ? quietOpen.contains(key) : expanded.contains(key))
+    }
 }
 
 public enum FeedRanking {
@@ -483,22 +496,98 @@ public enum FeedRanking {
                         favouriteSource: favourites.isSource(i), favouriteAuthor: favourites.isAuthor(i), newToYou: newToYou, busyWhy: busyWhy)
     }
 
+    /// A strong knowledge lift: ignores lifts that only name the row's own source/author, and respects an explicit AI 0
+    /// overriding a weak `.body`-only mention.
+    static func strongLift(_ i: SocialItem) -> FeedLift? {
+        guard let lift = shownLift(i) else { return nil }
+        if i.relevance == 0 && lift.place == .body { return nil }
+        return lift
+    }
+
+    /// Whether a favourite item carries an explicit relevance signal beyond simply coming from a starred source:
+    /// a specific taught-more rule (not just the source star), a strong knowledge lift, an interest match (not overridden
+    /// by AI 0), a top model relevance score (3), a positive within-source verdict for a busy source, or a strong
+    /// filter score when unscored.
+    public static func hasExplicitFavouriteSignal(_ i: SocialItem, learning: FeedLearning = .none) -> Bool {
+        if let t = i.taught, t.effect == .more, !t.isSourceStar { return true }
+        if strongLift(i) != nil { return true }
+        if i.interest != nil, i.relevance != 0 { return true }
+        if let r = i.relevance, r >= 3 { return true }
+        if withinFit(i, learning) == .yes, i.relevance != 0 { return true }
+        if i.relevance == nil, i.score >= 3.0 { return true }
+        return false
+    }
+
+    /// Relevance × freshness score for items inside Favourites: combines model relevance (or unscored lift, interest and
+    /// heuristic score), learned topic/source/within-source weights, explicit taught rules (excluding the source star),
+    /// kept-while-away status, and a 48-hour freshness gradient so genuine relevance outranks raw recency while equally
+    /// relevant items remain newest-first.
+    public static func favouriteRank(_ i: SocialItem, learning: FeedLearning = .none, now: Date) -> Double {
+        let lift = strongLift(i)
+        let base: Double
+        if let r = i.relevance {
+            base = Double(r) + (i.interest != nil && r != 0 ? 0.35 : 0) + min(max(i.score, -2), 6) * 0.1
+        } else {
+            let ruleBase: Double = lift != nil ? 1.85 : i.interest != nil ? 1.75 : 1.0
+            base = ruleBase + min(max(i.score, -2), 6) * 0.25
+        }
+        let liftBonus = lift.map { Double(min(max($0.score, 0), 30)) / 30 } ?? 0
+        let taught: Double = i.taught?.isSourceStar == true ? 0 : taughtWeight(i)
+        let kept: Double = i.keptAway ? 0.5 : 0
+        let ageHours = max(0, now.timeIntervalSince(i.published) / 3600)
+        let freshness = max(0, 1.0 - ageHours / 48.0) * 0.5
+        return base + liftBonus + learned(i, learning) + taught + kept + freshness
+    }
+
+    /// Relevance × freshness order inside Favourites, interleaved round-robin across favourite sources so each source's
+    /// best post surfaces before any prolific channel takes a second slot. Quieter favourites stay protected and
+    /// interest-matching / high-signal posts lead over generic newest clips.
+    public static func favouritesOrder(_ list: [SocialItem], learning: FeedLearning = .none, now: Date) -> [SocialItem] {
+        guard list.count > 1 else { return list }
+        let cmp = byFavourite(learning, now: now)
+        var grouped: [String: [SocialItem]] = [:]
+        for item in list {
+            grouped[FeedFavourites.fold(item.sourceName), default: []].append(item)
+        }
+        let queues = grouped.values.map { $0.sorted(by: cmp) }
+        var out: [SocialItem] = []
+        out.reserveCapacity(list.count)
+        var round = 0
+        while true {
+            var slice: [SocialItem] = []
+            for q in queues where round < q.count { slice.append(q[round]) }
+            if slice.isEmpty { break }
+            slice.sort(by: cmp)
+            out += slice
+            round += 1
+        }
+        return out
+    }
+
+    static func byFavourite(_ learning: FeedLearning, now: Date) -> (SocialItem, SocialItem) -> Bool {
+        { a, b in
+            let ra = favouriteRank(a, learning: learning, now: now), rb = favouriteRank(b, learning: learning, now: now)
+            if abs(ra - rb) > 1e-9 { return ra > rb }
+            return byLift(a, b)
+        }
+    }
+
     // MARK: Busy sources (7 December 2026)
 
     static func busyKey(_ source: String) -> String { "busy:" + FeedLearning.fold(source) }
 
-    /// For a source that posts a lot with at least one pick in For you: its best `busyShow` stay, and everything else
+    /// For a source that posts a lot with at least one pick in For you: its best `cap` stay, and everything else
     /// of it outside Favourites and Held back moves under one fold line, best first. A source with no pick today is
     /// left alone (it stays as its group row under More), and so is everything when nothing is busy, so a fresh install
     /// sees no change. Returns the rest per busy key; `by` loses those items.
-    static func foldBusy(_ by: inout [FeedSection: [SocialItem]], learning: FeedLearning) -> [String: [SocialItem]] {
+    static func foldBusy(_ by: inout [FeedSection: [SocialItem]], learning: FeedLearning, cap: Int = busyShow) -> [String: [SocialItem]] {
         guard !learning.busy.isEmpty else { return [:] }
         let picks = by[.forYou] ?? []
         var rest: [String: [SocialItem]] = [:]
         for key in Set(picks.filter { learning.isBusy($0.sourceName) }.map { busyKey($0.sourceName) }) {
             let mine = { (i: SocialItem) in busyKey(i.sourceName) == key }
             let ranked = picks.filter(mine).sorted(by: byPick(learning))
-            let folded = Array(ranked.dropFirst(busyShow))
+            let folded = Array(ranked.dropFirst(cap))
                 + ((by[.earlier] ?? []) + (by[.more] ?? [])).filter(mine).sorted(by: byBucket(learning))
             guard !folded.isEmpty else { continue }
             let gone = Set(folded.map(\.id))
@@ -646,8 +735,20 @@ public enum FeedRanking {
 
     // MARK: Tiers
 
-    /// One tier's rows: at most `runShow` items from one source in a row (the rest fold into "4 more from …", only
-    /// when at least two would fold), then at most `tierCap` items before "Show N more". Opened, it shows them all.
+    /// Per-source cap inside a tier before extra posts from that source fold into "N more from …".
+    /// Under Calm, Favourites caps each source at 1 top-ranked post, allowing a 2nd only when that 2nd post carries an
+    /// explicit relevance match (interest, lift, taught-more rule, top AI score, or positive within-source fit).
+    static func sourceCap(for items: [SocialItem], section: FeedSection, options: FeedListOptions) -> Int {
+        let base = options.calmness.feedSourceCap
+        if section == .favourites, options.calmness == .calm,
+           items.count >= 2, hasExplicitFavouriteSignal(items[1], learning: options.learning) {
+            return 2
+        }
+        return base
+    }
+
+    /// One tier's rows: at most each source's calmness-scaled cap (folding overflow into "N more from …"), then at most
+    /// `tierCap` items before "Show N more". Opened, it shows them all.
     static func tierRows(_ list: [SocialItem], _ s: FeedSection, favourites: FeedFavourites, options: FeedListOptions,
                          newToYou: Set<Int64> = [], busy: [String: [SocialItem]] = [:]) -> [FeedRow] {
         func why(_ i: SocialItem) -> String? { busy.isEmpty ? nil : busy[busyKey(i.sourceName)].flatMap { _ in options.learning.busyReason(i.sourceName) } }
@@ -674,53 +775,69 @@ public enum FeedRanking {
                 rows.append(row(i))
                 if let b = busyAfter[i.id], let rest = busy[b.key] { rows += busyRows(b.key, b.source, rest) }
             }
-            if options.fold, list.count > tierCap { rows.append(FeedRow(id: "m:" + tierKey, kind: .more(key: tierKey, hidden: list.count - tierCap, open: true))) }
+            if options.fold, list.count > options.tierCap { rows.append(FeedRow(id: "m:" + tierKey, kind: .more(key: tierKey, hidden: list.count - options.tierCap, open: true))) }
             return rows
         }
-        // Runs from one source.
+        // Per-source throttling: extra posts beyond a source's calmness cap fold into "N more from …".
         // The exploration item never folds into a run: it keeps its slot.
         let runKey = { (i: SocialItem) in newToYou.contains(i.id) ? "new:\(i.id)" : "run:\(s.rawValue):" + FeedFavourites.fold(i.sourceName) }
-        var count: [String: Int] = [:]
-        for i in list { count[runKey(i), default: 0] += 1 }
-        let folding = Set(count.filter { $0.value - runShow >= 2 }.map(\.key)).subtracting(options.expanded)
-        enum Entry { case item(SocialItem), run(String, String, [SocialItem]), busy(String, String, [SocialItem]) }
+        var bySource: [String: [SocialItem]] = [:]
+        for i in list { bySource[runKey(i), default: []].append(i) }
+        var caps: [String: Int] = [:]
+        var runs: [String: [SocialItem]] = [:]
+        // Calm folds any overflow above a source's cap so a second ordinary clip never slips past cap 1;
+        // Balanced and Show more keep the "never fold for just one" rule.
+        let minFold = options.calmness == .calm ? 1 : 2
+        for (k, items) in bySource {
+            let cap = sourceCap(for: items, section: s, options: options)
+            caps[k] = cap
+            if items.count - cap >= minFold {
+                runs[k] = Array(items.dropFirst(cap))
+            }
+        }
+        enum Entry {
+            case item(SocialItem)
+            case run(String, String, [SocialItem], open: Bool)
+            case busy(String, String, [SocialItem])
+        }
         var entries: [Entry] = []
         var shown: [String: Int] = [:]
-        var runs: [String: [SocialItem]] = [:]
-        for i in list where folding.contains(runKey(i)) {
-            let k = runKey(i)
-            if shown[k, default: 0] < runShow { shown[k, default: 0] += 1 } else { runs[k, default: []].append(i) }
-        }
-        shown = [:]
         for i in list {
             let k = runKey(i)
-            guard folding.contains(k) else {
+            guard let rest = runs[k], let cap = caps[k] else {
                 entries.append(.item(i))
-                if let b = busyAfter[i.id], let rest = busy[b.key] { entries.append(.busy(b.key, b.source, rest)) }
+                if let b = busyAfter[i.id], let busyItems = busy[b.key] { entries.append(.busy(b.key, b.source, busyItems)) }
                 continue
             }
-            guard shown[k, default: 0] < runShow else { continue }
+            guard shown[k, default: 0] < cap else { continue }
             shown[k, default: 0] += 1
             entries.append(.item(i))
-            if shown[k] == runShow, let rest = runs[k] { entries.append(.run(k, i.sourceName, rest)) }
+            if shown[k] == cap {
+                entries.append(.run(k, i.sourceName, rest, open: options.expanded.contains(k)))
+            }
         }
         // The cap: count the items drawn; what is left goes behind "Show N more" (never for just one).
         var rows: [FeedRow] = []
         var drawn = 0, cut = entries.count
         for (n, e) in entries.enumerated() {
             if case .item = e {
-                if drawn == tierCap { cut = n; break }
+                if drawn == options.tierCap { cut = n; break }
                 drawn += 1
             }
         }
         let hidden = entries[cut...].reduce(0) { sum, e in
-            switch e { case .item: sum + 1; case .run(_, _, let items), .busy(_, _, let items): sum + items.count }
+            switch e { case .item: sum + 1; case .run(_, _, let items, _), .busy(_, _, let items): sum + items.count }
         }
         let keep = hidden <= 1 ? entries[...] : entries[..<cut]
         for e in keep {
             switch e {
             case .item(let i): rows.append(row(i))
-            case .run(let k, let source, let items): rows.append(FeedRow(id: "m:" + k, kind: .run(key: k, source: source, hidden: items.count)))
+            case .run(let k, let source, let items, let open):
+                if open {
+                    rows += items.map(row)
+                } else {
+                    rows.append(FeedRow(id: "m:" + k, kind: .run(key: k, source: source, hidden: items.count)))
+                }
             case .busy(let k, let source, let items): rows += busyRows(k, source, items)
             }
         }
@@ -731,11 +848,12 @@ public enum FeedRanking {
     /// The list: Favourites and For you (capped, runs folded), then everything else as group rows by the chosen
     /// grouping, closed unless opened, then Held back folded (not in Quiet).
     public static func build(_ items: [SocialItem], favourites: FeedFavourites, now: Date, options: FeedListOptions = FeedListOptions()) -> [FeedRow] {
+        if options.organization != .importantRecent { return organized(items, favourites: favourites, now: now, options: options) }
         var by: [FeedSection: [SocialItem]] = [:]
         let learning = options.learning
         for i in items { by[section(i, favourites: favourites, now: now, learning: learning), default: []].append(i) }
-        // Sources that post a lot: their best two stay in For you, the rest goes under one fold line there.
-        let busyRest = options.fold ? foldBusy(&by, learning: learning) : [:]
+        // Sources that post a lot: their best picks stay in For you, the rest goes under one fold line there.
+        let busyRest = options.fold ? foldBusy(&by, learning: learning, cap: options.calmness.feedSourceCap) : [:]
         var rows: [FeedRow] = []
         /// The header, with its count and newest headline for when it is folded.
         func header(_ s: FeedSection, _ ids: [Int64], _ list: [SocialItem]) -> FeedRow {
@@ -751,7 +869,7 @@ public enum FeedRanking {
             guard !options.isFolded(s) else { return }
             rows += tierRows(list, s, favourites: favourites, options: options, newToYou: newToYou, busy: busy)
         }
-        tier(.favourites, (by[.favourites] ?? []).sorted(by: newestFirst))
+        tier(.favourites, favouritesOrder(by[.favourites] ?? [], learning: learning, now: now))
         let forYou = forYouOrder(by[.forYou] ?? [], learning: learning, explore: options.explore)
         tier(.forYou, forYou.list, newToYou: forYou.newToYou, busy: busyRest)
 
@@ -775,6 +893,59 @@ public enum FeedRanking {
         if !held.isEmpty, !options.quiet || !options.fold {
             // Held back folds under its header (folded until opened); the header's chevron is the fold line.
             rows.append(header(.held, held.map(\.id), held))
+            if !options.isFolded(.held) { for i in held { rows.append(FeedRow(id: "i:\(i.id)", kind: .item(i, context(i, .held, favourites: favourites)))) } }
+        }
+        return rows
+    }
+
+    // MARK: By topic, By author or source (0.1.2)
+
+    /// The organised groups' key prefix; their keys are open unless in `expanded`.
+    public static let organizedPrefix = "org:"
+
+    /// An item's group when organised: its topic (the feed's label, else its trending topic, else the model's
+    /// one-to-three-word topic; nil for Other), or its author for posts and its source otherwise.
+    static func organizedName(_ i: SocialItem, _ mode: FeedOrganizationMode, topics: [Int64: String]) -> String? {
+        switch mode {
+        case .importantRecent: return nil
+        case .byTopic:
+            for t in [i.label, topics[i.id] ?? "", i.relevanceTopic] where !t.trimmingCharacters(in: .whitespaces).isEmpty { return t }
+            return nil
+        case .byAuthor:
+            let author = i.creator.trimmingCharacters(in: .whitespaces)
+            return i.kind == .post && !author.isEmpty ? author : i.sourceName
+        }
+    }
+
+    /// Everything but Held back as one group per topic or per author/source, newest group first, newest item first,
+    /// Other last; every group opens unless closed. Held back stays folded at the end, as in the tiers.
+    static func organized(_ items: [SocialItem], favourites: FeedFavourites, now: Date, options: FeedListOptions) -> [FeedRow] {
+        let mode = options.organization
+        let sectionOf = Dictionary(items.map { ($0.id, section($0, favourites: favourites, now: now, learning: options.learning)) },
+                                   uniquingKeysWith: { a, _ in a })
+        let live = items.filter { sectionOf[$0.id] != .held }
+        var rows: [FeedRow] = []
+        let groups = OrganizedGroups.group(live, name: { (i: SocialItem) -> String? in organizedName(i, mode, topics: options.topics) },
+                                           date: { (i: SocialItem) -> Date in i.published }, tie: { (i: SocialItem) -> Int64 in i.id })
+        for g in groups {
+            let key = organizedPrefix + mode.rawValue + ":" + g.key
+            let other = g.key == OrganizedGroups.otherKey
+            let first = g.items[0]
+            let icon: FeedGroupIcon = other ? .symbol("square.stack")
+                : mode == .byTopic ? .symbol("number") : .source(host: first.iconHost, name: g.label)
+            let group = FeedGroup(key: key, label: g.label, hue: FeedTheme.hue(for: g.label), icon: icon, ids: g.items.map(\.id),
+                                  newCount: g.items.filter { isNew($0, now: now) }.count, newest: first.title,
+                                  thumbs: thumbs(g.items, sourceGroup: mode == .byAuthor), open: options.isOpen(group: key))
+            rows.append(FeedRow(id: "g:" + key, kind: .group(group)))
+            guard group.open else { continue }
+            for i in g.items {
+                rows.append(FeedRow(id: "i:\(i.id)", kind: .item(i, context(i, sectionOf[i.id] ?? .more, favourites: favourites))))
+            }
+        }
+        let held = items.filter { sectionOf[$0.id] == .held }.sorted(by: newestFirst)
+        if !held.isEmpty, !options.quiet || !options.fold {
+            rows.append(FeedRow(id: "h:" + FeedSection.held.rawValue, kind: .section(.held, ids: held.map(\.id)),
+                                fold: FeedSectionFold(folded: options.isFolded(.held), count: held.count, newest: held.first?.title)))
             if !options.isFolded(.held) { for i in held { rows.append(FeedRow(id: "i:\(i.id)", kind: .item(i, context(i, .held, favourites: favourites)))) } }
         }
         return rows

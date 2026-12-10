@@ -68,6 +68,13 @@ public enum BuiltInModel {
 
     /// The app's provider when the model is on disk; nil otherwise. One runtime is shared by every provider built
     /// for it, so the weights are loaded once however many engines ask.
+    /// The weights are in memory now. Used by the working phrase (CounterphaseCore/ModelWorkingPhrase.swift) so
+    /// "Warming up on your Mac" is only said when it is true. Never loads anything.
+    public static func isLoaded() async -> Bool {
+        guard isSupported, let root = try? modelsRoot() else { return false }
+        return await MLXBuiltInRuntime.shared(directory: spec.directory(in: root)).isLoaded
+    }
+
     public static func installedProvider() -> BuiltInModelProvider? {
         guard isSupported, let d = try? downloader(), d.isInstalled else { return nil }
         return BuiltInModelProvider(generator: MLXBuiltInRuntime.shared(directory: d.directory))

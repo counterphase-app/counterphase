@@ -142,13 +142,16 @@ struct MailSplitView: View {
     var model: MailViewModel
     var widths: PanelWidths
     var layout: MailLayout
-    /// The content area's width (the tab's), for the list's clamp.
-    var width: CGFloat
+    /// The clamped list width for the current window size; constant while the window has room, so live resizes do not
+    /// re-evaluate the list or reader body.
+    var listWidth: CGFloat
+    /// Non-reactive live tab width read only while dragging the divider.
+    var liveWidth: LiveWidthRef
 
     var body: some View {
         let split = layout == .split
         let reading = model.isReading
-        let list = MailSplitLayout.listWidth(stored: widths.mailList, content: width)
+        let list = listWidth
         // One column with a mail open: the reader covers the list, which stays underneath (hidden) so Back returns
         // to the same scroll position.
         let covered = !split && reading
@@ -160,8 +163,8 @@ struct MailSplitView: View {
                 .allowsHitTesting(!covered)
                 .accessibilityHidden(covered)
             if split {
-                PanelDivider(widths: widths, panel: .mailList, edge: .leading, current: { list }) { [widths, width] in
-                    widths.set(.mailList, $0, max: MailSplitLayout.listMax(content: width))
+                PanelDivider(widths: widths, panel: .mailList, edge: .leading, current: { list }) { [widths, liveWidth] in
+                    widths.set(.mailList, $0, max: MailSplitLayout.listMax(content: liveWidth.width))
                 }
                 .padding(.leading, list)
             }

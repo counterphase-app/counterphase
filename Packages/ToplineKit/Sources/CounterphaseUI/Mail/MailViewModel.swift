@@ -71,6 +71,9 @@ public struct NewMailCompose: Equatable, Sendable {
     /// Non-nil when this composer was opened by Forward (`MailViewModel.startForward`), so a completed send records
     /// the forward on the original email and displays it in the list and conversation chain.
     public var forwardedItemID: Int64? = nil
+    /// "If no reply, track (+2d)": off by default; on, the message gets a Message-ID known before sending
+    /// (`trackMessageID`) and a Waiting tracker on it once it has left.
+    public var trackIfNoReply = false
 
     public init(fromOptions: [ReplyFromOption] = [], to: [String] = [], subject: String = "") {
         self.fromOptions = fromOptions
@@ -118,8 +121,16 @@ public struct NewMailCompose: Equatable, Sendable {
         }
         return NewMessageRequest(
             to: to, cc: cc, bcc: bcc, subject: subject, plain: plainBody, html: fullHTML,
-            attachments: attachments, inlineImages: inlineImages, fromAddress: selectedFrom?.address
+            attachments: attachments, inlineImages: inlineImages, fromAddress: selectedFrom?.address,
+            messageID: trackIfNoReply ? trackMessageID : nil
         )
+    }
+
+    /// The Message-ID a tracked new message is sent with: the session and the sending domain, so replies thread to it.
+    public var trackMessageID: String? {
+        let domain = (selectedFrom?.address ?? fromAddress ?? "").split(separator: "@").last.map(String.init) ?? ""
+        guard !domain.isEmpty else { return nil }
+        return NewMessageRequest.cleanID(session.lowercased() + "@" + domain)
     }
 
     private func signedPlain(signature: String) -> String {
@@ -237,6 +248,8 @@ public struct ReplyCompose: Equatable, Sendable {
     public var attachments: [OutgoingAttachment] = []
     /// Inline pasted/inserted images & GIFs referenced via `cid:` in `html`.
     public var inlineImages: [OutgoingAttachment] = []
+    /// "If no reply, track (+2d)": off by default; on, sending writes a Waiting tracker once the mail has left.
+    public var trackIfNoReply = false
 
     /// Total bytes of attachments + inline images.
     public var totalAttachmentBytes: Int {
@@ -488,6 +501,33 @@ public final class MailViewModel {
     /// A mail account is connected. Without one, Matters now says so and offers Settings → Accounts (beta test, 5
     /// December 2026). True in previews and tests unless set.
     public var hasAccount = true { didSet { if hasAccount != oldValue { render() } } }
+    /// Where Mail's calmness and organisation are remembered (Settings shares `.standard`); tests pass their own.
+    @ObservationIgnored public var modeDefaults: UserDefaults = .standard { didSet { reloadListModes() } }
+    /// Calm / Balanced / Show more: how much each section shows before folding (the header's menu and Settings).
+    public private(set) var calmness: FeedCalmness = FeedCalmness.currentMail
+    /// Important & recent, By topic or By sender (the header's menu).
+    public private(set) var organization: MailOrganizationMode = MailOrganizationMode.load(forKey: MailOrganizationMode.mailKey)
+
+    public func setCalmness(_ value: FeedCalmness) {
+        FeedCalmness.save(value, forKey: FeedCalmness.mailKey, defaults: modeDefaults)
+        reloadListModes()
+    }
+
+    public func setOrganization(_ value: MailOrganizationMode) {
+        MailOrganizationMode.save(value, forKey: MailOrganizationMode.mailKey, defaults: modeDefaults)
+        reloadListModes()
+    }
+
+    /// Takes up the stored calmness and organisation (Settings may have changed them); re-lays the list only on a change.
+    public func reloadListModes() {
+        let calm = FeedCalmness.load(forKey: FeedCalmness.mailKey, defaults: modeDefaults)
+        let org = MailOrganizationMode.load(forKey: MailOrganizationMode.mailKey, defaults: modeDefaults)
+        guard calm != calmness || org != organization else { return }
+        calmness = calm
+        organization = org
+        settle(keeping: selectedID)
+        keepReaderFilled()
+    }
     /// Configured mail accounts for discreet row badges, the reader address, and the account filter.
     public private(set) var accounts = MailAccountDirectory()
     /// Active account filter (a configured account id, or nil for All accounts). Resets to nil when an account is
@@ -632,6 +672,11 @@ public final class MailViewModel {
     @ObservationIgnored public var replyInstructions = ""
     /// A reply left this Mac (confirmed sent): the runtime keeps it as a sample of how the reader writes.
     @ObservationIgnored public var onReplySent: @MainActor (MailItem, ReplyCompose) -> Void = { _, _ in }
+    /// Track (W): follow-up tracking, shared with the Brief and Agenda (FollowUp/FollowUpCenter.swift). Nil: not offered.
+    @ObservationIgnored public weak var followUps: FollowUpCenter?
+    /// A reply or new mail left with "If no reply, track (+2d)" on: the runtime writes the tracker (after the undo pause).
+    @ObservationIgnored public var onTrackedSend: @MainActor (_ item: MailItem?, _ account: String, _ subject: String, _ to: [String],
+                                                              _ mid: String?) -> Void = { _, _, _, _, _ in }
     /// Settings → Mail → Undo send: the pause before a send leaves this Mac.
     public var undoSendSeconds = UndoSendDelay.defaultSeconds
     /// Settings → Mail → Checkmark: what a row's checkmark does.
@@ -858,12 +903,28 @@ public final class MailViewModel {
     /// Mailbox changes run one after another (the writer takes one at a time). Only those join this chain: a draft,
     /// a search or a send's undo pause never holds up an archive (C2, 3 December 2026); a send's SMTP exchange does.
     @ObservationIgnored var actionChain: Task<Void, Never>?
+    /// Number of queued or in-flight mailbox writes (archive, bulk archive, delete, flags, send). Checked on app quit
+    /// so macOS waits for pending archives to reach the server instead of dropping them mid-batch.
+    @ObservationIgnored private var pendingMailWriteCount = 0
+
+    /// True while one or more mailbox writes are queued or running on `actionChain`.
+    public var hasPendingMailWrites: Bool { pendingMailWriteCount > 0 }
+
+    /// Awaits all currently queued mailbox writes (looping if more are appended while waiting).
+    public func waitForMailWrites() async {
+        while let current = actionChain {
+            await current.value
+            if pendingMailWriteCount == 0, actionChain == current { break }
+        }
+    }
 
     /// Runs `body` after the mailbox changes already queued; `pending` follows it for tests.
     @discardableResult
     func chained(_ body: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let previous = actionChain
-        let task = Task { @MainActor in
+        pendingMailWriteCount += 1
+        let task = Task { @MainActor [weak self] in
+            defer { self?.pendingMailWriteCount = max(0, (self?.pendingMailWriteCount ?? 1) - 1) }
             await previous?.value
             await body()
         }
@@ -1078,7 +1139,7 @@ public final class MailViewModel {
     }
 
     /// The mail whose departure should open the next one, set by the reader's own actions.
-    private var advanceFrom: Int64?
+    var advanceFrom: Int64?
 
     /// Opens the mail now selected (the next one in the list), or closes the reader when none is left.
     private func openSelectedOrClose(leaving id: Int64?) {
@@ -1111,11 +1172,16 @@ public final class MailViewModel {
             shown = shown.filter { MailAccountDirectory.matches($0.account, filterID: accountFilter) }
         }
         let listed = listDays.map { MailRetention.listed(shown, days: $0, now: Timestamp(listClock().timeIntervalSince1970)) } ?? shown
-        let caps = FeedCalmness.currentMail.mailCaps
-        shownReading = Set(MailFeed.worthReading(listed.filter { $0.later == nil }, cap: caps.readingRows, frozen: frozen).map(\.id))
+        let caps = calmness.mailCaps
         let sent = accountFilter.map { f in sentItems.filter { MailAccountDirectory.matches($0.account, filterID: f) } } ?? sentItems
-        rows = MailFeed.build(items: listed, expanded: expanded, frozen: frozen, conversations: conversations, noAccount: !hasAccount,
-                              sent: sent, caps: caps)
+        if organization == .importantRecent {
+            shownReading = Set(MailFeed.worthReading(listed.filter { $0.later == nil }, cap: caps.readingRows, frozen: frozen).map(\.id))
+            rows = MailFeed.build(items: listed, expanded: expanded, frozen: frozen, conversations: conversations, noAccount: !hasAccount,
+                                  sent: sent, caps: caps)
+        } else {
+            shownReading = []
+            rows = MailFeed.organized(items: listed, mode: organization, expanded: expanded, noAccount: !hasAccount)
+        }
         var threads: [Int64: [MailItem]] = [:]
         for row in rows where !row.related.isEmpty {
             guard let lead = row.item else { continue }
@@ -1167,9 +1233,12 @@ public final class MailViewModel {
     }
 
     public func toggleGroup(_ cat: String, open want: Bool? = nil) {
-        let open = want ?? !expanded.contains(cat)
-        guard open != expanded.contains(cat) else { return }
-        if open { expanded.insert(cat) } else { expanded.remove(cat) }
+        // By topic / By sender groups start open: their key in `expanded` means closed.
+        let inverted = cat.hasPrefix(MailFeed.organizedPrefix)
+        let isOpen = expanded.contains(cat) != inverted
+        let open = want ?? !isOpen
+        guard open != isOpen else { return }
+        if open != inverted { expanded.insert(cat) } else { expanded.remove(cat) }
         settle(keeping: cat.hasPrefix("x:") ? selectedID : "g:" + cat)
         if open && HeldBulk.eligible(cat) { heldCue.advance() }      // a held group opened: Held back was seen
         keepReaderFilled()      // two panes after "All caught up": an opened group's mail shows in the reader
@@ -1287,6 +1356,7 @@ public final class MailViewModel {
 
     /// Runs an action on the current mail. Pin and read toggle on the mail's state.
     public func perform(_ requested: MailAction, on target: MailItem? = nil) {
+        followUps?.dismissNotice()      // a newer action owns Z, not an older Track toast
         startAction(requested, on: target)
     }
 
@@ -1865,6 +1935,9 @@ public final class MailViewModel {
                 let out = try await exchange.value.get()
                 self.replyAutosave.clear(item.id)
                 self.onReplySent(item, snapshot)
+                if snapshot.trackIfNoReply {
+                    self.onTrackedSend(item, snapshot.fromAccountID ?? item.account, snapshot.subject, snapshot.to, nil)
+                }
                 let stored = await self.loadStoredConversation(item.id)
                 self.prunePersistedLocalSentReply(for: item, session: session, stored: stored)
                 self.pendingSend?.phase = .sent
@@ -2273,6 +2346,38 @@ public final class MailViewModel {
         perform(.later(until: until), on: target)
     }
 
+    /// W, or the Track pill: the follow-up chooser for the mail (`FollowUpCenter.begin`).
+    public func beginTrack(for item: MailItem? = nil) {
+        if let item, let row = rows.first(where: { $0.item?.id == item.id }) { selectedID = row.id }
+        guard let target = item ?? current, let followUps else { return }
+        cancelLater()
+        followUps.begin(for: target)
+    }
+
+    /// Follow up from a due tracker: the reply opens with a polite chase in grey (Tab to use it). Never sent for you,
+    /// and the "If no reply" switch is on, so sending it re-arms the tracker.
+    public func startChase(_ item: MailItem, text: String) {
+        startReply(item)
+        guard var c = compose, c.itemID == item.id, c.isEditable else { return }
+        if c.bodyEmpty { c.ghost = ReplyGhost(text: text, label: "Follow up") }
+        c.trackIfNoReply = true
+        compose = c
+    }
+
+    /// The composer's "If no reply" switch.
+    public func toggleTrackIfNoReply() {
+        guard var c = compose, c.isEditable else { return }
+        c.trackIfNoReply.toggle()
+        compose = c
+    }
+
+    /// The day the composer's switch would check: two working days from now ("Fri 11 Dec").
+    public var trackDay: String {
+        let cal = followUps?.calendar ?? clock.calendar
+        let due = FollowUpTiming.composerDefault(now: laterClock.now, calendar: cal)
+        return FollowUpText.day(Timestamp(due.timeIntervalSince1970), calendar: cal)
+    }
+
     public func cancelLater() {
         choosingLater = false
         pickingLater = false
@@ -2332,6 +2437,19 @@ public final class MailViewModel {
         searchPlaces = [:]
         searchCapped = false
         searchFocused = false
+    }
+
+    /// The bar's words read as a sentence (a long request, a brain-dump): the inbox shows again, unfiltered, while the
+    /// words stay in the bar and the keyboard stays with them (Ask/OmnibarView.swift, `Omnibar.filters`).
+    func releaseSearch() {
+        guard searchText != nil else { return }
+        let typing = searchFocused
+        searchTask?.cancel()
+        searchText = nil
+        searchResults = []
+        searchPlaces = [:]
+        searchCapped = false
+        searchFocused = typing
     }
 
     /// Opens a search result in the reader; the results stay. Mail beyond the list opens from the result itself.
@@ -2462,6 +2580,24 @@ public final class MailViewModel {
         if item.inbox { perform(.archive, on: item) }
         let kindWord = item.category == .promotion ? "Promotions" : "Newsletters"
         status = "\(kindWord) from \(item.from) blocked (orders and receipts kept) · ⌘Z to undo"
+    }
+
+    /// Blocks all future mail from this sender (permanent Hold back rule on the sender target) and archives this mail.
+    public func blockSender(on item: MailItem) {
+        guard let taught else {
+            if item.inbox { perform(.archive, on: item) }
+            return
+        }
+        let subject = taught.subject(for: item)
+        let senderTargets = subject.targets.filter { $0.kind == .sender }
+        if !senderTargets.isEmpty {
+            taught.teach(.holdBack, on: subject, anchor: Self.barAnchor(item.id, reader: openID == item.id), targets: senderTargets)
+            taught.done()
+        } else {
+            teachMail(.holdBack, on: item, reader: openID == item.id)
+        }
+        if item.inbox { perform(.archive, on: item) }
+        status = "Blocked \(item.from) · future mail will be held back · ⌘Z to undo"
     }
 
     /// 1 just this · 2 this sender · 3 this kind. Replaces the feedback just given with the wider one.
@@ -2651,6 +2787,9 @@ public final class MailViewModel {
         case .char("/"): beginSearch()
         case .char("z"): undo()
         case .char("l"): beginLater()
+        case .char("w"):
+            guard followUps != nil, current != nil else { return false }
+            beginTrack()
         case .char("q"), .char("Q"):
             guard let item = current, let saveForLater else { return false }
             saveForLater(item)

@@ -3,6 +3,9 @@
 // All read-only and local; nothing here fetches from a server or writes to a mailbox.
 
 import Foundation
+#if canImport(AppKit)
+import AppKit
+#endif
 import Contacts
 import GRDB
 import CounterphaseCore
@@ -120,13 +123,21 @@ extension RuntimeStore {
             let keys: [CNKeyDescriptor] = [
                 CNContactGivenNameKey as CNKeyDescriptor,
                 CNContactFamilyNameKey as CNKeyDescriptor,
+                CNContactNicknameKey as CNKeyDescriptor,
                 CNContactOrganizationNameKey as CNKeyDescriptor,
                 CNContactEmailAddressesKey as CNKeyDescriptor,
             ]
             let req = CNContactFetchRequest(keysToFetch: keys)
             try? contactStore.enumerateContacts(with: req) { contact, _ in
                 let full = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
-                let name = full.isEmpty ? contact.organizationName : full
+                let baseName = full.isEmpty ? contact.organizationName : full
+                let nick = contact.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+                let name: String
+                if !baseName.isEmpty && !nick.isEmpty && !baseName.localizedCaseInsensitiveContains(nick) {
+                    name = "\(baseName) (\(nick))"
+                } else {
+                    name = baseName.isEmpty ? nick : baseName
+                }
                 for email in contact.emailAddresses {
                     let addr = (email.value as String).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                     guard addr.contains("@"), seenAddresses.insert(addr).inserted else { continue }
@@ -278,6 +289,15 @@ extension CounterphaseRuntime {
         mail.newMailDrafts = DefaultsNewMailDraftStore()
         mail.refreshQuickRecipients = { [weak self] in self?.refreshQuickRecipients() }
         mail.requestContactsAccess = { [weak self] in
+            let status = CNContactStore.authorizationStatus(for: .contacts)
+            if status == .denied || status == .restricted {
+                #if canImport(AppKit)
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Contacts") {
+                    NSWorkspace.shared.open(url)
+                }
+                #endif
+                return
+            }
             _ = try? await CNContactStore().requestAccess(for: .contacts)
             await self?.refreshQuickRecipients().value
         }
@@ -298,15 +318,21 @@ extension CounterphaseRuntime {
             cache.recipients[item.id] = r
             return r
         }
-        mail.attachments = { item in
-            if let hit = cache.attachments[item.id] { return hit }
-            let list = (try? data.attachments(item.id)) ?? []
+        let resolveAttachments: @MainActor (Int64, [String]) -> [MailAttachment] = { id, files in
+            if let hit = cache.attachments[id] { return hit }
+            let list = (try? data.attachments(id)) ?? []
             // Bodies not fetched yet: the names sync stored, without sizes.
-            let shown = list.isEmpty ? item.files.enumerated().map { MailAttachment(index: $0.offset, name: $0.element, type: "", size: 0, complete: false) } : list
-            if !list.isEmpty { cache.attachments[item.id] = shown }
+            let shown = list.isEmpty ? files.enumerated().map { MailAttachment(index: $0.offset, name: $0.element, type: "", size: 0, complete: false) } : list
+            if !list.isEmpty { cache.attachments[id] = shown }
             return shown
         }
+        mail.attachments = { item in resolveAttachments(item.id, item.files) }
         mail.attachmentData = { item, a in try? data.attachmentData(item.id, index: a.index) }
+        shell.brief.mailAttachments = { id, files in
+            guard !files.isEmpty else { return [] }
+            return resolveAttachments(id, files)
+        }
+        shell.brief.mailAttachmentData = { id, a in try? data.attachmentData(id, index: a.index) }
         mail.invitation = { item in
             if let hit = cache.invitations[item.id] { return hit }
             let invite = try? data.invitation(item.id, timeZone: tz)

@@ -9,7 +9,7 @@ Counterphase is designed as a calm daily companion for people who work with AI a
 - **Platform:** macOS 15 or later, Apple silicon
 - **Licence:** MIT (free and open source)
 - **Author:** Marc Puricelli
-- **Current version:** 0.1.0 beta (signed and notarised by Apple)
+- **Current version:** 0.1.2 beta (signed and notarised by Apple)
 - **Privacy:** No Counterphase servers, no account, no adverts and no analytics. Sorting runs on your Mac by default; cloud models receive text only with your explicit consent using your own API key.
 
 ## What it does
@@ -19,7 +19,7 @@ Counterphase is designed as a calm daily companion for people who work with AI a
 - **Feeds:** Unified reader for RSS, newsletters, YouTube, Mastodon, Bluesky and X (via Grok with your own xAI key). Summarises articles and saves highlights to Obsidian or Markdown folders.
 - **Podcasts:** Search by name or link, mini player, chapters, on-device transcription, and timestamped Q&A.
 - **Read later:** Save articles, videos, podcasts or emails with one key, with reading and listening time estimates.
-- **Agents:** Tracks Claude Code, Codex, T3 Code, Hermes and email agents so you see which agent needs an answer or has finished. Supports handing an item to an agent with review before sending.
+- **Agents:** Tracks and runs Claude Code, Codex, Antigravity, T3 Code, Hermes and email agents so you see which agent needs an answer or has finished. Supports headless CLI runs in approved folders via `CounterphaseRunner.xpc`, T3 Code follow-ups, a collapsible Personal Agents rail, and handing an item to an agent with review before sending.
 - **Calendar and reminders:** Integrates with Apple Calendar, Apple Reminders, Things and Todoist.
 - **Side panel and configuration:** Parcel and order tracking, Pomodoro timer, ambient noise, world clocks, and plain-text configuration via `counterphase.toml`.
 

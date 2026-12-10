@@ -13,6 +13,8 @@ public struct FeedInsightsBar: View {
     @Environment(\.apPalette) private var p
     @Environment(\.apStaticRendering) private var staticRendering
     @Bindable var model: FeedInsightsModel
+    /// Settings → Feeds & Podcasts, the Trending menu's "Hide trending" and Feeds' organise menu (default: shown).
+    @AppStorage(FeedTrendingSettings.key) private var showTrending = true
     /// Opens Settings → Feeds (web search) or Models; nil hides the button.
     var openSettings: (() -> Void)?
     /// The item open in the reader, for "Ask about this item".
@@ -26,8 +28,8 @@ public struct FeedInsightsBar: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if !model.topics.isEmpty || model.naming || model.finding || !model.areas.isEmpty || model.notice != nil { trending }
-            if case .topic = model.filter, let t = model.selectedTopic { FeedTopicBanner(model: model, topic: t, openSettings: openSettings) }
+            if showTrending, !model.topics.isEmpty || model.naming || model.finding || !model.areas.isEmpty || model.notice != nil { trending }
+            if showTrending, case .topic = model.filter, let t = model.selectedTopic { FeedTopicBanner(model: model, topic: t, openSettings: openSettings) }
             if model.chatShowing {
                 FeedChatCard(model: model, openSettings: openSettings, readerItem: readerItem, turnsHeight: chatHeight, expanded: false)
                     .transition(.opacity)
@@ -101,8 +103,19 @@ public struct FeedInsightsBar: View {
                 Divider()
                 Button("Find new topics") { Task { await model.findNew() } }
                 Button("Refresh trends") { Task { await model.refreshNow() } }
+                Divider()
+                Button("Hide trending") { FeedTrendingBar.hide(model) }
             }
         }
+    }
+}
+
+/// Hiding Trending (0.1.2): the setting goes off and a topic filter it had set is cleared, so the list is whole again.
+/// Feeds' organise menu and Settings → Feeds & Podcasts bring it back.
+@MainActor enum FeedTrendingBar {
+    static func hide(_ model: FeedInsightsModel, defaults: UserDefaults = .standard) {
+        if model.filter.isActive { model.clearFilter() }
+        FeedTrendingSettings.set(false, defaults)
     }
 }
 
@@ -141,6 +154,8 @@ struct FeedTrendsHeader: View {
                     Button("Find new topics", systemImage: "sparkles") { Task { await model.findNew() } }
                     Divider()
                     Button("Search the web for trending news on these topics", systemImage: "globe") { model.searchWebTrends() }
+                    Divider()
+                    Button("Hide trending", systemImage: "eye.slash") { FeedTrendingBar.hide(model) }
                 } label: {
                     Image(systemName: "arrow.clockwise").font(.system(size: 11.5, weight: .medium))
                 } primaryAction: {

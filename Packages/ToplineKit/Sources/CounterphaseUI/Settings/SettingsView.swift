@@ -36,12 +36,15 @@ public struct CounterphaseSettingsView: View {
 
     /// The detail column's laid-out width; before the first layout, the ideal window less the sidebar.
     @State private var detailWidth: CGFloat = idealSize.width - sidebarWidth() - 1
-    /// Lightweight sidebar filter query (matches pane titles and keywords).
-    @State private var filterText = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Settings search (SettingsIndex.swift): while it holds text, the sidebar lists matching settings instead of panes.
+    @State private var query = ""
+    /// The selected result, in drawn order; the best hit as you type.
+    @State private var selected = 0
+    @FocusState private var searchFocused: Bool
 
-    private var filteredPanes: [SettingsPane] {
-        SettingsPane.sidebarPanes.filter { $0.matches(filterText) }
-    }
+    /// The hits in the order the sidebar draws them (grouped by pane), so ↑ ↓ follow the list.
+    private var results: [SettingsSearchHit] { SettingsIndex.drawnOrder(SettingsIndex.search(query)) }
 
     /// The pane's width in a column: the column less 24 points each side, never wider than the readable width.
     static func paneWidth(column: CGFloat) -> CGFloat { max(0, min(readableWidth, column - 48)) }
@@ -64,6 +67,8 @@ public struct CounterphaseSettingsView: View {
                             pane
                         }
                         .environment(\.openSettingsPane, { [model] next in model.pane = next })
+                        .environment(\.settingsFocus, model.focus)
+                        .environment(\.settingsFocusTint, model.pane.sidebarPane.tint(p))
                         .frame(width: Self.paneWidth(column: detailWidth), alignment: .leading)
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { layoutProbe?("pane", $0) }
                         .padding(24)
@@ -73,7 +78,9 @@ public struct CounterphaseSettingsView: View {
                         if model.pane != model.pane.sidebarPane {
                             proxy.scrollTo("section.\(model.pane.rawValue)", anchor: .top)
                         }
+                        if let f = model.focus { scroll(proxy, to: f) } else { searchFocused = true }
                     }
+                    .onChange(of: model.focus) { _, f in if let f { scroll(proxy, to: f) } }
                     .onChange(of: model.pane) { _, next in
                         if next != next.sidebarPane {
                             proxy.scrollTo("section.\(next.rawValue)", anchor: .top)
@@ -114,6 +121,30 @@ public struct CounterphaseSettingsView: View {
             AddAgentSheet(model: model, tint: SettingsPane.agents.tint(p)).counterphaseTheme()
         }
         .navigationTitle(Brand.name + " Settings")
+        // ⌘F: the search field, in this window only (⌘F in the main window is unchanged).
+        .background {
+            Button("Search settings") { searchFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+        }
+    }
+
+    /// After a jump: the row's anchor, centred, once the pane (or its opened section or group) is laid out.
+    private func scroll(_ proxy: ScrollViewProxy, to focus: SettingsFocus) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(60))
+            guard model.focus == focus else { return }
+            if reduceMotion {
+                proxy.scrollTo(focus.id, anchor: .center)
+            } else {
+                withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(focus.id, anchor: .center) }
+            }
+        }
+    }
+
+    private func open(_ hit: SettingsSearchHit) {
+        if let i = results.firstIndex(of: hit) { selected = i }
+        model.jump(to: hit.entry.id)
     }
 
     /// A fixed column: icon and title on one line each, never squeezed by the pane. The rows scroll: all seventeen
@@ -132,16 +163,18 @@ public struct CounterphaseSettingsView: View {
             sidebarFilter
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 4) {
-                    if filteredPanes.isEmpty {
+                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        ForEach(SettingsPane.sidebarPanes) { pane in
+                            sidebarRow(pane)
+                        }
+                    } else if results.isEmpty {
                         Text("No matching settings")
                             .font(.system(size: 12.5))
                             .foregroundStyle(p.faint)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
                     } else {
-                        ForEach(filteredPanes) { pane in
-                            sidebarRow(pane)
-                        }
+                        searchResults
                     }
                 }
                 .padding(.horizontal, 12).padding(.bottom, 12)
@@ -161,21 +194,40 @@ public struct CounterphaseSettingsView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(p.faint)
-            TextField("Filter settings", text: $filterText)
+            TextField("Search settings", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12.5))
                 .foregroundStyle(p.ink)
+                .focused($searchFocused)
+                .onChange(of: query) { _, _ in selected = 0 }
                 .onSubmit {
-                    if let first = filteredPanes.first { model.pane = first }
+                    let list = results
+                    if list.indices.contains(selected) { open(list[selected]) }
                 }
-            if !filterText.isEmpty {
-                Button { filterText = "" } label: {
+                .onKeyPress(.downArrow) {
+                    let n = results.count
+                    guard n > 0 else { return .ignored }
+                    selected = min(selected + 1, n - 1)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    guard !results.isEmpty else { return .ignored }
+                    selected = max(selected - 1, 0)
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    // Clear the query; again, leave the field.
+                    if query.isEmpty { searchFocused = false } else { query = "" }
+                    return .handled
+                }
+            if !query.isEmpty {
+                Button { query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11.5))
                         .foregroundStyle(p.faint)
                 }
                 .buttonStyle(.plain)
-                .help("Clear filter")
+                .help("Clear search")
             }
         }
         .padding(.horizontal, 8)
@@ -184,6 +236,40 @@ public struct CounterphaseSettingsView: View {
         .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(p.line, lineWidth: 1))
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
+    }
+
+    /// Results grouped by pane: the pane's name, then each setting's title and where it lives (or its note).
+    private var searchResults: some View {
+        let list = results
+        return ForEach(SettingsIndex.grouped(list), id: \.pane) { group in
+            HStack(spacing: 6) {
+                Image(systemName: group.pane.symbol).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(group.pane.tint(p))
+                Text(group.pane.title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(p.dim).lineLimit(1)
+            }
+            .padding(.horizontal, 8).padding(.top, 6)
+            ForEach(group.hits) { hit in
+                resultRow(hit, on: list.firstIndex(of: hit) == selected, tint: group.pane.tint(p))
+            }
+        }
+    }
+
+    private func resultRow(_ hit: SettingsSearchHit, on: Bool, tint: Color) -> some View {
+        Button { open(hit) } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(hit.entry.title).font(.system(size: 13, weight: .medium)).foregroundStyle(on ? p.ink : p.text)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(hit.entry.section.map { "› " + $0.title } ?? hit.entry.note)
+                    .font(.system(size: 11.5)).foregroundStyle(p.faint).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? tint.opacity(0.14) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(hit.entry.note)
+        .accessibilityLabel(Text("\(hit.entry.title), \(hit.entry.place)"))
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     private func sidebarRow(_ pane: SettingsPane) -> some View {
@@ -220,6 +306,7 @@ public struct CounterphaseSettingsView: View {
         case .brief: BriefPane(model: model, tint: tint)
         case .mail: MailPane(model: model, tint: tint)
         case .social: SocialPane(model: model, tint: tint)
+        case .favourites: FavouritesPane(model: model, tint: tint)   // Settings/FavouritesPane.swift
         case .agents: AgentsPane(model: model, tint: tint)
         case .taught: TaughtPane(model: model, tint: tint)            // Taught/TaughtPage.swift
         case .privacy: PrivacyPane(model: model, tint: tint)
@@ -236,16 +323,19 @@ public struct CounterphaseSettingsView: View {
 private struct ModelsPane: View {
     @Environment(\.apPalette) private var p
     @Environment(\.apStaticRendering) private var staticRendering
+    @AppStorage(ModelWorkingPhrase.defaultsKey) private var workingPhrases = ModelWorkingPhrase.defaultOn
     @Bindable var model: SettingsModel
     var tint: Color
 
     var body: some View {
         GuidedTitle(symbol: "cpu", title: "AI & Usage",
-                    subtitle: "The sorting and assistant models, backup routes, voice dictation, and what each model has used. On this Mac is recommended.", tint: tint)
-        GuidedHeading("Sorting model", tint: tint)
+                    subtitle: "The sorting and assistant models, backup routes, voice dictation, and what each model has used. On this Mac is recommended.", tint: tint).settingAnchor("pane.models")
+        GuidedHeading("Sorting model", tint: tint).settingAnchor("models.sorting")
         ClassifierChoiceView(draft: $model.classifier, glinerInstalled: model.glinerInstalled || model.glinerChecking, glinerProgress: model.glinerProgress,
                              glinerError: nil, download: model.downloadGLiNER)
-        GuidedHeading("Assistant model", tint: p.world).padding(.top, 6)
+        GuidedHeading("Assistant model", tint: p.world).settingAnchor("models.assistant").padding(.top, 6)
+        GuidedNote(OmnibarCardCopy.assistantModelNote(for: model.summary))
+            .help(OmnibarCardCopy.assistantModelHelp)
         SummaryChoiceView(draft: $model.summary, servers: model.servers, appleAvailable: model.appleAvailable, detecting: model.detecting,
                           onDevice: model.services.onDevice) {
             Task { await model.detectServers() }
@@ -264,12 +354,18 @@ private struct ModelsPane: View {
             Spacer()
             if model.glinerInstalled { QuietButton(title: "Remove the downloaded sorting model") { model.removeGLiNER() } }
         }
-        GuidedHeading("Voice dictation", tint: p.voice).padding(.top, 6).id("section.dictation")
+        GuidedCard {
+            GuidedSwitchRow("Playful waiting notes", on: $workingPhrases)
+                .settingAnchor("models.workingPhrases")
+                .help("While you wait on a model you asked, a quiet line beside the dots says where it runs: “Putting the kettle on” on this Mac, “Waiting for it to pick up” for a hosted model. Hover it for the model's name.")
+            GuidedNote("A short line beside the working dots says whether your Mac or a hosted model is doing the thinking. Off keeps just the dots.")
+        }
+        GuidedHeading("Voice dictation", tint: p.voice).padding(.top, 6).settingAnchor("section.dictation")
         VoiceDictationSettingsCard(tint: p.voice)
-        LocalModelMemoryCard(tint: tint)
-        GuidedHeading("Usage", tint: tint).padding(.top, 6).id("section.usage")
+        LocalModelMemoryCard(tint: tint).settingAnchor("models.modelMemory")
+        GuidedHeading("Usage", tint: tint).padding(.top, 6).settingAnchor("section.usage")
         UsagePane(model: model, tint: tint, embedded: true)
-        DisclosureGroup("Advanced: Compare models") {
+        DisclosureGroup("Advanced: Compare models", isExpanded: model.revealBinding("models.compare")) {
             VStack(alignment: .leading, spacing: 12) {
                 if let session = model.services.compare { RerunCompareView(session: session, tint: p.voice) }
                 ComparePane(model: model, tint: p.voice)
@@ -279,6 +375,7 @@ private struct ModelsPane: View {
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(p.dim)
         .padding(.top, 10)
+        .settingAnchor("models.compare")
         .task {
             guard !staticRendering else { return }
             await model.detectServers()
@@ -363,9 +460,9 @@ private struct MailPane: View {
     var tint: Color
 
     var body: some View {
-        GuidedTitle(symbol: "envelope", title: "Mail", subtitle: "How your clicks reach the mailbox.", tint: tint)
-        CalmnessSettingCard(title: "How much Mail shows up front", key: FeedCalmness.mailKey, isMail: true, tint: tint)
-        MailListSettingsCard(model: model, tint: tint)          // Settings/RetentionSettings.swift
+        GuidedTitle(symbol: "envelope", title: "Mail", subtitle: "How your clicks reach the mailbox.", tint: tint).settingAnchor("pane.mail")
+        CalmnessSettingCard(title: "How much Mail shows up front", key: FeedCalmness.mailKey, isMail: true, tint: tint).settingAnchor("mail.calmness")
+        MailListSettingsCard(model: model, tint: tint).settingAnchor("mail.listDays")          // Settings/RetentionSettings.swift
         GuidedCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -375,9 +472,10 @@ private struct MailPane: View {
                                : "Opening a mail changes nothing on the server; press M to mark it read.")
                 }
                 Spacer()
-                GuidedSwitch(tint: tint, on: $model.mail.markReadOnOpen)
+                GuidedSwitch("Mark read when I open a mail", on: $model.mail.markReadOnOpen)
             }
         }
+        .settingAnchor("mail.markReadOnOpen")
         GuidedCard {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
@@ -412,6 +510,7 @@ private struct MailPane: View {
                 }
             }
         }
+        .settingAnchor("mail.remoteImages")
         GuidedCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text("How you write").font(.system(size: 14, weight: .semibold)).foregroundStyle(p.ink)
@@ -421,9 +520,9 @@ private struct MailPane: View {
                 writeRow("Closing", text: $model.mail.closing, prompt: ReplyFrame.defaultClosing,
                          help: "The line before your name. Left out in a same-day exchange")
                 writeRow("Signature", text: $model.mail.signature, prompt: "None",
-                         help: "Added once below every reply you send or save, after \"-- \"")
+                         help: "Added once below every reply you send or save, after \"-- \"").settingAnchor("mail.signature")
                 writeRow("Instructions", text: $model.mail.replyInstructions, prompt: "Short and warm. Never offer a call.",
-                         help: "How drafted replies should read. Sent with each draft to your assistant model; wins over the style Counterphase learns")
+                         help: "How drafted replies should read. Sent with each draft to your assistant model; wins over the style Counterphase learns").settingAnchor("mail.replyInstructions")
                 Divider().padding(.vertical, 2)
                 HStack(spacing: 10) {
                     Text("Font").font(.system(size: 13.5)).foregroundStyle(p.text).frame(width: 78, alignment: .leading)
@@ -438,7 +537,7 @@ private struct MailPane: View {
                         if let n = ComposeFontSize.size(fromLabel: picked) { model.mail.composeFontSize = n }
                     }
                 }
-                .help("Default font and size used when writing replies and new emails.")
+                .help("Default font and size used when writing replies and new emails.").settingAnchor("mail.composeFont")
                 Text("The quick brown fox jumps over the lazy dog.")
                     .font(model.mail.composeFont.swiftUIFont(size: CGFloat(model.mail.composeFontSize)))
                     .foregroundStyle(p.dim)
@@ -447,6 +546,7 @@ private struct MailPane: View {
                 GuidedNote("Drafted replies use these. A greeting or closing you set here wins over the one Counterphase learns from your replies.")
             }
         }
+        .settingAnchor("mail.howYouWrite")
         GuidedCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -460,6 +560,7 @@ private struct MailPane: View {
                 }
             }
         }
+        .settingAnchor("mail.undoSend")
         GuidedCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -472,6 +573,7 @@ private struct MailPane: View {
                 }
             }
         }
+        .settingAnchor("mail.checkmark")
         GuidedCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -481,9 +583,10 @@ private struct MailPane: View {
                                : "Pressing E on a Held back section archives the whole group at once; Z undoes it.")
                 }
                 Spacer()
-                GuidedSwitch(tint: tint, on: $model.mail.confirmBulkArchive)
+                GuidedSwitch("Ask before archiving a section", on: $model.mail.confirmBulkArchive)
             }
         }
+        .settingAnchor("mail.confirmBulkArchive")
         GuidedCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -493,9 +596,10 @@ private struct MailPane: View {
                                : "Replied mail moves to Earlier while staying in your server inbox. Use Send & archive (⇧⌘↩) when you want to archive too.")
                 }
                 Spacer()
-                GuidedSwitch(tint: tint, on: $model.mail.archiveAfterReply)
+                GuidedSwitch("Archive after I reply", on: $model.mail.archiveAfterReply)
             }
         }
+        .settingAnchor("mail.archiveAfterReply")
         GuidedCard {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -508,6 +612,7 @@ private struct MailPane: View {
                 GuidedNote("Mail in any other language offers Translate, done on this Mac by Apple's Translation. Use language codes, such as en, fr, de.")
             }
         }
+        .settingAnchor("mail.languages")
         ForEach(model.accounts) { a in
             GuidedCard {
                 GuidedHeading(a.username, tint: tint)
@@ -615,9 +720,10 @@ private struct BriefPane: View {
 
     var body: some View {
         GuidedTitle(symbol: "waveform", title: "Brief & Agenda",
-                    subtitle: "What joins Today, the greeting, weather, travel times, quick add, and holidays.", tint: tint)
-        OnTheBriefCard(model: model, tint: tint)
-        GreetingSettingsCard(model: model, tint: tint)
+                    subtitle: "What joins Today, the greeting, weather, travel times, quick add, and holidays.", tint: tint).settingAnchor("pane.brief")
+        OnTheBriefCard(model: model, tint: tint).settingAnchor("brief.onTheBrief")
+        GreetingSettingsCard(model: model, tint: tint).settingAnchor("brief.greeting")
+        CalmnessSettingCard(title: "How much the Brief shows", key: FeedCalmness.briefKey, isMail: false, tint: tint).settingAnchor("brief.calmness")
         GuidedCard(tint: model.brief.weatherOn ? ConsentBox.warm : nil) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -625,13 +731,14 @@ private struct BriefPane: View {
                     GuidedNote("Off unless you switch it on. The place name goes to Open-Meteo about once an hour; nothing else.")
                 }
                 Spacer()
-                GuidedSwitch(tint: ConsentBox.warm, on: $model.brief.weatherOn)
+                GuidedSwitch("Weather", tint: ConsentBox.warm, on: $model.brief.weatherOn)
             }
             if model.brief.weatherOn {
                 GuidedField(label: "Place", placeholder: "Your town", text: $model.brief.weatherPlace, width: 280)
             }
         }
-        TravelSettingsCard(model: model, tint: tint)
+        .settingAnchor("brief.weather")
+        TravelSettingsCard(model: model, tint: tint).settingAnchor("brief.travel")
         GuidedCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -639,10 +746,11 @@ private struct BriefPane: View {
                     GuidedNote("Parcels, notes, the focus timer, sound and bonsai, on every tab. ] shows or hides it any time; Appearance chooses its sections.")
                 }
                 Spacer()
-                GuidedSwitch(tint: tint, on: $model.brief.sidePanel)
+                GuidedSwitch("Side panel open at launch", on: $model.brief.sidePanel)
             }
         }
-        GuidedHeading("Agenda", tint: SettingsPane.upcoming.tint(p)).padding(.top, 6).id("section.upcoming")
+        .settingAnchor("brief.sidePanelAtLaunch")
+        GuidedHeading("Agenda", tint: SettingsPane.upcoming.tint(p)).padding(.top, 6).settingAnchor("section.upcoming")
         UpcomingSettingsPane(model: model, tint: SettingsPane.upcoming.tint(p), embedded: true)
     }
 }
@@ -663,8 +771,7 @@ struct YouPane: View {
     @Bindable var model: SettingsModel
     var tint: Color
     var embedded = false
-    @State private var writerName = ""
-    @State private var writerMatch = ""
+    @State private var sitesText = ""
 
     var body: some View {
         if !embedded {
@@ -673,37 +780,18 @@ struct YouPane: View {
                         tint: tint)
         }
         GuidedCard {
-            GuidedField(label: "Your name", placeholder: "First and last name", text: $model.ownerName, width: 250)
+            GuidedField(label: "Your name", placeholder: "First and last name", text: $model.ownerName, width: 250).settingAnchor("taught.name")
                 .apHelp("The Brief greets you by your first name")
-            GuidedLines(label: "About you, one fact per line", placeholder: "I have two children at Riverside School", lines: $model.context.about)
+            GuidedLines(label: "About you, one fact per line", placeholder: "I have two children at Riverside School", lines: $model.context.about).settingAnchor("taught.about")
             GuidedLines(label: "Names that matter (family, close colleagues), one per line", placeholder: "Ana\nBen", lines: $model.context.names, height: 50)
-            GuidedLines(label: "Interests, one per line", placeholder: "gardening\nlocal history", lines: $model.context.interests, height: 50)
+            GuidedLines(label: "Interests, one per line", placeholder: "gardening\nlocal history", lines: $model.context.interests, height: 50).settingAnchor("taught.interests")
+            GuidedField(label: "Your sites", placeholder: "yourname.com, blog.example.org", text: $sitesText).settingAnchor("taught.sites")
+                .apHelp("Your own blog or website, separated by commas. Posts from these sites are written as yours (\u{201C}You wrote…\u{201D}), even when the feed leaves your name off")
+                .onAppear { sitesText = model.context.sites.joined(separator: ", ") }
+                .onChange(of: sitesText) { _, text in model.context.sites = OwnContent.sites(from: text) }
             HStack { PillButton("Save", primary: tint) { model.saveYou() }; Spacer() }
         }
-        FavouritePeopleSection(store: model.store, tint: tint, onChange: { [model] in model.services.profileChanged() })
-        GuidedCard {
-            GuidedHeading("Favourite writers", tint: tint)
-            GuidedNote("Newsletters and writers whose mail always reaches the Brief. Counterphase adds the ones you read; you can add your own or switch any off.")
-            ForEach(model.favourites.creators, id: \.match) { c in
-                HStack(spacing: 10) {
-                    GuidedSwitch(tint: tint, on: Binding(get: { c.on ?? true }, set: { model.setWriter(c.match, on: $0) }))
-                    Text(c.name ?? c.match).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(p.ink)
-                    if c.name != nil { Text(c.match).font(.system(size: 12)).foregroundStyle(p.faint).lineLimit(1) }
-                    CategoryChip(c.source == "manual" ? "yours" : c.source == "taught" ? "taught" : "noticed",
-                                 hue: c.source == "manual" ? .violet : c.source == "taught" ? .blue : .teal)
-                    Spacer()
-                    if c.source == "manual" { QuietButton(title: "Remove") { model.removeWriter(c.match) } }
-                }
-            }
-            HStack(alignment: .bottom, spacing: 10) {
-                GuidedField(label: "Name", placeholder: "The Weekly Letter", text: $writerName)
-                GuidedField(label: "Address or part of the name", placeholder: "letters@example.com", text: $writerMatch)
-                PillButton("Add", primary: tint) {
-                    model.addWriter(match: writerMatch, name: writerName); writerName = ""; writerMatch = ""
-                }
-                .disabled(writerMatch.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-        }
+        // Favourite people and Favourite writers moved to their own pane (Settings/FavouritesPane.swift, 9 December 2026).
         // What Counterphase knows: rules, lists, interests and silences (Knowledge/KnownPage.swift).
         KnownPageSection(store: model.store, tint: tint, changed: { [model] in model.services.profileChanged() },
                          forgetWriter: { [model] match in model.setWriter(match, on: false) })
@@ -729,7 +817,7 @@ private struct PrivacyPane: View {
 
     var body: some View {
         GuidedTitle(symbol: "lock.shield", title: "Privacy & Storage",
-                    subtitle: "What leaves this Mac, what stays local, storage caches, and your data to export or delete.", tint: tint)
+                    subtitle: "What leaves this Mac, what stays local, storage caches, and your data to export or delete.", tint: tint).settingAnchor("pane.privacy")
         ForEach(PrivacyReport.grouped(model.privacyLines)) { group in
             GuidedCard {
                 GuidedHeading(group.title, tint: color(group.kind))
@@ -754,7 +842,7 @@ private struct PrivacyPane: View {
                 }
             }
         }
-        GuidedHeading("Storage on this Mac", tint: tint).padding(.top, 6).id("section.storage")
+        GuidedHeading("Storage on this Mac", tint: tint).padding(.top, 6).settingAnchor("section.storage")
         StoragePane(model: model, tint: tint, embedded: true)
         GuidedCard {
             GuidedHeading("Your data", tint: tint)
@@ -762,21 +850,26 @@ private struct PrivacyPane: View {
                 PillButton("Export…", primary: tint) { export() }
                 GuidedNote("Settings, favourite writers, what you told it and taught it, and the change log, as JSON. No mail, no passwords.")
             }
+            .settingAnchor("privacy.export")
             HStack(spacing: 12) {
                 PillButton("Delete all data…", primary: p.overdue) { confirmWipe = true }
                 GuidedNote("Deletes everything Counterphase keeps on this Mac: data, passwords and keys, models, caches, temporary files and the agent inbox. Your mailboxes are not touched.")
             }
+            .settingAnchor("privacy.deleteAll")
         }
-        DisclosureGroup("Everywhere Counterphase can connect (\(NetworkDestinations.all.count))") {
+        DisclosureGroup("Everywhere Counterphase can connect (\(NetworkDestinations.all.count))", isExpanded: model.revealBinding("privacy.destinations")) {
             GuidedCard {
                 GuidedNote("Every place the app can reach, in use or not. Official: an API, feed or protocol the service offers. Unofficial: a public page or feed read without an agreement.")
                 ForEach(NetworkDestinations.all) { d in
                     HStack(alignment: .top, spacing: 10) {
-                        Text(d.status.label)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(d.status == .unofficial ? ConsentBox.warm : p.dim)
-                            .frame(width: 74, alignment: .leading)
-                            .fixedSize()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.status.label)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(d.status == .unofficial ? ConsentBox.warm : p.dim)
+                            if d.optIn { Text("Opt-in").font(.system(size: 11)).foregroundStyle(p.faint) }
+                        }
+                        .frame(width: 74, alignment: .leading)
+                        .fixedSize()
                         VStack(alignment: .leading, spacing: 2) {
                             Text(d.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink)
                             GuidedNote(d.hosts + " · " + d.what)
@@ -789,7 +882,8 @@ private struct PrivacyPane: View {
             .padding(.top, 6)
         }
         .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.dim)
-        DisclosureGroup("Changes made to your mailbox (\(model.writeLog.count))") {
+        .settingAnchor("privacy.destinations")
+        DisclosureGroup("Changes made to your mailbox (\(model.writeLog.count))", isExpanded: model.revealBinding("privacy.writeLog")) {
             GuidedCard {
                 GuidedNote("Every archive, pin, read mark and draft, with where and whether it was confirmed. No subjects or senders are kept here.")
                 if model.writeLog.isEmpty {
@@ -817,7 +911,8 @@ private struct PrivacyPane: View {
             .padding(.top, 6)
         }
         .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.dim)
-        DisclosureGroup("Security & prompt-injection log (\(model.securityAudit.count))") {
+        .settingAnchor("privacy.writeLog")
+        DisclosureGroup("Security & prompt-injection log (\(model.securityAudit.count))", isExpanded: model.revealBinding("privacy.securityLog")) {
             GuidedCard {
                 GuidedNote("Content-free record of flagged items, blocked links and blocked hand-overs. No subjects, senders, bodies or URL paths are kept here.")
                 if model.securityAudit.isEmpty {
@@ -855,11 +950,13 @@ private struct PrivacyPane: View {
             .padding(.top, 6)
         }
         .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.dim)
-        DisclosureGroup("Advanced: Config file (counterphase.toml)") {
+        .settingAnchor("privacy.securityLog")
+        DisclosureGroup("Advanced: Config file (counterphase.toml)", isExpanded: model.revealBinding("privacy.config")) {
             ConfigFileSection(tint: tint)
                 .padding(.top, 6)
         }
         .font(.system(size: 13, weight: .semibold)).foregroundStyle(p.dim)
+        .settingAnchor("privacy.config")
         CompanionSettingsSection(tint: tint)   // developer flag only (Companion/CompanionSettingsSection.swift)
         .confirmationDialog("Delete all of Counterphase's data on this Mac?", isPresented: $confirmWipe) {
             Button("Delete everything", role: .destructive) { Task { await model.wipeAllAsync() } }

@@ -50,5 +50,17 @@ extension CounterphaseRuntime {
             return await self.refreshGrokFavourites().message
         }
         social.setGrokFavouritesLayout = { [weak self] layout in await self?.setGrokFavouritesLayout(layout) }
+        // The Refresh X bar and the never-seen line in Feeds (9 December 2026): read from the store, no request.
+        social.loadXStatus = {
+            await Task.detached(priority: .utility) {
+                let status = GrokResearchRunner(store: store, http: http, secrets: KeychainStore.counterphase, file: file).xStatus(now: deps.now())
+                return status.active ? status : nil
+            }.value
+        }
+        social.acknowledgeXQuiet = { handle in
+            GrokResearchRunner(store: store, http: http, secrets: KeychainStore.counterphase, file: file).acknowledgeQuiet(handle)
+        }
+        // Thread & replies in the reader (Social/SocialThreads.swift): public reads on demand, replies only on Send.
+        social.threads = SocialThreadClient(http: URLSessionConnectionHTTP.untrusted, secrets: KeychainStore.counterphase, store: store, now: deps.now)
     }
 }

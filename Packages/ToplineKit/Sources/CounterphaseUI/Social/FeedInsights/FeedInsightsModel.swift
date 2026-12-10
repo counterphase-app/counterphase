@@ -256,9 +256,10 @@ public final class FeedInsightsModel {
 
     // MARK: Items
 
-    /// The items the reader can see. Adverts and items whose source keeps them from AI (Telegram, Grok) are left out.
+    /// The items the reader can see. Adverts, items whose source keeps them from AI (Telegram, Grok) and items with
+    /// automatic summaries switched off are left out.
     public static func digest(_ items: [SocialItem]) -> [FeedDigestItem] {
-        items.filter { !$0.commercial && $0.aiBlocked == nil }.map {
+        items.filter { !$0.commercial && $0.automaticAIAllowed }.map {
             FeedDigestItem(id: $0.id, source: $0.creator, title: $0.title, summary: $0.gist, excerpt: String($0.aiExcerpt.prefix(600)),
                            published: $0.published, kind: $0.kind.label, label: $0.label, host: $0.iconHost ?? "")
         }

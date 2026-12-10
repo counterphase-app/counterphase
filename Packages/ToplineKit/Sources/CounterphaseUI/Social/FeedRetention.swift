@@ -108,9 +108,10 @@ public enum PodcastShelf {
 
 // MARK: - Feeds: categories
 
-/// The Feeds list's filter (All, News, Videos, Podcasts, Social), and the categories Settings → Feeds can hide.
+/// The Feeds list's filter (All, News, Videos, Podcasts, Social, X), and the categories Settings → Feeds can hide.
+/// X (0.1.2) narrows Social to X posts only; it is a filter, never an item's own category.
 public enum FeedCategory: String, CaseIterable, Sendable, Hashable, Identifiable {
-    case all, news, videos, podcasts, social
+    case all, news, videos, podcasts, social, x
     public var id: String { rawValue }
 
     public var title: String {
@@ -120,6 +121,7 @@ public enum FeedCategory: String, CaseIterable, Sendable, Hashable, Identifiable
         case .videos: "Videos"
         case .podcasts: "Podcasts"
         case .social: "Social"
+        case .x: "X"
         }
     }
 
@@ -131,11 +133,21 @@ public enum FeedCategory: String, CaseIterable, Sendable, Hashable, Identifiable
         case .videos: "YouTube and other video feeds"
         case .podcasts: "Podcast episodes"
         case .social: "Posts from X, Mastodon and Bluesky"
+        case .x: "Only posts from X"
         }
     }
 
-    /// The categories an item can be in (not `all`).
+    /// The categories an item can be in (not `all`, not `x`); Settings → Feeds can hide these.
     public static let kinds: [FeedCategory] = [.news, .videos, .podcasts, .social]
+    /// The chips the list may offer after All, in order.
+    public static let filters: [FeedCategory] = kinds + [.x]
+
+    /// A post from X: Favourite people on X via Grok, or a post whose link is on x.com or twitter.com.
+    public static func isX(_ i: SocialItem) -> Bool {
+        if i.x != nil || i.isGrokFavourites { return true }
+        guard of(i) == .social, let host = i.siteHost else { return false }
+        return ["x.com", "twitter.com", "mobile.twitter.com"].contains(host)
+    }
 
     public static func of(_ i: SocialItem) -> FeedCategory {
         switch i.source {
@@ -154,7 +166,13 @@ public enum FeedCategory: String, CaseIterable, Sendable, Hashable, Identifiable
         }
     }
 
-    public func contains(_ i: SocialItem) -> Bool { self == .all || Self.of(i) == self }
+    public func contains(_ i: SocialItem) -> Bool {
+        switch self {
+        case .all: true
+        case .x: Self.isX(i)
+        default: Self.of(i) == self
+        }
+    }
 
     /// "No videos right now."
     public var empty: String {
@@ -164,6 +182,7 @@ public enum FeedCategory: String, CaseIterable, Sendable, Hashable, Identifiable
         case .videos: "No videos right now."
         case .podcasts: "No podcast episodes right now."
         case .social: "No posts right now."
+        case .x: "No posts from X right now."
         }
     }
 }
@@ -174,11 +193,11 @@ public enum FeedCategorySettings {
     public static let hiddenKey = "counterphase.feeds.hiddenCategories"
 
     public static func hidden(_ defaults: UserDefaults) -> Set<FeedCategory> {
-        Set((defaults.stringArray(forKey: hiddenKey) ?? []).compactMap(FeedCategory.init(rawValue:)).filter { $0 != .all })
+        Set((defaults.stringArray(forKey: hiddenKey) ?? []).compactMap(FeedCategory.init(rawValue:)).filter { FeedCategory.kinds.contains($0) })
     }
 
     public static func setHidden(_ hidden: Set<FeedCategory>, _ defaults: UserDefaults) {
-        defaults.set(hidden.filter { $0 != .all }.map(\.rawValue).sorted(), forKey: hiddenKey)
+        defaults.set(hidden.filter { FeedCategory.kinds.contains($0) }.map(\.rawValue).sorted(), forKey: hiddenKey)
     }
 }
 

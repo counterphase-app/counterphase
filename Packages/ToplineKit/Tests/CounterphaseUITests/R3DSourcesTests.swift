@@ -401,6 +401,8 @@ extension ConnectionHTTPResponse {
             OutThereSection.of(FeedSource(id: 1, url: URL(string: url)!, title: "", kind: kind))
         }
         #expect(s("https://fernwood.example.org/feed") == .feeds)
+        #expect(s("https://shows.example.org/garden-hour.xml", kind: .podcast) == .podcasts)
+        #expect(OutThereSection.visible.count == 9 && OutThereSection.visible[1] == .podcasts)
         #expect(s("https://social.example/@ada.rss", kind: .post) == .mastodon)
         #expect(s("https://bsky.app/profile/ada.bsky.social/rss", kind: .post) == .bluesky)
         #expect(s("https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv", kind: .video) == .youtube)

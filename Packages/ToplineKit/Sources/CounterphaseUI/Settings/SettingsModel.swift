@@ -1,4 +1,4 @@
-// Settings (⌘,): ten sidebar panes (SettingsPane.sidebarPanes), nothing in them required after onboarding. Preferences save as they change; the model
+// Settings (⌘,): eleven sidebar panes (SettingsPane.sidebarPanes), nothing in them required after onboarding. Preferences save as they change; the model
 // choices save on "Save" because a cloud choice needs its consent box first. Everything outside the store goes through
 // `SettingsServices`, so the tests run the panes' logic on fakes.
 
@@ -14,15 +14,16 @@ import CounterphaseConfig
 import ToplineSecrets
 
 public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
-    case general, accounts, models, usage, mail, brief, upcoming, appearance, reading, agents, social, knowledge, tasks, you, taught, privacy, storage
+    case general, accounts, models, usage, mail, brief, upcoming, appearance, reading, agents, social, favourites, knowledge, tasks, you, taught, privacy, storage
     public var id: String { rawValue }
 
-    /// Panes shown in the Settings sidebar (consolidated from 15 to 10 on 7 December 2026).
+    /// Panes shown in the Settings sidebar (consolidated from 15 to 10 on 7 December 2026; Favourites added after
+    /// Feeds & Podcasts on 9 December 2026, so Favourite people can be found).
     /// Deep-link cases (`.reading`, `.tasks`, `.knowledge`, `.usage`, `.upcoming`, `.you`, `.storage`)
     /// stay in the enum and route cleanly to their host pane via `sidebarPane`.
     public static let sidebarPanes: [SettingsPane] = [
         .general, .appearance, .accounts, .models, .brief,
-        .mail, .social, .agents, .taught, .privacy
+        .mail, .social, .favourites, .agents, .taught, .privacy
     ]
 
     /// The visible sidebar pane that hosts this case.
@@ -51,6 +52,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .reading: "Reading"
         case .agents: "Agents"
         case .social: "Feeds & Podcasts"
+        case .favourites: "Favourites"
         case .knowledge: "Notes & export"
         case .tasks: "Task apps"
         case .you: "You"
@@ -60,46 +62,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Keywords matched by the Settings sidebar filter field (in addition to `title`).
-    public var searchKeywords: [String] {
-        switch sidebarPane {
-        case .general:
-            ["updates", "sparkle", "version", "about", "report", "problem", "reading", "links", "browser", "safari", "youtube"]
-        case .appearance:
-            ["theme", "dark", "light", "system", "style", "accent", "colour", "color", "density", "text", "size", "font", "scale", "sidebar", "order", "side panel", "bonsai", "focus", "timer", "sound"]
-        case .accounts:
-            ["mail", "email", "icloud", "gmail", "outlook", "hotmail", "imap", "folders", "password", "oauth", "tasks", "task apps", "todoist", "things", "notes", "export", "obsidian", "markdown", "vault", "highlights", "knowledge", "hand-over", "summary prompt"]
-        case .models:
-            ["ai", "models", "usage", "tokens", "cost", "spend", "price", "csv", "sorting", "gliner", "assistant", "claude", "anthropic", "openai", "gpt", "gemini", "ollama", "lm studio", "local", "on-device", "apple intelligence", "mlx", "backup", "fallback", "compare", "api key", "voice", "dictation", "dictate", "microphone", "speech", "whisper", "parakeet", "filler"]
-        case .brief:
-            ["brief", "agenda", "calendar", "today", "greeting", "weather", "open-meteo", "travel", "leave by", "world clocks", "side panel", "quick add", "holidays", "regions", "reminders", "upcoming", "events"]
-        case .mail:
-            ["mail", "email", "inbox", "triage", "mark read", "remote images", "pictures", "greeting", "closing", "signature", "reply", "instructions", "compose", "font", "undo send", "checkmark", "archive", "delete", "languages", "translate", "drafts", "folders", "retention"]
-        case .social:
-            ["feeds", "podcasts", "podcast", "rss", "atom", "opml", "mastodon", "bluesky", "youtube", "topics", "grok", "x", "twitter", "hacker news", "telegram", "newsletters", "mutes", "sites", "allowed", "videos", "episodes", "playback", "speed"]
-        case .agents:
-            ["agents", "claude code", "codex", "t3 code", "muse", "hermes", "hooks", "skill", "email agent", "push", "connect", "handover"]
-        case .taught:
-            ["learning", "learnt", "learned", "taught", "rules", "feedback", "noticed", "you", "profile", "name", "about", "interests", "favourite", "favorite", "people", "writers", "writing", "style", "known", "knows", "thumbs"]
-        case .privacy:
-            ["privacy", "storage", "local", "data", "cache", "caches", "clear", "delete", "reset", "wipe", "export", "json", "network", "destinations", "connections", "write log", "audit", "security"]
-        default:
-            []
-        }
-    }
-
-    /// Whether this pane matches a sidebar filter query (empty matches everything; every word must match title or a keyword).
-    public func matches(_ query: String) -> Bool {
-        let tokens = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
-        guard !tokens.isEmpty else { return true }
-        let keywords = searchKeywords
-        return tokens.allSatisfy { token in
-            title.localizedCaseInsensitiveContains(token)
-                || keywords.contains { $0.localizedCaseInsensitiveContains(token) }
-        }
-    }
+    // Search: `matches(_:)` and the per-setting index are in Settings/SettingsIndex.swift.
 
     var symbol: String {
         switch self {
@@ -114,6 +77,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .reading: "book"
         case .agents: "sparkles"
         case .social: "globe"
+        case .favourites: "star"
         case .knowledge: "books.vertical"
         case .tasks: "checklist"
         case .you: "heart"
@@ -136,6 +100,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .reading: p.world
         case .agents: p.agents
         case .social: p.world
+        case .favourites: ChipHue.amber.color(p)
         case .knowledge: p.voice
         case .tasks: p.today
         case .you: p.world
@@ -213,10 +178,14 @@ public struct SettingsServices {
     }
     /// Task apps: Todoist and Things (token, Test, what the Brief shows). Nil shows a short note instead.
     public var taskApps: TaskAppsModel? = nil
+    /// Readwise Reader for the Reading list (token, Test & Connect, sync). Nil hides the card.
+    public var readwise: ReadwiseSync? = nil
     /// Quick add in Upcoming: Settings → Upcoming (default calendar, list or task app, rough times). Nil: a short note.
     public var quickAdd: QuickAddModel? = nil
     /// R3-D: one-off lookups in Settings → Out there (a website's feed, a YouTube @handle, who an account follows).
-    public var sourcesHTTP: any ConnectionHTTP = URLSessionConnectionHTTP()
+    /// Addresses come from the reader, so redirects stay on public hosts (never this Mac or the LAN) and a body is capped;
+    /// the cap is above the 2 MB used for posts because a podcast's feed, added by address here, often runs to megabytes.
+    public var sourcesHTTP: any ConnectionHTTP = URLSessionConnectionHTTP(maxBytes: 16 * 1024 * 1024, redirects: .publicHosts)
     /// Settings → General → About → Report a Problem…: a new report sheet. Nil in tests and previews (no link).
     public var reportProblem: @MainActor () -> ReportProblemModel? = { nil }
     /// Grok research's Run now (Settings → Out there → Grok research). Tests pass a fake.
@@ -269,6 +238,10 @@ public final class SettingsModel {
     public var pane: SettingsPane = .accounts {
         didSet { if pane != oldValue { notice = nil; paneChanged?(pane) } }
     }
+    /// Settings search's jump target: the row to scroll to and tint, with a fresh token each time (SettingsIndex.swift).
+    public internal(set) var focus: SettingsFocus?
+    /// Closed groups ("models.compare", "privacy.config") opened, by the reader or by a jump to a row inside them.
+    public var revealed: Set<String> = []
     /// Told the pane the reader moved to (set by the Settings scene).
     @ObservationIgnored public var paneChanged: (@MainActor (SettingsPane) -> Void)?
     /// Where Feeds' hidden categories are remembered (the same defaults the Feeds list reads). Tests pass their own.
@@ -289,6 +262,9 @@ public final class SettingsModel {
     /// accounts (off the main actor when the window opens), and dots computed before it said "Not synced yet" for every
     /// account until the window was reopened (6 December 2026).
     private var syncRuns: [SyncRun] = [] { didSet { refreshConnections() } }
+    /// When a re-sign-in or new password last succeeded, by account id. The login test just passed, so the card says
+    /// Connected from then until a sync run newer than it arrives; the older failed run no longer flips it back.
+    @ObservationIgnored private var optimisticConnectedAt: [String: Timestamp] = [:]
     private var unavailableGmailAllMail: Set<String> = []
 
     func gmailAllMailNote(_ account: MailAccount) -> String? {
@@ -410,6 +386,8 @@ public final class SettingsModel {
     public var feedDraft = "" { didSet { if feedDraft != oldValue { feedConsentTicked = false; podcastFinder.update(feedDraft) } } }
     /// A show's name or a podcast app's link in the Add field: found in Apple's podcast directory (Podcast/PodcastFinder.swift).
     public let podcastFinder = PodcastFinder()
+    /// Import podcasts… (Podcast/PodcastImportSheet.swift), open as a sheet over Settings → Feeds & Podcasts.
+    public var podcastImport: PodcastImportModel?
     public var feedConsentTicked = false
     // R3-B (SettingsR3B.swift)
     public internal(set) var feedMutes = FeedMutes()
@@ -673,6 +651,127 @@ public final class SettingsModel {
         addAccount(account.keepingFolders(onServer: result.serverFolders))
     }
 
+    /// Account currently retrying sync or re-authenticating (shown as a spinner on its card).
+    public var reconnectingAccountID: String?
+    /// Per-account inline feedback after a retry, re-sign-in or password update.
+    public var accountFeedback: [String: (text: String, failed: Bool)] = [:]
+
+    /// Re-reads recent sync runs from SQLite and updates each account's connection badge.
+    public func reloadConnections() {
+        syncRuns = (try? store.syncRuns(limit: 300)) ?? []
+    }
+
+    /// Trigger an immediate mail sync retry for an existing account.
+    public func retryAccountSync(_ id: String) {
+        guard let account = accounts.first(where: { $0.id == id }) else { return }
+        let started = Timestamp(Date().timeIntervalSince1970)
+        let retrying = "Retrying sync for \(account.username)…"
+        accountFeedback[id] = (retrying, false)
+        services.sourcesChanged(.mail())
+        Task { [weak self] in
+            for delay in [Duration.seconds(4), .seconds(6), .seconds(10)] {
+                try? await Task.sleep(for: delay)
+                guard let self else { return }
+                // Another action (a re-sign-in, a password) took over the line: leave it.
+                guard self.accountFeedback[id]?.text == retrying else { return }
+                self.reloadConnections()
+                switch self.connections[id] {
+                case .connected?:
+                    self.accountFeedback[id] = nil
+                    return
+                case .failed(let lastSync)? where lastSync >= started:
+                    self.accountFeedback[id] = ("Sync still failed.", true)
+                    return
+                default: continue
+                }
+            }
+            // No answer yet: never leave "Retrying sync…" up for good; the dot shows how the next sync goes.
+            if self?.accountFeedback[id]?.text == retrying { self?.accountFeedback[id] = nil }
+        }
+    }
+
+    /// Re-run Microsoft OAuth sign-in for an existing Outlook account, then trigger a fresh sync.
+    public func resignInOutlook(_ id: String) async {
+        guard let account = accounts.first(where: { $0.id == id }), account.provider == .outlook else { return }
+        guard reconnectingAccountID == nil else { return }
+        guard let signIn = services.signInOutlook else {
+            accountFeedback[id] = ("Outlook sign-in is not available here.", true)
+            return
+        }
+        reconnectingAccountID = id
+        accountFeedback[id] = nil
+        defer { reconnectingAccountID = nil }
+        let result: ConnectionTestResult
+        do { result = try await signIn(account) } catch is CancellationError {
+            accountFeedback[id] = ("Microsoft sign-in was cancelled.", true)
+            return
+        } catch {
+            let msg = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            accountFeedback[id] = (msg.isEmpty ? "Microsoft sign-in did not finish." : msg, true)
+            return
+        }
+        guard result.ok else {
+            accountFeedback[id] = (result.error ?? "The sign-in did not work.", true)
+            return
+        }
+        serverFolders[account.id] = result.serverFolders
+        result.remember(account: account.id, in: store)
+        do {
+            try services.saveAccount(account.keepingFolders(onServer: result.serverFolders), "")
+            accounts = (try? MailAccounts.load(from: store)) ?? accounts
+            // The IMAP test just succeeded with the new token: flip the badge to Connected immediately
+            // rather than waiting for the stale sync_run table to refresh.
+            optimisticConnectedAt[account.id] = Timestamp(Date().timeIntervalSince1970)
+            refreshConnections()
+            accountFeedback[id] = ("Signed in again. Syncing now…", false)
+            services.sourcesChanged(.mail())
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard let self else { return }
+                self.reloadConnections()
+                if case .connected = self.connections[id] { self.accountFeedback[id] = nil }
+            }
+        } catch {
+            accountFeedback[id] = ("Could not save the updated account.", true)
+        }
+    }
+
+    /// Test and save a new app password for an existing IMAP/Gmail account, then trigger a fresh sync.
+    @discardableResult
+    public func updateAccountPassword(_ id: String, password: String) async -> Bool {
+        guard let account = accounts.first(where: { $0.id == id }) else { return false }
+        let clean = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, reconnectingAccountID == nil else { return false }
+        reconnectingAccountID = id
+        accountFeedback[id] = nil
+        defer { reconnectingAccountID = nil }
+        let result = await services.connection.test(account, password: clean)
+        guard result.ok else {
+            accountFeedback[id] = (result.error ?? "That password did not work.", true)
+            return false
+        }
+        serverFolders[account.id] = result.serverFolders
+        result.remember(account: account.id, in: store)
+        do {
+            try services.saveAccount(account.keepingFolders(onServer: result.serverFolders), clean)
+            accounts = (try? MailAccounts.load(from: store)) ?? accounts
+            optimisticConnectedAt[account.id] = Timestamp(Date().timeIntervalSince1970)
+            refreshConnections()
+            accountFeedback[id] = ("Password updated. Syncing now…", false)
+            services.sourcesChanged(.mail())
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard let self else { return }
+                self.reloadConnections()
+                if case .connected = self.connections[id] { self.accountFeedback[id] = nil }
+            }
+            return true
+        } catch {
+            accountFeedback[id] = ("Could not save the password in the Keychain.", true)
+            return false
+        }
+    }
+
     /// The client id last used for Outlook, so a second account needs no retyping. counterphase.toml wins.
     static let outlookClientIDKey = "mail.outlook.clientID"
     public var suggestedOutlookClientID: String {
@@ -762,8 +861,22 @@ public final class SettingsModel {
 
     private func refreshConnections() {
         connections = Dictionary(uniqueKeysWithValues: accounts.map { a in
-            (a.id, AccountConnection.of(a, runs: syncRuns, hasLogin: services.storedPassword(a) != nil))
+            (a.id, connection(of: a))
         })
+    }
+
+    /// The account's dot: the newest sync run decides, except just after a re-sign-in or new password, which shows
+    /// Connected until a sync run at or after it arrives (then that run decides and the optimistic time is dropped).
+    private func connection(of a: MailAccount) -> AccountConnection {
+        if let at = optimisticConnectedAt[a.id] {
+            let newest = syncRuns.lazy.filter { $0.account == a.id }.map(\.ts).max()
+            if let newest, newest >= at {
+                optimisticConnectedAt[a.id] = nil
+            } else {
+                return .connected(lastSync: at)
+            }
+        }
+        return AccountConnection.of(a, runs: syncRuns, hasLogin: services.storedPassword(a) != nil)
     }
 
     /// Reads the server's folder names with the saved password (read-only login, LIST).
@@ -1041,7 +1154,15 @@ public final class SettingsModel {
     public var privacyLines: [PrivacyLine] {
         PrivacyReport.lines(accounts: accounts, classifier: savedClassifier, summaries: savedSummary, brief: brief,
                             glinerInstalled: glinerInstalled, travel: TravelSettings.resolve(brief, file: services.config()),
-                            fallback: savedFallback) + outThereLines
+                            fallback: savedFallback) + outThereLines + readwiseLines
+    }
+
+    /// Readwise Reader, when connected and switched on (Settings → Accounts).
+    var readwiseLines: [PrivacyLine] {
+        guard services.readwise?.isActive == true else { return [] }
+        return [PrivacyLine(title: "Reading list · Readwise Reader",
+                            detail: "Reads Reader's Later from readwise.io, and sends the address and title of pages you save, and Done, with your token.",
+                            kind: .leaves)]
     }
 
     public func exportData() throws -> Data { try DataExport.json(store, now: services.now()) }

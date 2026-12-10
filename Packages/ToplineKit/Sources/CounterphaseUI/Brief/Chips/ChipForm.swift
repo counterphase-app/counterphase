@@ -38,6 +38,8 @@ struct ChipForm: View {
     @State private var ticked = false
     @State private var key = ""
     @State private var cityQuery = ""
+    @State private var stockQuery = ""
+    @State private var stockRemoteHits: [StockLookup.Hit] = []
     @State private var day = Date()
     @State private var atTime = false
     @State private var clock = Date()
@@ -48,6 +50,7 @@ struct ChipForm: View {
         let start = editing ?? ChipForm.starter(kind)
         _draft = State(initialValue: start)
         _cityQuery = State(initialValue: start.zone.map(WorldClockText.city) ?? "")
+        _stockQuery = State(initialValue: start.symbol ?? "")
         let cal = Calendar.current
         _day = State(initialValue: start.date.flatMap { BriefChipDates.moment(date: $0, time: nil, calendar: cal) } ?? Date())
         _atTime = State(initialValue: start.time != nil)
@@ -129,6 +132,53 @@ struct ChipForm: View {
 
     @ViewBuilder func field(_ f: BriefChipField) -> some View {
         switch f {
+        case .symbol:
+            VStack(alignment: .leading, spacing: 4) {
+                GuidedField(label: f.title, placeholder: f.placeholder, text: $stockQuery)
+                    .help(f.help)
+                    .onChange(of: stockQuery) { _, q in
+                        if let exact = StockLookup.exact(q) {
+                            draft.symbol = exact.symbol
+                        } else {
+                            draft.set(.symbol, q)
+                        }
+                    }
+                    .task(id: stockQuery) {
+                        let q = stockQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard q.count >= 2, (context.consented.contains(BriefChipHosts.stock) || ticked) else {
+                            stockRemoteHits = []
+                            return
+                        }
+                        try? await Task.sleep(for: .milliseconds(250))
+                        guard !Task.isCancelled else { return }
+                        stockRemoteHits = await StockSearch.search(q, limit: 5)
+                    }
+                let localHits = StockLookup.search(stockQuery, limit: 5)
+                let seen = Set(localHits.map(\.symbol))
+                let merged = Array((localHits + stockRemoteHits.filter { !seen.contains($0.symbol) }).prefix(5))
+                if !merged.isEmpty && !(merged.count == 1 && merged[0].symbol.caseInsensitiveCompare(stockQuery.trimmingCharacters(in: .whitespaces)) == .orderedSame) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(merged) { h in
+                            Button {
+                                draft.symbol = h.symbol
+                                stockQuery = h.symbol
+                                stockRemoteHits = []
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(h.symbol).font(.system(size: 12, weight: .semibold, design: .monospaced)).foregroundStyle(p.ink)
+                                    Text(h.name).font(.system(size: 12)).foregroundStyle(p.text).lineLimit(1)
+                                    Spacer()
+                                    if !h.exchange.isEmpty {
+                                        Text(h.exchange).font(.system(size: 10.5)).foregroundStyle(p.faint)
+                                    }
+                                }
+                                .padding(.vertical, 3.5).padding(.horizontal, 6).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
         case .zone:
             VStack(alignment: .leading, spacing: 4) {
                 GuidedField(label: "City", placeholder: "New York, Tokyo, Geneva…", text: $cityQuery)

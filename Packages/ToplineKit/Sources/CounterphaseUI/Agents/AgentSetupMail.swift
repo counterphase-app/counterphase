@@ -51,10 +51,11 @@ public enum AgentSetupMail {
 extension AgentSetupMail {
     /// The instructions for a pairing: the signed request, or the short one for an agent trusted by its address. The
     /// plus-address rule is added for the account it is listed on (Folders & use), else the account its updates go to.
-    public static func text(for p: EmailPairing, accounts: [MailAccount], hermes: Bool, from fallback: String? = nil) -> String {
+    public static func text(for p: EmailPairing, accounts: [MailAccount], hermes: Bool, from fallback: String? = nil,
+                            canReadMail: Bool = true) -> String {
         let own = correspondence(agentID: p.agent, account: p.account, accounts: accounts)
         return p.trust == .sender
-            ? AgentMailSetup.senderRequest(name: p.name, address: p.address, from: p.senders.first, correspondence: own)
+            ? AgentMailSetup.senderRequest(name: p.name, address: p.address, from: p.senders.first, correspondence: own, canReadMail: canReadMail)
             : AgentMailSetup.request(name: p.name, address: p.address, hermes: hermes, from: p.senders.first ?? fallback, correspondence: own)
     }
 

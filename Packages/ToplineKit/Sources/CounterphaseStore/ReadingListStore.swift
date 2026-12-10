@@ -39,18 +39,21 @@ public struct SavedItem: Sendable, Hashable, Identifiable {
     public var episode: EpisodeMedia?
     /// Play next: when it was put at the top of Listen later (the queue); nil in the usual order.
     public var playNext: Date?
+    /// The Readwise Reader document this row is linked to: pulled from Reader, or sent there on save.
+    public var readwiseID: String?
 
     public init(id: Int64 = 0, ref: String, kind: SavedKind, title: String, source: String = "", url: URL? = nil, mailID: Int64? = nil,
                 feedID: Int64? = nil, feedItemID: Int64? = nil, image: URL? = nil, text: String = "", published: Date? = nil,
                 saved: Date, opened: Date? = nil, gist: String = "", minutes: Int? = nil, priority: Double = 0, favourite: Bool = false,
                 lift: Int = 0, tier: SavedTier? = nil, tierWhy: String = "", letGo: String? = nil, status: SavedStatus = .saved,
-                statusAt: Date? = nil, episode: EpisodeMedia? = nil, playNext: Date? = nil) {
+                statusAt: Date? = nil, episode: EpisodeMedia? = nil, playNext: Date? = nil, readwiseID: String? = nil) {
         self.id = id; self.ref = ref; self.kind = kind; self.title = title; self.source = source; self.url = url; self.mailID = mailID
         self.feedID = feedID; self.feedItemID = feedItemID; self.image = image; self.text = text; self.published = published
         self.saved = saved; self.opened = opened; self.gist = gist; self.minutes = minutes; self.priority = priority
         self.favourite = favourite; self.lift = lift; self.tier = tier; self.tierWhy = tierWhy; self.letGo = letGo
         self.status = status; self.statusAt = statusAt; self.episode = episode
         self.playNext = playNext
+        self.readwiseID = readwiseID
     }
 
     public var facts: SavedFacts {
@@ -212,6 +215,7 @@ extension CounterphaseStore {
                          minutes: r["minutes"], priority: r["priority"] ?? 0, favourite: r["favourite"] ?? false, lift: r["lift"] ?? 0,
                          tier: (r["tier"] as String?).flatMap(SavedTier.init(rawValue:)), tierWhy: r["tier_why"] ?? "",
                          letGo: r["let_go"], status: SavedStatus(rawValue: r["status"] ?? "") ?? .saved, statusAt: date(r["status_at"]),
-                         episode: EpisodeMedia.decode(r["episode"]), playNext: date(r["play_next"]))
+                         episode: EpisodeMedia.decode(r["episode"]), playNext: date(r["play_next"]),
+                         readwiseID: r.hasColumn("readwise_id") ? r["readwise_id"] : nil)
     }
 }

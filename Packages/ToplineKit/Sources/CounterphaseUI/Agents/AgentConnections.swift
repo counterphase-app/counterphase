@@ -25,7 +25,7 @@ import CounterphaseMail
 
 /// The agents Counterphase knows by name. Offered first in "Add an agent…" when found on this Mac.
 public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
-    case claudeCode = "claude_code", codex, t3Code = "t3_code", hermes
+    case claudeCode = "claude_code", codex, t3Code = "t3_code", hermes, antigravity
 
     public var id: String { rawValue }
 
@@ -35,6 +35,7 @@ public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, 
         case .codex: "Codex"
         case .t3Code: "T3 Code"
         case .hermes: "Hermes"
+        case .antigravity: "Antigravity CLI"
         }
     }
 
@@ -44,6 +45,7 @@ public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, 
         case .codex: "chevron.left.forwardslash.chevron.right"
         case .t3Code: "rectangle.split.3x1"
         case .hermes: "paperplane"
+        case .antigravity: "arrow.up.and.down.and.sparkles"
         }
     }
 
@@ -54,6 +56,8 @@ public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, 
         case .codex: ".codex"
         case .t3Code: ".t3/userdata"
         case .hermes: ".hermes"
+        // Its own state folder, so Gemini CLI's ~/.gemini alone never counts; "Set up for me" asks for ~/.gemini.
+        case .antigravity: ".gemini/antigravity-cli"
         }
     }
 
@@ -63,7 +67,7 @@ public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, 
         case .claudeCode: .claudeCode
         case .codex: .codex
         case .t3Code: .t3Code
-        case .hermes: nil
+        case .hermes, .antigravity: nil
         }
     }
 
@@ -73,7 +77,7 @@ public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, 
         case .claudeCode: .claudeCode
         case .codex: .codex
         case .t3Code: .t3Code
-        case .hermes: nil
+        case .hermes, .antigravity: nil
         }
     }
 
@@ -85,7 +89,7 @@ public enum KnownAgent: String, Sendable, Hashable, CaseIterable, Identifiable, 
         switch self {
         case .claudeCode: .claudeCode
         case .codex: .codex
-        case .t3Code, .hermes: nil
+        case .t3Code, .hermes, .antigravity: nil
         }
     }
 

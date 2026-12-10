@@ -12,6 +12,8 @@ import CounterphaseMail
 @MainActor @Observable
 final class ItemEditSession {
     enum Mode: Equatable { case view, edit, confirmDelete }
+    /// Whether a row menu offers Delete, and whether it is an invite's Remove.
+    struct DeleteOffer: Equatable { var guest: Bool }
 
     /// The popover this session is following (`ItemDetailSubject.key`).
     private(set) var key: String?
@@ -90,6 +92,15 @@ final class ItemEditSession {
     var guest: Bool { event?.invite.isGuest ?? false }
     var organiser: String { if case .guest(let o) = event?.invite { o } else { "" } }
     var title: String { event?.values.title ?? reminder?.values.title ?? "" }
+
+    /// The row menus' "Delete from Calendar…" / "Delete from Reminders…" for the item with `key`, decided before the
+    /// item is read: nil with no writer, or once this item was read and its calendar or list cannot be changed.
+    /// `guest` names it "Remove from Calendar…" once it is known to be an invite.
+    func deleteOffer(key k: String) -> DeleteOffer? {
+        guard editor != nil else { return nil }
+        guard key == k, event != nil || reminder != nil else { return DeleteOffer(guest: false) }
+        return canDelete ? DeleteOffer(guest: guest) : nil
+    }
 
     /// "Delete 'Dentist'?", or for an invite "Remove 'Dentist' from your calendar?".
     var confirmLine: String {

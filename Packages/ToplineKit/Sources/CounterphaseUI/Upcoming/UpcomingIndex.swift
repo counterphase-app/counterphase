@@ -15,6 +15,8 @@ public enum UpcomingKind: String, Sendable, Hashable, CaseIterable {
     case reminder
     /// A parcel with an expected date (Tracking).
     case parcel
+    /// Track (W): a mail's check-in day ("Check: Acme Repairs"), or an action tracker without its reminder on the list.
+    case followUp
 }
 
 /// One thing on a day.
@@ -35,6 +37,8 @@ public struct UpcomingItem: Identifiable, Sendable, Hashable {
     public var event: BriefEvent?
     public var reminder: ReminderItem?
     public var parcel: Tracker?
+    /// Track (W): the tracker this row stands for.
+    public var followUp: MailFollowUp?
     /// When a reminder was ticked off (Show completed): it is struck through and never counted. Nil while open.
     public var completedAt: Timestamp?
     /// An event today that has already ended (Show completed): dimmed, never struck through, never counted.
@@ -42,10 +46,10 @@ public struct UpcomingItem: Identifiable, Sendable, Hashable {
 
     public init(id: String, kind: UpcomingKind, title: String, start: Timestamp? = nil, end: Timestamp? = nil, detail: String = "",
                 color: String = "", overdue: Bool = false, event: BriefEvent? = nil, reminder: ReminderItem? = nil, parcel: Tracker? = nil,
-                completedAt: Timestamp? = nil, ended: Bool = false) {
+                completedAt: Timestamp? = nil, ended: Bool = false, followUp: MailFollowUp? = nil) {
         self.id = id; self.kind = kind; self.title = title; self.start = start; self.end = end; self.detail = detail
         self.color = color; self.overdue = overdue; self.event = event; self.reminder = reminder; self.parcel = parcel
-        self.completedAt = completedAt; self.ended = ended
+        self.completedAt = completedAt; self.ended = ended; self.followUp = followUp
     }
 
     public var isTimed: Bool { start != nil }
@@ -164,7 +168,8 @@ public enum UpcomingBuckets {
     /// they were completed when they had no date; one due on an earlier day and ticked off today stays under "Still
     /// due"; anything else in the past is only in the Completed section. `showEnded` keeps today's ended events, dimmed.
     public static func build(events: [EventRecord], reminders: [ReminderItem], parcels: [Tracker], now: Date, days: Int,
-                             calendar base: Calendar, completed: [CompletedReminder] = [], showEnded: Bool = false) -> UpcomingIndex {
+                             calendar base: Calendar, completed: [CompletedReminder] = [], showEnded: Bool = false,
+                             followUps: [MailFollowUp] = []) -> UpcomingIndex {
         let cal = calendar(base)
         let today = cal.startOfDay(for: now)
         let n = max(0, days)
@@ -251,6 +256,25 @@ public enum UpcomingBuckets {
             }
         }
 
+        // Track (W): a tracker sits in the any-time tray on its check-in day; a missed one is still due. An action
+        // tracker whose reminder is on the list already shows as that reminder. Left out of clashes and day counts.
+        let listed = Set(reminders.map(\.id))
+        for f in followUps where f.isOpen {
+            if f.mode == .action, let rid = f.reminderID, listed.contains(rid) { continue }
+            let d = locate.offset(Date(timeIntervalSince1970: TimeInterval(f.dueAt)))
+            let title = f.mode == .waitingForReply
+                ? "Check: \(f.who)" + (f.subject.isEmpty ? "" : ", " + f.subject)
+                : (f.note.isEmpty ? f.subject : f.note)
+            var item = UpcomingItem(id: "f:\(f.id)", kind: .followUp, title: title,
+                                    detail: f.mode == .waitingForReply ? "Waiting on a reply" : "From a mail", followUp: f)
+            if d < 0 {
+                item.overdue = true
+                stillDue.append(item)
+            } else if d < n {
+                out[d].anyTime.append(item)
+            }
+        }
+
         for i in out.indices {
             out[i].timed.sort { a, b in
                 let sa = a.start ?? 0, sb = b.start ?? 0
@@ -275,7 +299,8 @@ public enum UpcomingBuckets {
         case .allDay: 0
         case .reminder: 1
         case .parcel: 2
-        case .event: 3
+        case .followUp: 3
+        case .event: 4
         }
     }
 
@@ -365,6 +390,8 @@ public struct UpcomingSpan: Sendable, Hashable {
                     if reminder == nil { reminder = (day.offset, it) }
                 case .parcel:
                     s.parcels += 1
+                case .followUp:
+                    break
                 }
             }
         }

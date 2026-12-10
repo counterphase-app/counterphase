@@ -333,6 +333,7 @@ extension KnownAgent {
         case .claudeCode: AgentProfile.claudeCode.rawValue
         case .codex: AgentProfile.codex.rawValue
         case .hermes: AgentProfile.hermes.rawValue
+        case .antigravity: AgentProfile.antigravity.rawValue
         case .t3Code: nil
         }
     }

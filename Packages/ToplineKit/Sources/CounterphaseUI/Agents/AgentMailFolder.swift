@@ -76,7 +76,7 @@ struct AgentMailFolderSetting: View {
                 Text("Delete agent emails after \(AgentMailbox.keepDays) days").font(.system(size: 13)).foregroundStyle(p.text)
                 InfoHover(text: "Off by default. When on, agent emails older than \(AgentMailbox.keepDays) days in the \(AgentMailbox.name) folder go to Trash. Only agent mail, only in that folder; not on Gmail, whose agent label stays as it is.")
                 Spacer(minLength: 8)
-                GuidedSwitch(tint: tint, on: Binding(get: { deletes }, set: { set($0) }))
+                GuidedSwitch("Delete agent emails after \(AgentMailbox.keepDays) days", on: Binding(get: { deletes }, set: { set($0) }))
             }
             if let problem { Text(problem).font(.system(size: 12)).foregroundStyle(p.overdue) }
         }

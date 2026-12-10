@@ -22,14 +22,72 @@ enum AgeText {
     }
 }
 
-/// The Agents page: the agents' list beside the selected agent (Mail's split, divider and keys); one column below
-/// `AgentsPageLayout.splitFloor` with ‹ Agents (AgentsPage.swift; views in AgentListViews, AgentDetailViews,
-/// AgentAnswerViews and AgentEarlierViews).
+/// The Agents page: Feed-based coding sessions (left), intelligent CLI view (center), and collapsible/resizable
+/// Personal Agents companion rail (right) with 3 responsive breakpoints (wide >= 1100, medium 820..<1100, compact < 820).
 public struct AgentsTab: View {
     @Environment(\.apPalette) private var p
     @Environment(\.apStaticRendering) private var staticRendering
     @Bindable var model: AgentsModel
     var widths: PanelWidths
+
+    @State private var breakpoint: Breakpoint = .wide
+    @State private var clampedContent: CGFloat = 1100
+    @State private var liveWidth = LiveWidthRef()
+    @State private var liveTotalWidth = LiveWidthRef()
+
+    // Feed state
+    @State private var selectedItemID: String?
+    @State private var searchText = ""
+    @State private var selectedTopic: String?
+    @State private var selectedAgentKey: String?
+    @State private var showStale = false
+    @State private var composingAgent: AgentListRow?
+    @State private var compactShowingDetail = false
+    @State private var knownRunIDs: Set<UUID> = []
+    @State private var pinnedIDs: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "agents.feed.pinnedIDs") ?? [])
+    @State private var pendingArchiveConfirm: AgentFeedItem?
+    @State private var lastArchivedCLI: (runIDs: [UUID], cardID: String, title: String, archivedTwins: Int)?
+    @State private var lastArchivedT3Thread: String?
+    @State private var archivedUndoToken = 0
+
+    // Personal rail state
+    @State private var selectedPersonalKey: String?
+    @AppStorage("agents.personalRail.collapsed") private var railCollapsed = false
+    @AppStorage("agents.personalRail.width") private var railWidth: Double = 300
+    @State private var mediumOverlayOpen = false
+    @State private var compactPersonalSheet = false
+
+    private enum Breakpoint: Equatable { case wide, medium, compact }
+
+    private static func breakpoint(for width: CGFloat) -> Breakpoint {
+        if width >= 1100 { return .wide }
+        if width >= 820 { return .medium }
+        return .compact
+    }
+
+    /// The width the docked Personal rail takes at `total`: expanded (clamped) or the 46 pt strip in wide, the strip in
+    /// medium, none in compact. When there are no personal agents yet, the rail stays collapsed to the slim strip until expanded.
+    static func railFootprint(total: CGFloat, hasPersonal: Bool, collapsed: Bool, railWidth: CGFloat) -> CGFloat {
+        guard total >= 820 else { return 0 }
+        let effectiveCollapsed = hasPersonal ? collapsed : true
+        if total < 1100 || effectiveCollapsed { return PersonalAgentsRail.collapsedWidth }
+        return min(PersonalAgentsRail.maxWidth, max(PersonalAgentsRail.minWidth, railWidth))
+    }
+
+    private var hasPersonal: Bool { model.agentRows.contains { $0.family == .personal } }
+
+    private func splitWidth(total: CGFloat) -> CGFloat {
+        max(0, total - Self.railFootprint(total: total, hasPersonal: hasPersonal, collapsed: railCollapsed, railWidth: CGFloat(railWidth)))
+    }
+
+    /// Re-clamps the list │ detail split after the window or the rail changed size.
+    private func updateSplitWidth(total: CGFloat, force: Bool = false) {
+        let content = splitWidth(total: total)
+        liveWidth.width = content
+        let currentList = SplitLayout.listWidth(.agentList, stored: widths[.agentList], content: clampedContent)
+        let nextList = SplitLayout.listWidth(.agentList, stored: widths[.agentList], content: content)
+        if force || abs(nextList - currentList) >= 1 { clampedContent = content }
+    }
 
     public init(model: AgentsModel, widths: PanelWidths? = nil) {
         self.model = model
@@ -37,34 +95,452 @@ public struct AgentsTab: View {
     }
 
     public var body: some View {
-        GeometryReader { geo in
-            let width = geo.size.width
-            let single = AgentsPageLayout.mode(content: width) == .single
-            Group {
-                if !single {
-                    ListDetailSplit(widths: widths, panel: .agentList, content: width) {
-                        AgentListColumn(model: model)
-                    } detail: {
-                        AgentDetailPane(model: model, single: false)
-                    }
-                } else if model.page.showingDetail {
-                    AgentDetailPane(model: model, single: true)
-                } else {
-                    AgentListColumn(model: model)
+        let snapshot = AgentFeedBuilder.build(
+            model: model,
+            search: searchText,
+            topic: selectedTopic,
+            agentKey: selectedAgentKey,
+            showStale: showStale,
+            pinnedIDs: pinnedIDs
+        )
+        let personalRows = model.agentRows.filter { $0.family == .personal }
+        let personalUnread = personalRows.filter { $0.newAnswer || $0.state == .needsYou }.count
+        let selectedItem = snapshot.allVisible.first { $0.id == selectedItemID } ?? snapshot.allVisible.first
+        let railWidthBinding = Binding<CGFloat>(
+            get: { CGFloat(railWidth) },
+            set: { railWidth = Double($0) }
+        )
+
+        ZStack(alignment: .trailing) {
+            HStack(spacing: 0) {
+                mainArea(
+                    snapshot: snapshot,
+                    selectedItem: selectedItem,
+                    personalUnread: personalUnread
+                )
+                .frame(minWidth: 0, maxWidth: .infinity)
+                .clipped()
+
+                switch breakpoint {
+                case .wide:
+                    PersonalAgentsRail(
+                        model: model,
+                        personalRows: personalRows,
+                        selectedKey: $selectedPersonalKey,
+                        collapsed: personalRows.isEmpty ? Binding(
+                            get: { !mediumOverlayOpen },
+                            set: { collapsed in mediumOverlayOpen = !collapsed }
+                        ) : $railCollapsed,
+                        railWidth: railWidthBinding
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+                case .medium:
+                    PersonalAgentsRail(
+                        model: model,
+                        personalRows: personalRows,
+                        selectedKey: $selectedPersonalKey,
+                        collapsed: Binding(
+                            get: { true },
+                            set: { collapsed in if !collapsed { mediumOverlayOpen = true } }
+                        ),
+                        railWidth: railWidthBinding
+                    )
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
+                case .compact:
+                    EmptyView()
                 }
             }
-            .onAppear { model.page.single = single }
-            .onChange(of: single) { _, s in model.page.single = s }
+
+            // Medium-width floating overlay drawer for Personal agents
+            if breakpoint == .medium && mediumOverlayOpen {
+                Color.black.opacity(p.isDark ? 0.35 : 0.12)
+                    .ignoresSafeArea()
+                    .onTapGesture { withAnimation(.easeOut(duration: 0.16)) { mediumOverlayOpen = false } }
+
+                PersonalAgentsRail(
+                    model: model,
+                    personalRows: personalRows,
+                    selectedKey: $selectedPersonalKey,
+                    collapsed: .constant(false),
+                    railWidth: railWidthBinding,
+                    isOverlay: true,
+                    onCloseOverlay: { withAnimation(.easeOut(duration: 0.16)) { mediumOverlayOpen = false } }
+                )
+                .transition(.move(edge: .trailing))
+            }
+        }
+        .overlay(alignment: .top) {
+            undoToastOverlay
+                .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
+            liveTotalWidth.width = newWidth
+            let nextBP = Self.breakpoint(for: newWidth)
+            if breakpoint != nextBP { breakpoint = nextBP }
+            let isCompact = nextBP == .compact
+            if model.page.single != isCompact { model.page.single = isCompact }
+            updateSplitWidth(total: newWidth)
+            if nextBP == .wide && !personalRows.isEmpty { mediumOverlayOpen = false }
+        }
+        .onChange(of: widths.agentList) { _, _ in
+            clampedContent = liveWidth.width
+        }
+        .onChange(of: pinnedIDs) { _, newValue in
+            UserDefaults.standard.set(Array(newValue).sorted(), forKey: "agents.feed.pinnedIDs")
+        }
+        // The rail opening, closing, being dragged or appearing changes what the split may use.
+        .onChange(of: railCollapsed) { _, _ in updateSplitWidth(total: liveTotalWidth.width, force: true) }
+        .onChange(of: railWidth) { _, _ in updateSplitWidth(total: liveTotalWidth.width, force: true) }
+        .onChange(of: hasPersonal) { _, _ in updateSplitWidth(total: liveTotalWidth.width, force: true) }
+        .onChange(of: model.cliRunner?.runs.count ?? 0) { _, _ in
+            guard let runs = model.cliRunner?.runs else { return }
+            let currentSet = Set(runs.map(\.id))
+            if let newest = runs.last(where: { !knownRunIDs.contains($0.id) && !$0.archived }) {
+                model.page.history = false
+                composingAgent = nil
+                let cardID = newest.sessionID.map { "run-session:\($0)" } ?? "run:\(newest.id.uuidString)"
+                selectedItemID = cardID
+                compactShowingDetail = true
+                if newest.sessionID != nil {
+                    model.cliRunner?.followUpRunByAgent[newest.agentKey] = newest.id
+                }
+            }
+            knownRunIDs = currentSet
+        }
+        .onChange(of: model.selectedRow?.key) { _, newKey in
+            guard let key = newKey,
+                  let row = model.agentRows.first(where: { $0.key == key }),
+                  row.family == .personal else { return }
+            selectedPersonalKey = key
+            switch breakpoint {
+            case .wide: railCollapsed = false
+            case .medium: mediumOverlayOpen = true
+            case .compact: compactPersonalSheet = true
+            }
+        }
+        .sheet(isPresented: $compactPersonalSheet) {
+            PersonalAgentsRail(
+                model: model,
+                personalRows: personalRows,
+                selectedKey: $selectedPersonalKey,
+                collapsed: .constant(false),
+                railWidth: .constant(380),
+                isOverlay: true,
+                onCloseOverlay: { compactPersonalSheet = false }
+            )
+            .frame(minWidth: 340, minHeight: 480)
         }
         .background(p.background)
         .task {
+            knownRunIDs = Set(model.cliRunner?.runs.map(\.id) ?? [])
             guard !staticRendering else { return }
             await model.refresh()
+            await model.cliRunner?.checkAvailability(force: true)
             model.choosePageSelection()
-            // One status check now; while a run waits, the outbox's own watcher checks on its back-off schedule.
             await model.dispatch?.refreshLog()
         }
-        .onDisappear { model.endT3Reading() }
+        .task(id: snapshot.workingCount > 0) {
+            guard !staticRendering, snapshot.workingCount > 0 else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(2500))
+                guard !Task.isCancelled else { break }
+                await model.refresh()
+            }
+        }
+        .onDisappear {
+            model.feedKeyHandler = nil
+            model.endT3Reading()
+        }
+        .onAppear {
+            wireFeedKeys()
+        }
+        .onChange(of: selectedItemID) { _, _ in
+            pendingArchiveConfirm = nil
+        }
+    }
+
+    @ViewBuilder
+    private func mainArea(
+        snapshot: AgentFeedSnapshot,
+        selectedItem: AgentFeedItem?,
+        personalUnread: Int
+    ) -> some View {
+        let onSelect: (AgentFeedItem) -> Void = { item in
+            model.page.history = false
+            composingAgent = nil
+            selectedItemID = item.id
+            compactShowingDetail = true
+            if case .session(let status) = item.payload {
+                model.markSessionsSeen([status])
+                model.markViewedInAgents(status)
+                model.cliRunner?.followUpRunByAgent[item.appKey] = nil
+                // Match this session's project folder in the composer when already approved.
+                if let root = status.projectRoot,
+                   let cli = model.cliRunner,
+                   cli.folders.contains(where: { $0.path == root }) {
+                    cli.selectFolder(root, for: item.appKey)
+                }
+            } else if case .cliRun(let turns) = item.payload, let latest = turns.last {
+                for r in turns { model.cliRunner?.markSeen(r.id) }
+                model.cliRunner?.followUpRunByAgent[latest.agentKey] = latest.sessionID != nil ? latest.id : nil
+            }
+        }
+        let onStartNew: (AgentListRow) -> Void = { row in
+            model.page.history = false
+            model.cliRunner?.followUpRunByAgent[row.key] = nil
+            composingAgent = row
+            compactShowingDetail = true
+        }
+        let onArchive: (AgentFeedItem) -> Void = { item in
+            archiveFeedItem(item, in: snapshot)
+        }
+        let onPin: (AgentFeedItem) -> Void = { item in
+            if pinnedIDs.contains(item.id) {
+                pinnedIDs.remove(item.id)
+            } else {
+                pinnedIDs.insert(item.id)
+            }
+        }
+
+        if breakpoint != .compact {
+            ListDetailSplit(widths: widths, panel: .agentList, content: clampedContent, liveContent: liveWidth) {
+                AgentFeedColumn(
+                    model: model,
+                    snapshot: snapshot,
+                    selectedItemID: $selectedItemID,
+                    searchText: $searchText,
+                    selectedTopic: $selectedTopic,
+                    selectedAgentKey: $selectedAgentKey,
+                    showStale: $showStale,
+                    onSelectItem: onSelect,
+                    onStartNewRun: onStartNew,
+                    onArchiveItem: onArchive,
+                    onTogglePin: onPin
+                )
+            } detail: {
+                AgentFeedDetailPane(
+                    model: model,
+                    selectedItem: selectedItem,
+                    composingAgent: composingAgent,
+                    single: false,
+                    onBack: { compactShowingDetail = false },
+                    onClearComposing: { composingAgent = nil },
+                    onStartNewRun: onStartNew,
+                    onArchiveItem: onArchive,
+                    onTogglePin: onPin
+                )
+            }
+        } else if compactShowingDetail {
+            AgentFeedDetailPane(
+                model: model,
+                selectedItem: selectedItem,
+                composingAgent: composingAgent,
+                single: true,
+                onBack: { compactShowingDetail = false },
+                onClearComposing: { composingAgent = nil },
+                onStartNewRun: onStartNew,
+                onArchiveItem: onArchive,
+                onTogglePin: onPin
+            )
+        } else {
+            AgentFeedColumn(
+                model: model,
+                snapshot: snapshot,
+                selectedItemID: $selectedItemID,
+                searchText: $searchText,
+                selectedTopic: $selectedTopic,
+                selectedAgentKey: $selectedAgentKey,
+                showStale: $showStale,
+                onSelectItem: onSelect,
+                onStartNewRun: onStartNew,
+                onArchiveItem: onArchive,
+                onTogglePin: onPin,
+                onOpenPersonalSheet: { compactPersonalSheet = true },
+                personalUnreadCount: personalUnread
+            )
+        }
+    }
+
+    private func archiveFeedItem(_ item: AgentFeedItem, in snapshot: AgentFeedSnapshot) {
+        let visible = snapshot.allVisible
+        let nextID: String? = {
+            guard let idx = visible.firstIndex(where: { $0.id == item.id }) else { return nil }
+            if idx + 1 < visible.count { return visible[idx + 1].id }
+            if idx > 0 { return visible[idx - 1].id }
+            return nil
+        }()
+        pinnedIDs.remove(item.id)
+        switch item.payload {
+        case .session(let status):
+            lastArchivedCLI = nil
+            lastArchivedT3Thread = status.source == .t3 ? status.thread : nil
+            model.archive(turn: status)
+            if status.source == .t3 {
+                let thread = status.thread
+                Task { await model.settleT3Thread(thread, settled: true) }
+            }
+        case .cliRun(let turns):
+            lastArchivedT3Thread = nil
+            for run in turns { model.cliRunner?.archiveRun(run.id) }
+            // Also dismiss any observed disk-reader twin (e.g. ~/.codex or ~/.claude) so it leaves the Brief immediately.
+            let sids = Set(turns.compactMap { $0.sessionID?.lowercased() })
+            var archivedTwins = 0
+            for status in model.visible where status.parentID == nil {
+                let key = AgentConnections.key(status.agent)
+                let matchesSession = !sids.isEmpty && sids.contains(status.thread.lowercased())
+                let matchesRecent = turns.contains { run in
+                    run.agentKey == key && abs((run.finishedAt ?? run.startedAt).timeIntervalSince(status.ts)) < 180
+                        && (run.prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == status.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                }
+                if matchesSession || matchesRecent {
+                    model.archive(turn: status)
+                    archivedTwins += 1
+                }
+            }
+            if !turns.isEmpty {
+                lastArchivedCLI = (turns.map(\.id), item.id, item.title, archivedTwins)
+                archivedUndoToken += 1
+            }
+        }
+        if selectedItemID == item.id {
+            selectedItemID = nextID
+        }
+    }
+
+    private func undoArchive() {
+        if let cliArchive = lastArchivedCLI {
+            for runID in cliArchive.runIDs {
+                model.cliRunner?.unarchiveRun(runID)
+            }
+            if cliArchive.archivedTwins > 0, model.page.undo != nil {
+                model.undoLast()
+            }
+            selectedItemID = cliArchive.cardID
+            lastArchivedCLI = nil
+        } else if model.page.undo != nil {
+            let t3Thread = lastArchivedT3Thread
+            lastArchivedT3Thread = nil
+            model.undoLast()
+            if let t3Thread {
+                Task { await model.settleT3Thread(t3Thread, settled: false) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var undoToastOverlay: some View {
+        if let confirm = pendingArchiveConfirm {
+            HStack(spacing: 10) {
+                Text("Archive “\(confirm.title)”?")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(p.ink)
+                    .lineLimit(1)
+                Text("Press E again")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(p.faint)
+                PillButton("Archive", primary: p.agents, compact: true) {
+                    let snap = AgentFeedBuilder.build(model: model, search: searchText, topic: selectedTopic, agentKey: selectedAgentKey, showStale: showStale, pinnedIDs: pinnedIDs)
+                    pendingArchiveConfirm = nil
+                    archiveFeedItem(confirm, in: snap)
+                }
+                Button("Cancel") { pendingArchiveConfirm = nil }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(p.dim)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Capsule().fill(p.card))
+            .overlay(Capsule().strokeBorder(p.agents.opacity(0.45), lineWidth: 1))
+            .shadow(color: Color.black.opacity(p.isDark ? 0.35 : 0.12), radius: 10, y: 4)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task(id: confirm.id) {
+                try? await Task.sleep(for: .seconds(4))
+                if pendingArchiveConfirm?.id == confirm.id {
+                    pendingArchiveConfirm = nil
+                }
+            }
+        } else if let undo = model.page.undo {
+            AgentsUndoBar(model: model, undo: undo)
+                .padding(.horizontal, 24)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .task(id: undo.serial) {
+                    let delay = undo.kind == .delete ? 6.0 : 3.5
+                    try? await Task.sleep(for: .seconds(delay))
+                    guard !Task.isCancelled, model.page.undo?.serial == undo.serial else { return }
+                    model.dismissUndo()
+                }
+        } else if let cliArchive = lastArchivedCLI {
+            HStack(spacing: 10) {
+                Text("Archived \"\(cliArchive.title)\"")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(p.ink)
+                    .lineLimit(1)
+                PillButton("Undo", primary: p.agents, compact: true) {
+                    undoArchive()
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Capsule().fill(p.card))
+            .overlay(Capsule().strokeBorder(p.line, lineWidth: 1))
+            .shadow(color: Color.black.opacity(p.isDark ? 0.35 : 0.12), radius: 10, y: 4)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task(id: archivedUndoToken) {
+                try? await Task.sleep(for: .seconds(3.5))
+                if lastArchivedCLI?.cardID == cliArchive.cardID {
+                    lastArchivedCLI = nil
+                }
+            }
+        }
+    }
+
+    private func wireFeedKeys() {
+        model.feedKeyHandler = { key in
+            let snap = AgentFeedBuilder.build(model: model, search: searchText, topic: selectedTopic, agentKey: selectedAgentKey, showStale: showStale, pinnedIDs: pinnedIDs)
+            let list = snap.allVisible
+            let current = list.first { $0.id == selectedItemID } ?? list.first
+            switch key {
+            case .char("e"):
+                guard let item = current else { return false }
+                if pendingArchiveConfirm?.id == item.id {
+                    pendingArchiveConfirm = nil
+                    archiveFeedItem(item, in: snap)
+                } else {
+                    withAnimation(.easeOut(duration: 0.14)) { pendingArchiveConfirm = item }
+                }
+                return true
+            case .char("p"):
+                guard let item = current else { return false }
+                if pinnedIDs.contains(item.id) { pinnedIDs.remove(item.id) } else { pinnedIDs.insert(item.id) }
+                return true
+            case .char("z"):
+                if lastArchivedCLI != nil || model.page.undo != nil {
+                    undoArchive()
+                    return true
+                }
+                return false
+            case .down, .char("j"):
+                guard !list.isEmpty else { return false }
+                let idx = current.flatMap { c in list.firstIndex { $0.id == c.id } } ?? -1
+                selectedItemID = list[min(idx + 1, list.count - 1)].id
+                return true
+            case .up, .char("k"):
+                guard !list.isEmpty else { return false }
+                let idx = current.flatMap { c in list.firstIndex { $0.id == c.id } } ?? 0
+                selectedItemID = list[max(idx - 1, 0)].id
+                return true
+            case .escape:
+                if pendingArchiveConfirm != nil {
+                    pendingArchiveConfirm = nil
+                    return true
+                }
+                return false
+            default:
+                return false
+            }
+        }
     }
 }
 

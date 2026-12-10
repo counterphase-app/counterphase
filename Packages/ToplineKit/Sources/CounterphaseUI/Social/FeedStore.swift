@@ -131,7 +131,7 @@ public struct SocialItem: Sendable, Hashable, Identifiable {
     // Model-ranked feeds (3 December 2026).
     /// How relevant the assistant model thinks it is to the reader, 0–3; nil until scored (the rules decide meanwhile).
     public var relevance: Int?
-    /// The model's short reason ("New Apple security research, which you follow closely"); empty until scored.
+    /// The model's short reason ("Jason Snell on the new iPad"); empty until scored.
     public var relevanceWhy = ""
     /// What it is about in one to three words, from the same call; a topic the learned weights use.
     public var relevanceTopic = ""
@@ -162,6 +162,17 @@ public struct SocialItem: Sendable, Hashable, Identifiable {
     /// Older than the window, kept as one of its show's latest episodes or because it is being heard (8 December
     /// 2026): it sits quietly under its show and never reaches For you, Favourites or the Brief.
     public var backCatalogue = false
+    // Summaries switched off (9 December 2026).
+    /// Its feed's address (the key a source's summary switch uses).
+    public var feedURL = ""
+    /// The reader turned automatic summaries off for its kind, source or author (`SummaryExclusions`): no gist is
+    /// asked for or shown, and no automatic model pass reads it (`automaticAIAllowed`). Ask about this item still works.
+    public var summaryOff = false
+
+    /// Automatic model work may read this item: AI is allowed for its source and summaries are not switched off.
+    /// Every background or unasked pass (gists, Favourites summaries, the Brief's overview, relevance, within-source
+    /// verdicts, Topics, Ask across feeds) checks this; only Ask about this item reads past `summaryOff`.
+    public var automaticAIAllowed: Bool { aiBlocked == nil && !summaryOff }
 
     public init(id: Int64, feedID: Int64, creator: String, title: String, link: URL?, published: Date, text: String, kind: FeedURL.Kind,
                 seen: Bool = false, gist: String = "", why: String = "", commercial: Bool = false) {
@@ -456,6 +467,7 @@ public struct FeedStore: Sendable {
     public func items(context: ReaderContext = .empty, now: Date? = nil) throws -> [SocialItem] {
         let byID = Dictionary(uniqueKeysWithValues: try feeds().map { ($0.id, $0) })
         let policy = (try? db.read { SourcePolicy.load($0) }) ?? SourcePolicy()
+        let noSummaries = (try? db.read { SummaryExclusionsStore.load($0) }) ?? SummaryExclusions()
         return try db.read { db in
             var window = ""
             var args: StatementArguments = []
@@ -535,6 +547,8 @@ public struct FeedStore: Sendable {
                     }
                 case .telegramChannel, .telegramMessages: break
                 }
+                item.feedURL = feed.url.absoluteString
+                SummaryScope.apply(noSummaries, to: &item)
                 item.interest = Self.interest(item, context: context)
                 items.append(item)
             }
@@ -563,16 +577,50 @@ public struct FeedStore: Sendable {
         return h.isEmpty ? nil : h
     }
 
-    /// The first interest (Settings → You) the title or the start of the text names.
+    /// The first interest (Settings → You) the item's own words name as a whole word or phrase (`matchText`).
     static func interest(_ item: SocialItem, context: ReaderContext) -> String? {
-        let hay = (item.title + " " + item.text.prefix(1200)).lowercased()
-        return context.interests.first { !$0.isEmpty && hay.contains($0.lowercased()) }
+        guard !context.interests.isEmpty else { return nil }
+        let hay = matchText(item).lowercased()
+        return context.interests.first {
+            let needle = $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return !needle.isEmpty && OutThereFilter.contains(hay, word: needle)
+        }
     }
+
+    /// What interests and mentions are matched against: the item's own words, never boilerplate (9 December 2026: two
+    /// short @levelsio posts showed "Touches on AI" because Grok's footer, "Written by Grok (xAI)…", rode in the
+    /// text). X items: the post and the post it answers or quotes, or a person's headline, summary and posts. Others:
+    /// the title and the start of the text. Grok's footer, post headers ("• Reply: @handle, 8 Dec 10:00"), picture
+    /// descriptions, links and @handles are left out.
+    static func matchText(_ item: SocialItem, limit: Int = 1200, title: Bool = true) -> String {
+        var parts: [String]
+        if let post = item.x?.post {
+            parts = [post.text, post.context?.text ?? ""]
+        } else if let d = item.x?.person {
+            parts = [d.headline, d.summary] + d.posts.flatMap { [$0.text, $0.context?.text ?? ""] }
+        } else {
+            parts = (title ? [item.title] : []) + [String(item.text.prefix(limit))]
+        }
+        var hay = parts.joined(separator: "\n").replacingOccurrences(of: GrokFavouritesFeed.footer, with: " ")
+        for pattern in Self.boilerplate {
+            hay = hay.replacingOccurrences(of: pattern, with: " ", options: [.regularExpression, .caseInsensitive])
+        }
+        return hay
+    }
+
+    /// Lines and tokens that are never the item's own words.
+    static let boilerplate = [
+        #"(?m)^\s*•\s*(Post|Reply|Quote|Repost):\s*@\w+[^\n]*$"#,     // XPostText's header line
+        #"(?m)^\s*Picture:[^\n]*$"#,                                     // Grok's picture descriptions
+        #"(?m)^\s*Quiet in this refresh:[^\n]*$"#,
+        #"(?m)^\s*(Replying to|Quoting|Reposted from)\s+[^:\n]*:"#,     // the label, not the parent's text
+        #"(?:https?://|www\.)\S+"#,
+        #"(?<![\w.])@\w{1,30}"#,
+    ]
 
     /// Why an item is here, from what the reader told Counterphase (Settings → You) and which feed it came from.
     static func why(_ item: SocialItem, feedTitle: String, context: ReaderContext) -> String {
-        let hay = (item.title + " " + item.text.prefix(1200)).lowercased()
-        if let interest = context.interests.first(where: { !$0.isEmpty && hay.contains($0.lowercased()) }) {
+        if let interest = Self.interest(item, context: context) {
             return "Touches on \(interest), one of your interests"
         }
         if item.commercial { return "Reads like an advert" }
@@ -841,7 +889,7 @@ public struct FeedRefresher: Sendable {
             // A newsletter is read from the mail already on this Mac: no network.
             if f.isLocal {
                 if let listID = NewsletterMail.listID(f.url), let parsed = try? NewsletterMail.feed(store.db, listID: listID, now: now) {
-                    try? feeds.record(parsed, feedID: f.id, now: now, keepLongerText: true)
+                    _ = try? feeds.record(parsed, feedID: f.id, now: now, keepLongerText: true)
                     fetched += 1
                 }
                 continue

@@ -118,6 +118,25 @@ private enum Fixture {
         #expect(await reader.fetches == 2)
     }
 
+    @Test func thePageFetcherRefusesRedirectsToThisMacOrTheLAN() throws {
+        let fetcher = URLSessionArticlePageFetcher()
+        let guardian = try #require(fetcher.session.delegate as? URLSessionConnectionHTTP.RedirectGuard)
+        #expect(guardian.policy == .publicHosts)
+        let from = URL(string: "https://news.example.com/story")
+        #expect(!guardian.policy.allows(from: from, to: URL(string: "http://127.0.0.1/admin")))
+        #expect(!guardian.policy.allows(from: from, to: URL(string: "https://192.168.1.1/")))
+        #expect(guardian.policy.allows(from: from, to: URL(string: "https://example.org/story")))
+    }
+
+    @Test func onlyMailingListHeadersMarkANewsletter() {
+        let list = Data("From: a@example.com\r\nList-Id: <daily.example.com>\r\nSubject: Hi\r\n\r\nBody".utf8)
+        let unsubscribe = Data("From: a@example.com\nlist-unsubscribe: <https://example.com/u>\n\nBody".utf8)
+        let personal = Data("From: a@example.com\r\nSubject: Hi\r\n\r\nList-Id: not a header\r\n".utf8)
+        #expect(StoreKnowledgeServices.isMailingList(raw: list))
+        #expect(StoreKnowledgeServices.isMailingList(raw: unsubscribe))
+        #expect(!StoreKnowledgeServices.isMailingList(raw: personal))
+    }
+
     @Test func aPaywallsFewLinesAreNotAnArticle() {
         let wall = "<html><body><p>Subscribe to keep reading.</p><p>Already a member? Sign in.</p></body></html>"
         #expect(LinkedArticleReader.extract(html: wall) == nil)

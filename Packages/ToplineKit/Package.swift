@@ -15,6 +15,9 @@ let package = Package(
         .library(name: "CounterphaseConfig", targets: ["CounterphaseConfig"]),
         // The bundled helper's library (Contents/Helpers/counterphase-agent links only this; CounterphaseAgent/main.swift).
         .library(name: "CounterphaseAgentKit", targets: ["CounterphaseAgentKit"]),
+        // The headless CLI runner's library (Contents/XPCServices/CounterphaseRunner.xpc links only this;
+        // docs/proposals/2026-12-09-agents-pane-redesign-fable.md §3.3-3.5). Foundation, Darwin, Security, XPC only.
+        .library(name: "CounterphaseRunnerKit", targets: ["CounterphaseRunnerKit"]),
         // The iPhone app (docs/ios-companion.md; docs/proposals/2026-12-06-iphone-architecture.md §1.1): the sync contracts,
         // the CloudKit transport, the shared colour tokens and the pure Quick Add parts of Core. The phone's own modules
         // live in Packages/CounterphaseMobileKit (iOS 26), so nothing here compiles an iOS 26 API.
@@ -70,6 +73,10 @@ let package = Package(
         // Push-first agents (docs/proposals/2026-12-03-agent-setup.md, slice 3): the envelope, its signature, the inbox
         // and the `counterphase-agent` command line. Foundation and CryptoKit only, so the bundled helper stays small.
         .target(name: "CounterphaseAgentKit"),
+        // Headless runs (slice 1, 9 December 2026): the typed XPC protocol, the fixed argv templates, the child
+        // environment allowlist, binary and folder checks, the runner-owned grant and ledger stores, the stream parser
+        // and posix_spawn supervision. Deliberately no ToplineKit, GRDB or MLX: the unsandboxed service stays small.
+        .target(name: "CounterphaseRunnerKit"),
         // iPhone companion, phase 0 (docs/ios-companion.md, 4 December 2026). CounterphaseSync: versioned records, sealing
         // (CryptoKit), the transport protocol and the conflict rules; Foundation and CryptoKit only, both apps link it.
         // CounterphaseSyncCloudKit: the CKSyncEngine transport, compiled but linked by neither app until the owner has
@@ -90,11 +97,12 @@ let package = Package(
         // In-app speech to text (voice dictation's third engine): finds Parakeet weights already on the Mac, downloads
         // them on request through CounterphaseModels' pinned downloader, and runs them through FluidAudio.
         .target(name: "CounterphaseSpeech", dependencies: ["CounterphaseCore", "CounterphaseModels", .product(name: "FluidAudio", package: "FluidAudio")]),
-        .target(name: "CounterphaseUI", dependencies: ["CounterphaseCore", "CounterphaseConfig", "CounterphaseSpeech", "CounterphaseAgentKit", "CounterphaseSync", "CounterphaseDesign", "CounterphaseStore", "CounterphaseMail", "CounterphaseModels", "CounterphaseDispatch", "ToplineSecrets",
+        .target(name: "CounterphaseUI", dependencies: ["CounterphaseCore", "CounterphaseConfig", "CounterphaseSpeech", "CounterphaseAgentKit", "CounterphaseRunnerKit", "CounterphaseSync", "CounterphaseDesign", "CounterphaseStore", "CounterphaseMail", "CounterphaseModels", "CounterphaseDispatch", "ToplineSecrets",
                                                    .product(name: "GRDB", package: "GRDB.swift")],
                 resources: [.copy("Resources/CounterphaseSkill")]),
         .testTarget(name: "CounterphaseCoreTests", dependencies: ["CounterphaseCore"], resources: [.copy("Golden"), .copy("Fixtures")]),
         .testTarget(name: "CounterphaseAgentKitTests", dependencies: ["CounterphaseAgentKit"]),
+        .testTarget(name: "CounterphaseRunnerKitTests", dependencies: ["CounterphaseRunnerKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "CounterphaseSyncTests", dependencies: ["CounterphaseSync", "CounterphaseSyncCloudKit", "CounterphaseSyncDirect"], resources: [.copy("Golden")]),
         .testTarget(name: "CounterphaseReleaseTests", dependencies: ["CounterphaseRelease"]),
         .testTarget(name: "CounterphaseConfigTests", dependencies: ["CounterphaseConfig", "CounterphaseCore"]),
@@ -104,7 +112,7 @@ let package = Package(
             "CounterphaseModels", "CounterphaseStore", "ToplineAI", "ToplineCore", .product(name: "GRDB", package: "GRDB.swift"),
         ], resources: [.copy("Fixtures")]),
         .testTarget(name: "CounterphaseDispatchTests", dependencies: ["CounterphaseDispatch", "CounterphaseStore", "CounterphaseModels", "CounterphaseCore"]),
-        .testTarget(name: "CounterphaseUITests", dependencies: ["CounterphaseUI", "CounterphaseSpeech", "CounterphaseSync", "CounterphaseConfig", "CounterphaseAgentKit", "CounterphaseModels", "CounterphaseDispatch", "ToplineAI", "ToplineCore",
+        .testTarget(name: "CounterphaseUITests", dependencies: ["CounterphaseUI", "CounterphaseSpeech", "CounterphaseSync", "CounterphaseConfig", "CounterphaseAgentKit", "CounterphaseRunnerKit", "CounterphaseModels", "CounterphaseDispatch", "ToplineAI", "ToplineCore",
                                                          .product(name: "GRDB", package: "GRDB.swift")],
                     // A two-second silent clip generated for the podcast engine test (no real show's audio).
                     resources: [.copy("Fixtures/silence.m4a")]),

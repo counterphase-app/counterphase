@@ -126,7 +126,7 @@ extension CounterphaseRuntime {
         let inputs = (try? cache.inputs.read(store, accounts: ids, agentFolders: folders, marks: marks, clock: now)) ?? []
         let overrides = (try? store.attributionOverrides()) ?? []
         let out = MailAttribution.attribute(inputs, accounts: accounts, updates: updates, overrides: overrides, owner: owner)
-        try? store.saveAttributions(out, accounts: ids, now: now)
+        _ = try? store.saveAttributions(out, accounts: ids, now: now)
         cache.fingerprint = print
         cache.result = out
         return out
@@ -166,11 +166,11 @@ extension CounterphaseRuntime {
         var line = name.map { "Moved to \($0)'s mail" } ?? "Back in your Mail"
         if always { line += ", with future mail from \(key.sender)" }
         shell.mail.noteUndoable(line + ".") { [weak self] in
-            if let before { try? store.setAttributionOverride(before) }
-            else { try? store.removeAttributionOverride(kind: .thread, account: thread.account, key: thread.key) }
+            if let before { _ = try? store.setAttributionOverride(before) }
+            else { _ = try? store.removeAttributionOverride(kind: .thread, account: thread.account, key: thread.key) }
             if let (rule, was) = sender {
-                if let was { try? store.setAttributionOverride(was) }
-                else { try? store.removeAttributionOverride(kind: .sender, account: rule.account, key: rule.key) }
+                if let was { _ = try? store.setAttributionOverride(was) }
+                else { _ = try? store.removeAttributionOverride(kind: .sender, account: rule.account, key: rule.key) }
             }
             self?.attributionCache.fingerprint = ""
             self?.track { [weak self] in await self?.reload() }

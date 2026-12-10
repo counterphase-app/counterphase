@@ -131,14 +131,22 @@ public enum OutThereFilter {
         return domains.contains { d in hosts.contains { $0 == d || $0.hasSuffix("." + d) } }
     }
 
-    /// Whole-word (or phrase) match, case already folded.
+    /// Whole-word (or phrase) match, case already folded. Guards against substring hits inside longer words (e.g.
+    /// `"ai"` inside `"Ukraine"` or `"claims"`) and French elisions like `"j'ai"` / `"l'ai"`.
     static func contains(_ hay: String, word: String) -> Bool {
         guard !word.isEmpty else { return false }
         var start = hay.startIndex
         while let r = hay.range(of: word, range: start..<hay.endIndex) {
             let before = r.lowerBound == hay.startIndex ? nil : hay[hay.index(before: r.lowerBound)]
             let after = r.upperBound == hay.endIndex ? nil : hay[r.upperBound]
-            if !(before?.isLetter ?? false) && !(before?.isNumber ?? false) && !(after?.isLetter ?? false) && !(after?.isNumber ?? false) {
+            let elided: Bool = {
+                guard before == "'" || before == "’" else { return false }
+                let idx = hay.index(before: r.lowerBound)
+                guard idx > hay.startIndex else { return false }
+                return hay[hay.index(before: idx)].isLetter
+            }()
+            if !elided && !(before?.isLetter ?? false) && !(before?.isNumber ?? false)
+                && !(after?.isLetter ?? false) && !(after?.isNumber ?? false) {
                 return true
             }
             start = r.upperBound

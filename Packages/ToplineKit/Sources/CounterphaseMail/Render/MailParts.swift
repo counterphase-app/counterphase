@@ -74,6 +74,69 @@ public enum MailMIME {
 
     private static func clip(_ s: String) -> String { String(s.prefix(120)) }
 
+    // MARK: Attachments (hand-over to an agent)
+
+    /// The message's attached files that may go to an agent (images, PDFs, common documents; `AgentAttachmentTypes`),
+    /// decoded (base64 or quoted-printable), with safe file names, in order. An image or PDF whose first bytes are not
+    /// that type is left out, and every name takes its type's extension. A file over `maxPerFile`, one that would
+    /// take the total over `maxTotal`, and one cut short by a truncated fetch are left out. Inline images referenced by
+    /// the HTML (cid: logos, signatures) are not attachments unless marked so. Forwarded messages are not opened.
+    public static func extractAttachments(_ raw: Data, maxPerFile: Int = 10_000_000, maxTotal: Int = 20_000_000) -> [ExtractedAttachment] {
+        var out: [ExtractedAttachment] = []
+        var budget = maxParts
+        var total = 0
+        collect(Entity(ArraySlice(raw)), complete: true, depth: 0, budget: &budget, maxPerFile: maxPerFile, maxTotal: maxTotal,
+                total: &total, into: &out)
+        return out
+    }
+
+    private static func collect(_ e: Entity, complete: Bool, depth: Int, budget: inout Int, maxPerFile: Int, maxTotal: Int,
+                                total: inout Int, into out: inout [ExtractedAttachment]) {
+        guard budget > 0 else { return }
+        budget -= 1
+        let (ctype, params) = e.contentType
+        if ctype.hasPrefix("multipart/") {
+            guard let boundary = params["boundary"], !boundary.isEmpty, depth < maxDepth else { return }
+            let (parts, closed) = splitChecked(e.body, boundary: boundary)
+            for (i, child) in parts.enumerated() {
+                // The last part of a multipart that never closed may be cut short (sync keeps the first 1.5 MB).
+                let whole = complete && (closed || i < parts.count - 1)
+                collect(Entity(child), complete: whole, depth: depth + 1, budget: &budget, maxPerFile: maxPerFile, maxTotal: maxTotal,
+                        total: &total, into: &out)
+            }
+            return
+        }
+        guard complete, ctype != "message/rfc822" else { return }
+        let disposition = e.disposition
+        let hasCID = !(e.header("content-id") ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+        let name = e.filename
+        // Body text is never an attachment; an inline cid image is part of the HTML unless it says attachment.
+        if disposition != "attachment", name == nil || hasCID { return }
+        let sanitised = AgentAttachmentNames.sanitise(name ?? "attachment")
+        let claimed = AgentAttachmentTypes.resolve(declared: ctype, filename: sanitised)
+        guard AgentAttachmentTypes.isAllowed(claimed) else { return }
+        let bytes = e.attachmentBytes
+        guard !bytes.isEmpty, bytes.count <= maxPerFile, total + bytes.count <= maxTotal else { return }
+        let data = Data(bytes)
+        // An image or PDF must start like one; its name then takes that type's extension ("setup.sh" → "setup.png").
+        guard let mime = AgentAttachmentTypes.verified(claimed, data: data) else { return }
+        total += bytes.count
+        out.append(ExtractedAttachment(filename: AgentAttachmentNames.matchingExtension(sanitised, mimeType: mime), mimeType: mime, data: data))
+    }
+
+    /// `split`, and whether the closing `--boundary--` was there.
+    static func splitChecked(_ body: ArraySlice<UInt8>, boundary: String) -> (parts: [ArraySlice<UInt8>], closed: Bool) {
+        let parts = split(body, boundary: boundary)
+        let closing = Array(("--" + boundary + "--").utf8)
+        var lineStart = body.startIndex
+        while lineStart < body.endIndex {
+            let newline = body[lineStart...].firstIndex(of: 10) ?? body.endIndex
+            if body[lineStart..<newline].starts(with: closing) { return (parts, true) }
+            lineStart = newline + 1
+        }
+        return (parts, false)
+    }
+
     // MARK: Multipart
 
     /// The body parts between `--boundary` lines, up to the closing `--boundary--` or the end of a truncated fetch.
@@ -183,9 +246,70 @@ public enum MailMIME {
             }
         }
 
+        /// The body with base64 or quoted-printable undone, for a file. A base64 body that does not decode is empty.
+        var attachmentBytes: [UInt8] {
+            switch transferEncoding {
+            case "base64": return decodedBytes
+            case "quoted-printable": return MailMIME.quotedPrintableDecoded(body)
+            default: return Array(body)
+            }
+        }
+
         func text(charset: String?) -> String {
             HeaderParser.decodeBody(Array(body), transferEncoding, (charset ?? "").lowercased())
         }
+    }
+}
+
+/// A file attached to a message, decoded, ready to hand to an agent.
+public struct ExtractedAttachment: Sendable, Hashable {
+    /// Sanitised: no folders, control characters or quotes (`AgentAttachmentNames.sanitise`).
+    public var filename: String
+    public var mimeType: String
+    public var data: Data
+
+    public init(filename: String, mimeType: String, data: Data) {
+        self.filename = AgentAttachmentNames.sanitise(filename); self.mimeType = mimeType; self.data = data
+    }
+
+    public var agentAttachment: AgentAttachment { AgentAttachment(filename: filename, mimeType: mimeType, data: data) }
+}
+
+extension MailMIME {
+    /// RFC 2045 §6.7: "=XX" is a byte, "=" at a line's end is a soft break, anything else is kept as it is.
+    static func quotedPrintableDecoded(_ b: ArraySlice<UInt8>) -> [UInt8] {
+        func hex(_ c: UInt8) -> UInt8? {
+            switch c {
+            case 48...57: c - 48
+            case 65...70: c - 55
+            case 97...102: c - 87
+            default: nil
+            }
+        }
+        var out: [UInt8] = []
+        out.reserveCapacity(b.count)
+        var i = b.startIndex
+        while i < b.endIndex {
+            let c = b[i]
+            if c == 61 {
+                let n1 = b.index(after: i)
+                if n1 < b.endIndex, b[n1] == 10 { i = b.index(after: n1); continue }
+                if n1 < b.endIndex, b[n1] == 13 {
+                    let n2 = b.index(after: n1)
+                    i = n2 < b.endIndex && b[n2] == 10 ? b.index(after: n2) : n2
+                    continue
+                }
+                let n2 = n1 < b.endIndex ? b.index(after: n1) : b.endIndex
+                if n2 < b.endIndex, let h = hex(b[n1]), let l = hex(b[n2]) {
+                    out.append(h << 4 | l)
+                    i = b.index(after: n2)
+                    continue
+                }
+            }
+            out.append(c)
+            i = b.index(after: i)
+        }
+        return out
     }
 }
 

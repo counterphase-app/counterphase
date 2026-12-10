@@ -44,16 +44,40 @@ extension MailViewModel {
         guard !ids.isEmpty else { return }
         let targets = items.filter { ids.contains($0.id) }
         multiSelectedIDs.removeAll()
+        guard !targets.isEmpty else { return }
+        if action == .archive, targets.count > 1 {
+            let total = targets.count
+            let change = MailChange.action(.archive)
+            if let openID, targets.contains(where: { $0.id == openID }) { advanceFrom = openID }
+            for t in targets { overlay.add(change, to: t.id) }
+            lastBulk = nil
+            showBulk(HeldBulk.progress(0, of: total), tone: .working, canUndo: false)
+            let actions = actions, overlay = overlay
+            chained { [weak self] in
+                let out = await actions.archiveAll(targets) { [weak self] done in
+                    self?.showBulk(HeldBulk.progress(done, of: total), tone: .working, canUndo: false)
+                }
+                for t in targets { overlay.remove(change, from: t.id) }
+                guard let self else { return }
+                let undoable = !out.undo.isEmpty
+                self.lastBulk = undoable ? .archive(tokens: out.undo, cat: "selected") : nil
+                self.showBulk(HeldBulk.archived(out, cat: "selected"),
+                              tone: out.archived.isEmpty ? .failed : .done,
+                              canUndo: undoable)
+            }
+            return
+        }
         for item in targets {
             perform(action, on: item)
         }
         let n = targets.count
-        switch action {
-        case .archive: status = "Archived \(n) \(n == 1 ? "message" : "messages")"
-        case .delete: status = "Moved \(n) \(n == 1 ? "message" : "messages") to Trash"
-        case .markRead: status = "Marked \(n) \(n == 1 ? "message" : "messages") read"
-        case .markUnread: status = "Marked \(n) \(n == 1 ? "message" : "messages") unread"
-        default: break
+        if n > 1 {
+            switch action {
+            case .delete: status = "Moving \(n) messages to Trash…"
+            case .markRead: status = "Marking \(n) messages read…"
+            case .markUnread: status = "Marking \(n) messages unread…"
+            default: break
+            }
         }
     }
 }

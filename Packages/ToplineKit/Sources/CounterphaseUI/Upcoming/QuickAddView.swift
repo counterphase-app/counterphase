@@ -90,7 +90,7 @@ struct QuickAddBar: View {
             }
             switch model.phase {
             case .thinking:
-                working("Reading that…")
+                working("Reading that…", phrase: true)
             case .looking:
                 working("Looking in your mail for a booking…")
             case .asking(let q):
@@ -106,10 +106,12 @@ struct QuickAddBar: View {
         .overlay(RoundedRectangle(cornerRadius: APRadius.voice, style: .continuous).strokeBorder(p.voiceLine, lineWidth: 1))
     }
 
-    private func working(_ line: String) -> some View {
+    /// `phrase`: a model is reading, so the working phrase says where (Components/WorkingIndicator.swift).
+    private func working(_ line: String, phrase: Bool = false) -> some View {
         HStack(spacing: 8) {
             WorkingDots(tint: p.voice)
             Text(line).font(.system(size: 12.5)).foregroundStyle(p.dim)
+            if phrase { WorkingPhraseLine(leading: "· ") }
         }
     }
 
@@ -188,6 +190,7 @@ struct QuickAddCard: View {
             FlowRow(spacing: 10) {
                 when
                 if draft.kind == .event && draft.hasTime { duration }
+                if draft.kind == .event { EventAlertMenu(alert: $draft.alert, compact: false) }
                 destinationMenu
             }
             if draft.kind == .event {
@@ -259,9 +262,46 @@ struct QuickAddCard: View {
                 if draft.hasDate {
                     DatePicker("", selection: $draft.start, displayedComponents: draft.hasTime ? [.date, .hourAndMinute] : [.date])
                         .labelsHidden().fixedSize()
-                    Toggle(draft.kind == .event ? "Time" : "At a time", isOn: $draft.hasTime)
-                        .toggleStyle(.checkbox).font(.system(size: 12.5))
-                        .apHelp(draft.kind == .event ? "Off: an all-day event" : "Off: due on the day, no alert")
+                    if draft.kind == .reminder {
+                        if draft.hasTime {
+                            if case .reminders = model.destination {
+                                let timeText = QuickAddPrompt.formatter("HH:mm", model.calendar).string(from: draft.start)
+                                Image(systemName: "bell.fill")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(p.today)
+                                    .apHelp("Notifies at \(timeText) in Reminders")
+                                    .accessibilityLabel(Text("Notifies at \(timeText) in Reminders"))
+                            }
+                            Toggle("At a time", isOn: $draft.hasTime)
+                                .toggleStyle(.checkbox).font(.system(size: 12.5))
+                                .apHelp("Off: due on the day, no alert")
+                        } else {
+                            Menu {
+                                ForEach(QuickAddMoment.allCases, id: \.self) { m in
+                                    let t = model.settings.time(for: m)
+                                    Button("\(m.title) (\(t.text))") { model.setDraftTime(t) }
+                                }
+                                Divider()
+                                Button("Custom time…") { model.setDraftTime(model.settings.morning) }
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "bell").font(.system(size: 10.5))
+                                    Text("Add alert").font(.system(size: 11.5, weight: .medium))
+                                }
+                                .foregroundStyle(p.dim)
+                                .padding(.horizontal, 7).padding(.vertical, 2.5)
+                                .background(Capsule().fill(p.card))
+                                .overlay(Capsule().strokeBorder(p.line))
+                            }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                            .apHelp("Add a time so Apple Reminders notifies you")
+                        }
+                    } else {
+                        Toggle("Time", isOn: $draft.hasTime)
+                            .toggleStyle(.checkbox).font(.system(size: 12.5))
+                            .apHelp("Off: an all-day event")
+                    }
                 }
             }
         }
@@ -314,12 +354,27 @@ struct QuickAddSettingsView: View {
                 InfoHover(text: "Quick add always shows a card to check first; you can pick another calendar or list there.")
                 Spacer()
             }
-            row("Events") {
+            row("Events", width: 190) {
                 picker(selection: model.settings.calendarID, options: [(nil, "Calendar's default")] + model.calendars.map { ($0.id, $0.title) }) {
                     model.setCalendar($0)
                 }
             }
-            row("Reminders") {
+            row("Default alert for new events", width: 190) {
+                Picker("Default alert for new events", selection: Binding(
+                    get: { model.settings.defaultEventAlert },
+                    set: { model.setDefaultEventAlert($0) }
+                )) {
+                    ForEach(EventAlertSetting.options(including: model.settings.defaultEventAlert), id: \.self) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+            .settingAnchor("brief.defaultEventAlert")
+            .apHelp("Alert applied to new events from Quick Add, brain-dumps and screenshots. “Calendar's default” lets Calendar apply its own default alert.")
+            row("Reminders", width: 190) {
                 let options: [(QuickAddDestination, String)] = [(.reminders(nil), "Reminders' default list")]
                     + model.lists.map { (.reminders($0.id), $0.title) } + model.taskApps().map { (.task($0), $0.title) }
                 Menu {
@@ -363,9 +418,9 @@ struct QuickAddSettingsView: View {
         return hours.flatMap { h in [0, 30].compactMap { ClockTime(hour: h, minute: $0) } }
     }
 
-    private func row(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    private func row(_ title: String, width: CGFloat = 110, @ViewBuilder content: () -> some View) -> some View {
         HStack(spacing: 12) {
-            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(p.text).frame(width: 110, alignment: .leading)
+            Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(p.text).frame(width: width, alignment: .leading)
             content()
             Spacer(minLength: 0)
         }

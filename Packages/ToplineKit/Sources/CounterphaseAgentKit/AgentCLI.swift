@@ -10,7 +10,7 @@
 //                           [--link <url>] [--from-hook] [--quiet]
 //   counterphase-agent ask "<question>" --agent <id> [--session <id>] [--project <name>] [--link <url>]
 //                           [--option <id>=<label>]… [--from-hook] [--if-question] [--quiet]
-//   counterphase-agent install claude-code|codex|hermes|<id> [--name "…"] [--print]
+//   counterphase-agent install claude-code|codex|antigravity|hermes|<id> [--name "…"] [--print]
 //   counterphase-agent doctor [--agent <id>]
 //
 // `COUNTERPHASE_AGENT` stands in for `--agent`; `COUNTERPHASE_HOME` moves the home folder (tests).
@@ -212,7 +212,7 @@ public struct AgentCLI {
             a.question = q.isEmpty ? nil : q
             return .ask(a)
         case "install":
-            guard let agent = positional().first else { throw AgentCLIError("install needs an agent: claude-code, codex, hermes or your agent's id") }
+            guard let agent = positional().first else { throw AgentCLIError("install needs an agent: claude-code, codex, antigravity, hermes or your agent's id") }
             var inst = AgentCommand.Install(agent: agent)
             while i < rest.count {
                 let flag = rest[i]
@@ -252,7 +252,7 @@ public struct AgentCLI {
                     [--project <name>] [--link <url>] [--from-hook] [--quiet]
           \(name) ask "<question>" --agent <id> [--session <id>] [--project <name>] [--link <url>]
                     [--option <id>=<label>]… [--from-hook] [--if-question] [--quiet]
-          \(name) install claude-code|codex|hermes|<id> [--name "…"] [--print]
+          \(name) install claude-code|codex|antigravity|hermes|<id> [--name "…"] [--print]
           \(name) doctor [--agent <id>]
 
         COUNTERPHASE_AGENT can stand in for --agent. The first post asks the owner to allow the agent in Counterphase;

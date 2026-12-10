@@ -345,7 +345,8 @@ struct AgentRequestChipView: View {
     }
 }
 
-/// Your agents on the Brief: one line per request in flight or answered and not yet seen. Click opens it in Agents.
+/// Your agents on the Brief: groups multiple finished answers from the same agent into one calm summary row
+/// (keeping in-flight requests visible), with one-click View and Dismiss (`markViewed`).
 struct BriefSentRequests: View {
     @Environment(\.apPalette) private var p
     var model: AgentSendModel
@@ -354,6 +355,47 @@ struct BriefSentRequests: View {
     /// The keys of the items shown on the Brief: their requests show on the items, not here as well.
     var onBrief: Set<String> = []
     var openTab: () -> Void
+
+    struct SummaryGroup: Identifiable {
+        var id: String
+        var lead: AgentRequestCue
+        var all: [AgentRequestCue]
+        var sendIDs: [String] { all.map(\.sendID) }
+
+        var summaryText: String {
+            guard all.count > 1, lead.phase == .answered else {
+                if lead.phase == .answered, let line = lead.line, !line.isEmpty {
+                    return "\(lead.agent) answered — \(line)"
+                }
+                return lead.briefText
+            }
+            // Pick the most substantive topic (skip tiny greetings like "whats up" / "morning" when a real topic exists).
+            let substantive = all.max(by: { ($0.line ?? $0.title).count < ($1.line ?? $1.title).count }) ?? lead
+            let topic = (substantive.line?.isEmpty == false ? substantive.line! : substantive.title)
+            let clipped = topic.count > 56 ? String(topic.prefix(53)) + "…" : topic
+            return "\(lead.agent) answered \(all.count) messages — \(clipped)"
+        }
+    }
+
+    private func grouped(_ cues: [AgentRequestCue]) -> [SummaryGroup] {
+        var out: [SummaryGroup] = []
+        var finishedByAgent: [String: [AgentRequestCue]] = [:]
+        var agentOrder: [String] = []
+        for c in cues {
+            if c.inFlight {
+                out.append(SummaryGroup(id: c.sendID, lead: c, all: [c]))
+            } else {
+                if finishedByAgent[c.agent] == nil { agentOrder.append(c.agent) }
+                finishedByAgent[c.agent, default: []].append(c)
+            }
+        }
+        for agent in agentOrder {
+            if let list = finishedByAgent[agent], let first = list.first {
+                out.append(SummaryGroup(id: "group:\(agent):\(first.sendID)", lead: first, all: list))
+            }
+        }
+        return out
+    }
 
     var body: some View {
         let cues = model.briefRequests(onBrief: onBrief)
@@ -364,7 +406,7 @@ struct BriefSentRequests: View {
                                   onLink: openTab)
                         .padding(.bottom, 4)
                 }
-                ForEach(cues, id: \.sendID) { c in BriefSentRequestRow(model: model, cue: c) }
+                ForEach(grouped(cues)) { g in BriefSentRequestRow(model: model, group: g) }
             }
         }
     }
@@ -373,25 +415,54 @@ struct BriefSentRequests: View {
 struct BriefSentRequestRow: View {
     @Environment(\.apPalette) private var p
     var model: AgentSendModel
-    var cue: AgentRequestCue
+    var group: BriefSentRequests.SummaryGroup
     @State private var hover = false
 
+    private var cue: AgentRequestCue { group.lead }
+
     var body: some View {
-        Button { model.view(cue.sendID) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: cue.phase == .answered ? "text.bubble" : cue.inFlight ? "paperplane" : "exclamationmark.bubble")
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(cue.phase == .answered ? p.voice : p.agents)
-                    .frame(width: 26, height: 26)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.agents.opacity(0.12)))
-                Text(cue.briefText).font(.system(size: 13.5)).foregroundStyle(hover ? p.ink : p.text).lineLimit(1)
-                if cue.inFlight || model.writingLines.contains(cue.sendID) { WorkingDots(tint: p.agents, size: 4) }
-                Spacer(minLength: 0)
-                if cue.showsView { Text("View").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.agents).fixedSize() }
+        HStack(spacing: 10) {
+            Button {
+                model.markViewed(group.sendIDs)
+                model.view(cue.sendID)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: cue.phase == .answered ? "text.bubble" : cue.inFlight ? "paperplane" : "exclamationmark.bubble")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(cue.phase == .answered ? p.voice : p.agents)
+                        .frame(width: 26, height: 26)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.agents.opacity(0.12)))
+                    Text(group.summaryText)
+                        .font(.system(size: 13.5))
+                        .foregroundStyle(hover ? p.ink : p.text)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if cue.inFlight || model.writingLines.contains(cue.sendID) { WorkingDots(tint: p.agents, size: 4) }
+                    Spacer(minLength: 4)
+                    if cue.showsView { Text("View").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.agents).fixedSize() }
+                }
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+
+            if !cue.inFlight {
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        model.markViewed(group.sendIDs)
+                    }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(hover ? p.dim : p.faint)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(hover ? p.card2 : Color.clear))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Dismiss from Brief (stays in Agents)")
+                .accessibilityLabel(Text("Dismiss \(cue.agent) summary from Brief"))
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
         .onHover { hover = $0 }
         .help(cue.help(now: model.now()))
     }

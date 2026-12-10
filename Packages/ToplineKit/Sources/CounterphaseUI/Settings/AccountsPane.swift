@@ -20,8 +20,10 @@ struct AccountsPane: View {
     var body: some View {
         GuidedTitle(symbol: "person.crop.circle", title: "Accounts",
                     subtitle: "Mail accounts, task apps, and notes & export folders in one place.",
-                    tint: tint)
+                    tint: tint).settingAnchor("pane.accounts")
         GuidedHeading("Mail accounts", tint: tint)
+            .settingAnchor("accounts.mail")
+            .onAppear { model.reloadConnections() }
         if model.accounts.isEmpty { GuidedNote("No account yet.") }
         ForEach(model.accounts) { a in
             AccountCard(model: model, account: a, tint: tint)
@@ -45,10 +47,15 @@ struct AccountsPane: View {
                 .onAppear { if model.form.clientID.isEmpty { model.form.clientID = model.suggestedOutlookClientID } }
         } else {
             HStack { PillButton("Add an account", primary: tint) { model.addingAccount = true }; Spacer(minLength: 0) }
+            .settingAnchor("accounts.add")
         }
-        GuidedHeading("Task apps", tint: SettingsPane.tasks.tint(p)).padding(.top, 6).id("section.tasks")
+        if let readwise = model.services.readwise {
+            GuidedHeading("Reading list", tint: tint).padding(.top, 6).settingAnchor("section.readwise")
+            ReadwiseCard(sync: readwise, tint: tint)
+        }
+        GuidedHeading("Task apps", tint: SettingsPane.tasks.tint(p)).padding(.top, 6).settingAnchor("section.tasks")
         TaskAppsPane(model: model, tint: SettingsPane.tasks.tint(p), embedded: true)
-        GuidedHeading("Notes & export", tint: SettingsPane.knowledge.tint(p)).padding(.top, 6).id("section.knowledge")
+        GuidedHeading("Notes & export", tint: SettingsPane.knowledge.tint(p)).padding(.top, 6).settingAnchor("section.knowledge")
         KnowledgePane(model: model, tint: SettingsPane.knowledge.tint(p), embedded: true)
     }
 
@@ -112,6 +119,8 @@ struct AccountCard: View {
     var tint: Color
     @State private var showFolders = false
     @State private var confirmRemove = false
+    @State private var editingPassword = false
+    @State private var newPassword = ""
 
     var body: some View {
         let connection = model.connections[account.id] ?? .notSyncedYet
@@ -134,6 +143,12 @@ struct AccountCard: View {
                 StatusPill(text: connection.label, color: color(connection)).fixedSize()
                     .help(Self.statusHelp(connection))
                 menu
+            }
+            if !staticRendering {
+                recoveryRow(connection: connection)
+            }
+            if let fb = model.accountFeedback[account.id] {
+                GuidedNote(fb.text, color: fb.failed ? p.overdue : p.dim)
             }
             Rectangle().fill(p.line).frame(height: 1)
             HStack(spacing: 10) {
@@ -217,6 +232,72 @@ struct AccountCard: View {
         }
     }
 
+    @ViewBuilder private func recoveryRow(connection: AccountConnection) -> some View {
+        let busy = model.reconnectingAccountID == account.id
+        let needsAttention: Bool = switch connection {
+        case .failed, .noPassword: true
+        case .connected, .notSyncedYet: false
+        }
+        if needsAttention || editingPassword {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    let message: String = switch connection {
+                    case .failed: account.provider == .outlook
+                        ? "Sync failed. Retry or sign in with Microsoft again."
+                        : "Sync failed. Retry or update your app password."
+                    case .noPassword: "No password saved for this account."
+                    default: "Update app password for \(account.username)"
+                    }
+                    Text(message)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(needsAttention ? p.overdue : p.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if busy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        if case .failed = connection {
+                            QuietButton(title: "Retry") { model.retryAccountSync(account.id) }
+                                .help("Retry syncing this account now")
+                        }
+                        if account.provider == .outlook {
+                            PillButton("Sign in again", primary: p.overdue, compact: true) {
+                                Task { await model.resignInOutlook(account.id) }
+                            }
+                            .help("Sign in with Microsoft again to refresh access")
+                        } else if !editingPassword {
+                            PillButton("Update password…", primary: tint, compact: true) {
+                                editingPassword = true
+                            }
+                            .help("Enter a new app password for this account")
+                        }
+                    }
+                }
+                if editingPassword && account.provider != .outlook {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        GuidedField(label: "New app password", placeholder: "xxxx-xxxx-xxxx-xxxx", text: $newPassword, secure: true)
+                        PillButton(busy ? "Testing…" : "Test & save", primary: tint, compact: true) {
+                            Task {
+                                if await model.updateAccountPassword(account.id, password: newPassword) {
+                                    newPassword = ""
+                                    editingPassword = false
+                                }
+                            }
+                        }
+                        .disabled(newPassword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
+                        QuietButton(title: "Cancel") {
+                            newPassword = ""
+                            editingPassword = false
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: APRadius.tile, style: .continuous)
+                .fill((needsAttention ? p.overdue : p.line).opacity(0.08)))
+        }
+    }
+
     @ViewBuilder private var menu: some View {
         let icon = Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.dim)
             .frame(width: 26, height: 26).contentShape(Rectangle())
@@ -224,6 +305,13 @@ struct AccountCard: View {
             icon
         } else {
             Menu {
+                Button("Retry sync") { model.retryAccountSync(account.id) }
+                if account.provider == .outlook {
+                    Button("Sign in again…") { Task { await model.resignInOutlook(account.id) } }
+                } else {
+                    Button("Update password…") { editingPassword = true }
+                }
+                Divider()
                 Button("Change folders…") { showFolders = true }
                 Divider()
                 Button("Remove account…", role: .destructive) { confirmRemove = true }
@@ -256,7 +344,7 @@ struct AccountCard: View {
         case .connected(let ts): "Last synced \(when(ts))"
         case .failed(let ts): "The sync at \(when(ts)) could not read every folder. Try Sync Now or check your connection."
         case .notSyncedYet: "It syncs within a few minutes of being added."
-        case .noPassword: "No app password is saved. Remove the account and add it again."
+        case .noPassword: "No app password is saved. Use Update password to reconnect."
         }
     }
 
@@ -390,10 +478,9 @@ struct AccountFoldersSheet: View {
                 Text(role).font(.system(size: 12)).foregroundStyle(p.faint).lineLimit(1)
             }
             Spacer(minLength: 8)
-            GuidedSwitch(tint: tint, on: Binding(get: { row.sync }, set: { model.setSync($0, folder: row.name, account: accountID) }))
+            GuidedSwitch(row.group == .filed ? "Show \(row.title)" : "Read \(row.title)", on: Binding(get: { row.sync }, set: { model.setSync($0, folder: row.name, account: accountID) }))
                 .disabled(!row.editable)
                 .opacity(row.editable ? 1 : 0.5)
-                .accessibilityLabel(row.group == .filed ? "Show \(row.title)" : "Read \(row.title)")
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 36)

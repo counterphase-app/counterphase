@@ -156,6 +156,8 @@ public final class CounterphaseRuntime {
     @ObservationIgnored var reloadDelay: Duration = .milliseconds(400)
     @ObservationIgnored private var trackerMail: [TrackerMail] = []
     @ObservationIgnored private var calendarState: BriefCalendar = .events([])
+    /// "Calendar access is off" while Counterphase's own (local) events still show in `calendarState`.
+    @ObservationIgnored private var calendarNote: String?
     @ObservationIgnored let weather: (any WeatherFetching)?
     /// Upcoming's per-day weather and public holidays (Upcoming/UpcomingExtras.swift). Nil fetchers: cached values only.
     @ObservationIgnored let forecastFetcher: (any ForecastFetching)?
@@ -253,6 +255,7 @@ public final class CounterphaseRuntime {
         smartRunner = runner
         mail.runSmart = { [weak runner] action, item in runner?.run(action, on: item) }
         configureTracking(runner: runner, primary: classifiers.primary)     // Tracking panel (RuntimeTracking.swift)
+        configureFollowUps()                    // Track (W): follow-up tracking for mail (RuntimeFollowUps.swift)
         configureUpcoming()                     // Agenda: Calendar five weeks ahead and further (RuntimeUpcoming.swift)
         configureKnowledge(runner: runner)      // R4: Summary panel, knowledge saves, agent hand-over (RuntimeKnowledge.swift)
         brief.runSmart = { [weak runner, weak brief] action, item in
@@ -325,6 +328,7 @@ public final class CounterphaseRuntime {
         configureAgentIcons()       // agent faces: custom, app icon or monogram (AgentIcons.swift)
         configureTaskApps()         // Todoist and Things (RuntimeTasks.swift)
         configureQuickAdd()         // Quick add in Agenda, ⌘N (RuntimeQuickAdd.swift)
+        configureScreenshotAgenda() // Screenshot to Agenda: drop, paste or pick an image (RuntimeScreenshot.swift)
         configureShare()            // Share… (⇧S) by email from your own account (RuntimeShare.swift)
         configureTeaching()         // Tell Counterphase… and What Counterphase knows (Knowledge/TeachShell.swift)
         configureChips()
@@ -637,6 +641,8 @@ public final class CounterphaseRuntime {
         scheduler.start(accounts: accounts, observeSystem: deps.liveMail != nil)
         startPush()     // the inbox made, the helper linked, what waits imported
         if deps.liveMail != nil {
+            // Files staged for coding agents a week ago or more go now, not only on the next send.
+            Task.detached(priority: .utility) { AgentAttachmentStaging.live.cleanup() }
             _ = try? CredentialCleanupStore.retryAll(in: store, using: KeychainMailCredentials().keychain)
             observeSourceRefresh()
             let centre = NotificationCenter.default
@@ -689,6 +695,7 @@ public final class CounterphaseRuntime {
         folderEvents?.stop()
         folderEvents = nil
         agentsDeferred?.cancel()
+        shell.agents.cliRunner?.invalidate()
         arrivals.stop()
     }
 
@@ -716,6 +723,29 @@ public final class CounterphaseRuntime {
         shell.tasks?.refreshDue(force: true)      // Task apps: today's and overdue to-dos, now
         forceFeeds = true
         refresh()
+    }
+
+    /// True while Mail or Brief has queued/in-flight mailbox writes (archive, bulk archive, delete, flags, send).
+    public var hasPendingMailWrites: Bool {
+        shell.mail.hasPendingMailWrites || shell.brief.hasPendingMailWrites
+    }
+
+    /// Waits for queued mailbox writes to reach the server before app termination, bounded by `timeout` so an offline
+    /// server never blocks Quit indefinitely.
+    public func flushPendingMailWrites(timeout: Duration = .seconds(25)) async {
+        guard hasPendingMailWrites else { return }
+        var finished = false
+        let drain = Task { @MainActor in
+            await self.shell.mail.waitForMailWrites()
+            await self.shell.brief.waitForMailWrites()
+            await self.deps.mailActions.waitUntilIdle()
+            finished = true
+        }
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !finished, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if !finished { drain.cancel() }
     }
 
     /// Waits until the cycle, the summaries, the shadow run and any reload have finished. For tests and previews.
@@ -773,6 +803,7 @@ public final class CounterphaseRuntime {
         refreshOutThere(force: force)
         refreshConnections()
         refreshGrok()
+        if let readwise = shell.readwise { track { await readwise.syncIfDue() } }
         updateFooter()
     }
 
@@ -822,7 +853,11 @@ public final class CounterphaseRuntime {
         if !reports.isEmpty, errors.isEmpty { lastSynced = deps.now() }
         noteHealth(reports)         // Needs a hand: each account's run of failures (RuntimeExtras.swift)
         lastError = errors.first.map(MailFailure.plain)      // shown in the sidebar's foot and onboarding's Ready step
-        if !faults.isEmpty { self.faults = faults }
+        if !faults.isEmpty {
+            self.faults = faults
+        } else if !reports.isEmpty && errors.isEmpty {
+            self.faults = []
+        }
         shell.faults = self.faults
     }
 
@@ -909,10 +944,12 @@ public final class CounterphaseRuntime {
             shell.mail.invalidateReaderConversation()
             await fileAgentMail(built.items)    // agents' updates by email, filed before Mail sees them (RuntimeAgentMail.swift)
             await shell.agents.email?.readAnswers()   // "Sent · Muse answered" only on a reply in that send's thread
+            shell.agents.email?.reloadFromOptions()   // the agent pages' From and route line, read here rather than while drawing
             let attributed = await attributeMail(built.items)   // whose mail it is, per message (RuntimeAttribution.swift)
             keepAgentMailOut()        // agent exchanges into the Counterphase folder, in the background (RuntimeAgentMail.swift)
             resendAgentSetups()       // new instructions for paired email agents, once per version (RuntimeAgentMail.swift)
-            let items = Self.capAgentAccountMail(built.items, attributed, agentOnly: shell.mail.agentOnlyAccounts)
+            var items = Self.capAgentAccountMail(built.items, attributed, agentOnly: shell.mail.agentOnlyAccounts)
+            items = await watchFollowUps(items, owner: owner)     // Track (W): a real reply closes its tracker (RuntimeFollowUps.swift)
             assistantMail(items)      // personal agents that email (RuntimeR4Personal.swift)
             let wasLoaded = shell.mail.storeLoaded
             if items != shell.mail.storeItems || roots != shell.mail.conversations {
@@ -1068,21 +1105,26 @@ public final class CounterphaseRuntime {
         let mail = hidden.isEmpty && filed.isEmpty && agents.isEmpty ? shell.mail.storeItems
             : shell.mail.storeItems.filter { !filed.contains($0.id) && !agents.contains($0.id) && !hidden.contains(MailAssistants.address($0.addr)) }
         return BriefInputs(mail: mail, reminders: reminders.phase == .ready ? reminders.items : [], remindersError: remindersError,
-                           calendar: calendarState, trackerMail: trackerMail)
+                           calendar: calendarState, calendarNote: calendarNote, trackerMail: trackerMail)
     }
 
     /// Today's and tomorrow's events for the Brief, read only when access is granted (never asks).
+    /// With access off, Counterphase's own (local) events still show, with the "Calendar access is off" line beside them.
     func readCalendar(_ permission: EventKitPermission) async {
+        calendarNote = nil
         switch permission {
         case .granted:
             if let list = try? await deps.events.upcoming() { calendarState = .events(list.map(BriefEvent.init)) }
             else { calendarState = .unavailable("Calendar could not be read") }
         case .notDetermined:
-            calendarState = .events([])
+            calendarState = .events(await deps.events.upcomingLocal().map(BriefEvent.init))
         default:
-            calendarState = .unavailable("Calendar access is off; allow it in System Settings → Privacy & Security → Calendars")
+            calendarState = .events(await deps.events.upcomingLocal().map(BriefEvent.init))
+            calendarNote = Self.calendarOffNote
         }
     }
+
+    static let calendarOffNote = "Calendar access is off; allow it in System Settings → Privacy & Security → Calendars"
 
     // MARK: Opening a mail
 

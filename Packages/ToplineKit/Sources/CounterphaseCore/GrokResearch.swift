@@ -146,18 +146,63 @@ public struct GrokTopicSpec: Codable, Sendable, Hashable, Identifiable {
 public enum GrokHandles {
     public static func isValid(_ h: String) -> Bool { h.range(of: GrokLimits.handlePattern, options: .regularExpression) != nil }
 
-    /// "@name", "name", "x.com/name" or "https://twitter.com/name" → "name"; nil when it cannot be a handle.
-    public static func normalise(_ input: String) -> String? {
+    /// X's own pages: a pasted link can point at one, but none is an account (9 December 2026).
+    public static let reservedPaths: Set<String> = [
+        "home", "explore", "i", "search", "settings", "intent", "notifications", "messages", "compose", "hashtag",
+        "login", "logout", "signup", "tos", "privacy", "share", "account", "jobs", "lists", "bookmarks", "communities",
+        "premium", "verified", "help", "download", "who_to_follow",
+    ]
+    static let hosts = ["www.x.com", "x.com", "mobile.x.com", "www.twitter.com", "twitter.com", "mobile.twitter.com"]
+
+    /// What was typed or pasted in an X field, as understood.
+    public enum Parsed: Sendable, Hashable {
+        case empty
+        case handle(String)
+        /// Cannot be an X handle; the reason in words.
+        case invalid(String)
+
+        public var handle: String? { if case .handle(let h) = self { h } else { nil } }
+    }
+
+    public static let invalidCharacters = "X handles are letters, numbers and _, up to 15."
+
+    /// Reads "@name", "name", "x.com/name" or "https://twitter.com/name/status/1?s=20" as a handle, and says why
+    /// when it cannot be one (a page on X such as x.com/home, a link to another site, a wrong character).
+    public static func parse(_ input: String) -> Parsed {
         var s = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["https://", "http://"] where s.lowercased().hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)) }
+        guard !s.isEmpty else { return .empty }
+        var link = false
+        for prefix in ["https://", "http://"] where s.lowercased().hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)); link = true }
         let lower = s.lowercased()
-        for host in ["www.x.com/", "x.com/", "www.twitter.com/", "twitter.com/", "mobile.twitter.com/"] where lower.hasPrefix(host) {
-            s = String(s.dropFirst(host.count)).split(separator: "/").first.map(String.init) ?? ""
-            break
+        if let host = hosts.first(where: { lower == $0 || lower.hasPrefix($0 + "/") }) {
+            let path = String(s.dropFirst(host.count)).drop(while: { $0 == "/" })
+            let first = path.split(whereSeparator: { $0 == "/" || $0 == "?" || $0 == "#" }).first.map(String.init) ?? ""
+            if first.isEmpty { return .invalid("Paste a link to someone's profile, like x.com/name.") }
+            if reservedPaths.contains(first.lowercased()) { return .invalid("x.com/\(first) is a page on X, not an account.") }
+            let h = first.hasPrefix("@") ? String(first.dropFirst()) : first
+            return isValid(h) ? .handle(h) : .invalid(invalidCharacters)
         }
+        if link || s.contains("/") { return .invalid("That is not an X link. Paste x.com/name or type @name.") }
         if s.hasPrefix("@") { s.removeFirst() }
         s = String(s.split(separator: "?").first ?? "")
-        return isValid(s) ? s : nil
+        return isValid(s) ? .handle(s) : .invalid(invalidCharacters)
+    }
+
+    /// "@name", "name", "x.com/name" or "https://twitter.com/name" → "name"; nil when it cannot be a handle (X's own
+    /// pages such as x.com/home included).
+    public static func normalise(_ input: String) -> String? { parse(input).handle }
+
+    /// Looks like an X profile link (so an alias holding one is read as a handle, not a nickname).
+    public static func isXLink(_ input: String) -> Bool {
+        var s = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for prefix in ["https://", "http://"] where s.hasPrefix(prefix) { s = String(s.dropFirst(prefix.count)) }
+        return hosts.contains { s.hasPrefix($0 + "/") }
+    }
+
+    /// The account's page on X, for Check on X ↗ (opened in the browser; Counterphase makes no request).
+    public static func profileURL(_ handle: String) -> URL? {
+        guard isValid(handle) else { return nil }
+        return URL(string: "https://x.com/\(handle)")
     }
 
     /// A comma- or space-separated list typed in Settings, de-duplicated (case-insensitively), invalid ones returned apart.
@@ -300,6 +345,9 @@ public enum GrokFavourites {
     public static func maxPosts(for handles: Int) -> Int { XPeopleAPI.maxPosts(for: handles) }
     /// A manual refresh within this long of the last one is skipped (a double click is not two bills).
     public static let manualGap: TimeInterval = 120
+    /// A handle just added or edited is checked once at once, this far back (9 December 2026), so a typo or an empty
+    /// account shows in a minute rather than days later.
+    public static let firstCheckLookback: TimeInterval = 7 * 86_400
 
     /// Handles in batches of `batchSize`, de-duplicated case-insensitively, at most `maxBatches`.
     public static func batches(_ handles: [String]) -> [[String]] {
@@ -417,8 +465,73 @@ public struct GrokPersonCheck: Codable, Sendable, Hashable {
     public var lastPostAt: Date?
     /// Good refreshes in a row that found nothing from the account.
     public var quietRuns = 0
-    public init(checkedAt: Date? = nil, lastPostAt: Date? = nil, quietRuns: Int = 0) {
-        self.checkedAt = checkedAt; self.lastPostAt = lastPostAt; self.quietRuns = quietRuns
+    /// The reader said "It's just quiet" about a handle never seen posting: no more hint for it (9 December 2026).
+    public var acknowledgedQuiet: Bool?
+    public init(checkedAt: Date? = nil, lastPostAt: Date? = nil, quietRuns: Int = 0, acknowledgedQuiet: Bool? = nil) {
+        self.checkedAt = checkedAt; self.lastPostAt = lastPostAt; self.quietRuns = quietRuns; self.acknowledgedQuiet = acknowledgedQuiet
+    }
+}
+
+/// How one favourite X handle is doing, from what is already stored (9 December 2026). Only `neverSeen` asks for
+/// attention, and only as one quiet line: Grok is a search and can miss a real account, so the words never say the
+/// account does not exist.
+public enum XHandleHealth: Sendable, Hashable {
+    /// Not checked yet.
+    case new
+    /// A post was seen in the last `activeDays`.
+    case active(lastPost: Date)
+    /// Checked, nothing found yet, fewer than `neverSeenAfter` times.
+    case nothingYet(checks: Int)
+    /// Never seen posting after `neverSeenAfter` checks: maybe a typo.
+    case neverSeen(checks: Int)
+    /// A post was seen, but not for `activeDays`.
+    case quiet(since: Date)
+
+    public static let neverSeenAfter = 3
+    public static let activeDays = 30
+
+    public static func of(_ check: GrokPersonCheck?, now: Date) -> XHandleHealth {
+        guard let check, check.checkedAt != nil || check.lastPostAt != nil else { return .new }
+        if let last = check.lastPostAt {
+            return now.timeIntervalSince(last) <= TimeInterval(activeDays) * 86_400 ? .active(lastPost: last) : .quiet(since: last)
+        }
+        return check.quietRuns >= neverSeenAfter ? .neverSeen(checks: check.quietRuns) : .nothingYet(checks: check.quietRuns)
+    }
+
+    /// Asks for the one calm line (never seen, and the reader has not said it is just quiet).
+    public static func needsHint(_ check: GrokPersonCheck?, now: Date) -> Bool {
+        guard case .neverSeen = of(check, now: now) else { return false }
+        return check?.acknowledgedQuiet != true
+    }
+
+    /// The handles among `handles` that need the hint, in their order.
+    public static func hinted(_ handles: [String], checks: [String: GrokPersonCheck], now: Date) -> [String] {
+        handles.filter { needsHint(checks[$0.lowercased()], now: now) }
+    }
+
+    /// The status on the person's row: "Last post 2 days ago", "No posts found yet"…
+    public func title(now: Date) -> String {
+        switch self {
+        case .new: return "Not checked yet"
+        case .active(let d): return "Last post " + Self.ago(d, now: now)
+        case .nothingYet: return "Nothing found yet"
+        case .neverSeen: return "No posts found yet"
+        case .quiet(let d):
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_GB")
+            f.dateFormat = "d MMMM"
+            return "Quiet since " + f.string(from: d)
+        }
+    }
+
+    public var needsAttention: Bool { if case .neverSeen = self { true } else { false } }
+
+    static func ago(_ d: Date, now: Date) -> String {
+        let s = max(0, now.timeIntervalSince(d))
+        if s < 3600 { return "just now" }
+        if s < 86_400 { let h = Int(s / 3600); return "\(h) \(h == 1 ? "hour" : "hours") ago" }
+        let days = Int(s / 86_400)
+        return days == 1 ? "yesterday" : "\(days) days ago"
     }
 }
 

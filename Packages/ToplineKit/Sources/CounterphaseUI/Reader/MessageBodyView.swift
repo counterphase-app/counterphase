@@ -141,6 +141,8 @@ struct MessageBodyView: NSViewRepresentable {
     var compactPadding: Bool = false
     /// Optional reading typography (Settings → Appearance → Reading typography) applied to plain-text and default mail text.
     var readingStyle: ReadingStyle = ReadingStyleStore.shared.style
+    /// Optional stable identity of the mail being shown, so switching between two items with identical HTML still re-reports height.
+    var documentID: Int64 = 0
     /// Called on the main actor whenever the rendered document height changes (used when `embedsInScrollView` is true).
     var onContentHeight: (@MainActor (CGFloat) -> Void)? = nil
 
@@ -150,6 +152,82 @@ struct MessageBodyView: NSViewRepresentable {
     }
 
     static let heightHandlerName = "counterphaseBodyHeight"
+
+    /// Client-world script installed at `atDocumentEnd` (and re-run on `didFinish`) when embedded in an outer SwiftUI
+    /// `ScrollView`. Overrides email viewport-locking rules (`html, body { height: 100% !important; overflow: hidden }`),
+    /// unlocks viewport-trapped inner scroll wrappers (e.g. `height: 100vh; overflow: auto` or `position: fixed; inset: 0`),
+    /// measures the full document height including out-of-flow floats/absolute children, and posts updates to native.
+    static let embeddedHeightScript: String = """
+    (function(){
+        if (!document.getElementById('cp-embed-scroll')) {
+            const st = document.createElement('style');
+            st.id = 'cp-embed-scroll';
+            st.textContent = 'html:root, html:root > body { height: auto !important; min-height: 0 !important; max-height: none !important; overflow-y: visible !important; position: static !important; }';
+            (document.documentElement || document.head || document.body).appendChild(st);
+        }
+        const measure = () => {
+            const body = document.body;
+            const de = document.documentElement;
+            if (!body) return 0;
+            const csBody = getComputedStyle(body);
+            const padTop = parseFloat(csBody.paddingTop) || 0;
+            const padBottom = parseFloat(csBody.paddingBottom) || 0;
+            const bodyTop = body.getBoundingClientRect().top;
+            const vh = window.innerHeight || 0;
+            const bodyContentH = Math.max(body.scrollHeight, body.offsetHeight) - padTop - padBottom;
+            if (vh > 0) {
+                for (const el of body.querySelectorAll('*')) {
+                    if (el.clientHeight <= 0 || el.scrollHeight <= el.clientHeight + 2) continue;
+                    const cs = getComputedStyle(el);
+                    if (cs.overflowY !== 'auto' && cs.overflowY !== 'scroll') continue;
+                    const viewportSized = el.clientHeight >= vh - 4;
+                    const trappedWrapper = bodyContentH <= vh + 20 && el.clientHeight >= vh - 40;
+                    if (cs.position === 'fixed' || viewportSized || trappedWrapper) {
+                        el.style.setProperty('height', 'auto', 'important');
+                        el.style.setProperty('max-height', 'none', 'important');
+                        el.style.setProperty('overflow-y', 'visible', 'important');
+                        if (cs.position === 'fixed') {
+                            el.style.setProperty('position', 'static', 'important');
+                        }
+                    }
+                }
+            }
+            let h = Math.max(body.scrollHeight, body.offsetHeight);
+            for (const el of body.children) {
+                const tag = el.tagName;
+                if (tag === 'STYLE' || tag === 'SCRIPT' || tag === 'LINK') continue;
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none') continue;
+                const r = el.getBoundingClientRect();
+                const bottom = (r.bottom - bodyTop) + padBottom;
+                if (bottom > h) h = bottom;
+            }
+            if (de && vh > 0 && de.scrollHeight > vh + 1) {
+                h = Math.max(h, de.scrollHeight);
+            }
+            return Math.ceil(h);
+        };
+        const post = () => {
+            const h = measure();
+            if (h > 0 && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(heightHandlerName)) {
+                window.webkit.messageHandlers.\(heightHandlerName).postMessage(h);
+            }
+        };
+        window.__cpMeasureHeight = post;
+        post();
+        requestAnimationFrame(post);
+        if (!window.__cpHeightObserved) {
+            window.__cpHeightObserved = true;
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(post);
+                if (document.body) ro.observe(document.body);
+                if (document.documentElement) ro.observe(document.documentElement);
+            }
+            document.addEventListener('toggle', post, true);
+            document.addEventListener('load', post, true);
+        }
+    })();
+    """
 
     func makeCoordinator() -> Coordinator {
         Coordinator(darkMode: darkMode, darkStyle: darkStyle, onLink: onLink,
@@ -164,6 +242,10 @@ struct MessageBodyView: NSViewRepresentable {
             config.userContentController.add(WeakScriptMessageHandler(context.coordinator),
                                              contentWorld: .defaultClient,
                                              name: Self.heightHandlerName)
+            config.userContentController.addUserScript(WKUserScript(source: Self.embeddedHeightScript,
+                                                                    injectionTime: .atDocumentEnd,
+                                                                    forMainFrameOnly: true,
+                                                                    in: .defaultClient))
         }
         let webView = ReaderLinkWebView(frame: .zero, configuration: config)
         webView.forwardVerticalScroll = embedsInScrollView
@@ -176,7 +258,7 @@ struct MessageBodyView: NSViewRepresentable {
         webView.setAccessibilityLabel("Message body")
         ReaderDarkEngine.update(webView, dark: darkMode, style: darkStyle, observeDynamic: false, evaluateNow: false)
         context.coordinator.dates = dates
-        context.coordinator.load(html: html, in: webView)
+        context.coordinator.load(html: html, documentID: documentID, in: webView)
         return webView
     }
 
@@ -191,7 +273,7 @@ struct MessageBodyView: NSViewRepresentable {
         context.coordinator.setCompactPadding(compactPadding, in: webView)
         context.coordinator.setReadingStyle(readingStyle, in: webView)
         context.coordinator.setDarkMode(darkMode, style: darkStyle, in: webView)
-        context.coordinator.load(html: html, in: webView)
+        context.coordinator.load(html: html, documentID: documentID, in: webView)
     }
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
@@ -226,6 +308,9 @@ struct MessageBodyView: NSViewRepresentable {
         /// Open here / Open in browser from the link menu, for the navigation it starts.
         var latch = LinkIntentLatch()
         private var loaded: String?
+        private var loadedDocumentID: Int64 = 0
+        private var activeNavigation: WKNavigation?
+        private var pendingLoad = false
         private var hasFinishedLoad = false
         private var lastReportedHeight: CGFloat = 0
 
@@ -247,6 +332,7 @@ struct MessageBodyView: NSViewRepresentable {
             readingStyle = style
             guard hasFinishedLoad else { return }
             applyReadingStyle(in: webView)
+            if embedsInScrollView { recalculateHeight(in: webView) }
         }
 
         private func applyReadingStyle(in webView: WKWebView) {
@@ -270,8 +356,13 @@ struct MessageBodyView: NSViewRepresentable {
             guard compact != compactPadding else { return }
             compactPadding = compact
             guard hasFinishedLoad, embedsInScrollView else { return }
-            let js = compact
-                ? "if(!document.getElementById('cp-compact-pad')){const st=document.createElement('style');st.id='cp-compact-pad';st.textContent='body{padding:6px 14px 14px 14px !important}';document.head.appendChild(st);}"
+            applyCompactPadding(in: webView)
+            recalculateHeight(in: webView)
+        }
+
+        private func applyCompactPadding(in webView: WKWebView) {
+            let js = compactPadding
+                ? "if(!document.getElementById('cp-compact-pad')){const st=document.createElement('style');st.id='cp-compact-pad';st.textContent='html:root > body{padding:6px 14px 14px 14px !important}';(document.documentElement||document.head).appendChild(st);}"
                 : "document.getElementById('cp-compact-pad')?.remove();"
             webView.evaluateJavaScript(js, in: nil, in: .defaultClient) { _ in }
         }
@@ -283,10 +374,22 @@ struct MessageBodyView: NSViewRepresentable {
             ReaderDarkEngine.update(webView, dark: dark, style: style, observeDynamic: false, evaluateNow: hasFinishedLoad)
         }
 
-        func load(html: String, in webView: WKWebView) {
-            if loaded == html { return }
+        func load(html: String, documentID: Int64 = 0, in webView: WKWebView) {
+            if loaded == html {
+                if documentID != loadedDocumentID {
+                    loadedDocumentID = documentID
+                    lastReportedHeight = 0
+                    if embedsInScrollView, !pendingLoad {
+                        recalculateHeight(in: webView)
+                    }
+                }
+                return
+            }
             loaded = html
+            loadedDocumentID = documentID
             hasFinishedLoad = false
+            pendingLoad = true
+            activeNavigation = nil
             lastReportedHeight = 0
             loadTask?.cancel()
             let rendered = MessageBodyPolicy.readerDocument(html)
@@ -309,57 +412,47 @@ struct MessageBodyView: NSViewRepresentable {
                 guard ready else {
                     // No blocking rule list: the page is shown as plain text, with no pictures and nothing to fetch.
                     images.allowed = false
-                    webView.loadHTMLString(MessageBodyPolicy.plainFallback(document), baseURL: nil)
+                    self.activeNavigation = webView.loadHTMLString(MessageBodyPolicy.plainFallback(document), baseURL: nil)
                     return
                 }
                 images.allowed = remote
-                webView.loadHTMLString(document, baseURL: nil)
+                self.activeNavigation = webView.loadHTMLString(document, baseURL: nil)
+            }
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            guard navigation === activeNavigation else { return }
+            pendingLoad = false
+            if embedsInScrollView, compactPadding {
+                applyCompactPadding(in: webView)
             }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard navigation === activeNavigation else { return }
+            pendingLoad = false
             hasFinishedLoad = true
             if darkMode {
                 ReaderDarkEngine.update(webView, dark: true, style: darkStyle, observeDynamic: false, evaluateNow: true)
             }
             applyReadingStyle(in: webView)
             if embedsInScrollView {
+                applyCompactPadding(in: webView)
                 installHeightObserver(in: webView)
             }
         }
 
         private func installHeightObserver(in webView: WKWebView) {
-            let paddingRule = compactPadding
-                ? "if(!document.getElementById('cp-compact-pad')){const st=document.createElement('style');st.id='cp-compact-pad';st.textContent='body{padding:6px 14px 14px 14px !important}';document.head.appendChild(st);}"
-                : ""
-            let script = """
-            (function(){
-                \(paddingRule)
-                const post = () => {
-                    const body = document.body;
-                    if (!body) return;
-                    const h = Math.ceil(Math.max(body.scrollHeight, body.offsetHeight));
-                    if (h > 0 && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(MessageBodyView.heightHandlerName)) {
-                        window.webkit.messageHandlers.\(MessageBodyView.heightHandlerName).postMessage(h);
-                    }
-                };
-                post();
-                requestAnimationFrame(post);
-                if (!window.__cpHeightObserved) {
-                    window.__cpHeightObserved = true;
-                    if (typeof ResizeObserver !== 'undefined' && document.body) {
-                        new ResizeObserver(post).observe(document.body);
-                    }
-                    document.addEventListener('toggle', post, true);
-                    document.addEventListener('load', post, true);
-                }
-            })();
-            """
-            webView.evaluateJavaScript(script, in: nil, in: .defaultClient) { _ in }
+            webView.evaluateJavaScript(MessageBodyView.embeddedHeightScript, in: nil, in: .defaultClient) { _ in }
+        }
+
+        private func recalculateHeight(in webView: WKWebView) {
+            webView.evaluateJavaScript("window.__cpMeasureHeight && window.__cpMeasureHeight();", in: nil, in: .defaultClient) { _ in }
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == MessageBodyView.heightHandlerName,
+            guard !pendingLoad,
+                  message.name == MessageBodyView.heightHandlerName,
                   let raw = (message.body as? NSNumber)?.doubleValue else { return }
             let clamped = max(60, min(CGFloat(raw), 24_000))
             if abs(clamped - lastReportedHeight) >= 1 {

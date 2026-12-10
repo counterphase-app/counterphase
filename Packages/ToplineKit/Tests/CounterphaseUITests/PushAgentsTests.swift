@@ -417,6 +417,24 @@ private struct QuietSync: MailSyncing {
         #expect(try String(contentsOf: file, encoding: .utf8) == "not json")
     }
 
+    /// "Set up for me" with ~/.gemini granted: the named hooks entry in config/hooks.json, the owner's entries kept,
+    /// the config beside Antigravity CLI's own state, and a hello so Counterphase asks to allow it.
+    @Test func setUpForMeWritesAntigravityHooksIntoTheGrantedGeminiFolder() throws {
+        let h = try PushHarness()
+        let model = PushAgentsModel(engine: h.engine)
+        let gemini = h.home.appending(path: ".gemini", directoryHint: .isDirectory)
+        let hooksFile = gemini.appending(path: AgentProfile.antigravity.hooksFile!)
+        try FileManager.default.createDirectory(at: hooksFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: ["mine": ["Stop": [["hooks": [["type": "command", "command": "say done"]]]]]])
+            .write(to: hooksFile)
+        let said = model.setUpForMe(.antigravity, folder: gemini)
+        #expect(said == "Set up. Allow Antigravity CLI when it asks.")
+        let obj = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: hooksFile)) as? [String: Any])
+        #expect(Set(obj.keys) == ["mine", "counterphase"])
+        #expect(FileManager.default.fileExists(atPath: gemini.appending(path: "antigravity-cli/\(AgentConfig.fileName)").path))
+        #expect(AttentionHooks.snippet(.antigravity).contains("PreInvocation"))
+    }
+
     @Test func everyFailureReadsAsASentence() {
         let cases: [any Error] = [
             CocoaError(.fileWriteNoPermission), CocoaError(.fileWriteOutOfSpace), CocoaError(.fileNoSuchFile),

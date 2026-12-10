@@ -71,8 +71,10 @@ public struct HandoverAvailability: Sendable, Hashable {
     /// `mdls -name kMDItemCFBundleIdentifier`). Terminal alone never counts.
     public static func bundleIDs(_ target: HandoverTarget) -> [String] {
         switch target {
-        // The CLI's link handler appears once Claude Code has run interactively; the Claude app opens Claude Code too.
-        case .claudeCode: ["com.anthropic.claude-code-url-handler", "com.anthropic.claudefordesktop"]
+        // Claude Code only by its own evidence: the CLI's link handler, which appears once Claude Code has run
+        // interactively. The Claude chat app alone is Claude, not Claude Code (9 December 2026: installing only Claude
+        // Desktop offered both).
+        case .claudeCode: ["com.anthropic.claude-code-url-handler"]
         case .claude: ["com.anthropic.claudefordesktop"]
         case .codex: ["com.openai.codex"]
         case .t3Code: ["com.t3tools.t3code"]
@@ -80,10 +82,18 @@ public struct HandoverAvailability: Sendable, Hashable {
         }
     }
 
-    /// The agent apps on this Mac: an app with one of the target's bundle ids, or a handler for one of its links.
-    public static func detect(hasApp: (String) -> Bool, handler: (URL) -> URL? = { _ in nil }) -> [HandoverTarget] {
+    /// The links whose handler means the target is here. Claude Code's desktop Code tab (`claude://code/new`) is
+    /// served by the Claude chat app, so only its CLI link counts; delivery still tries both (`HandoverLinks.plan`).
+    public static func detectionLinks(_ target: HandoverTarget) -> [HandoverLinkKind] {
+        target == .claudeCode ? [.claudeCLI] : HandoverLinks.plan(target)
+    }
+
+    /// The agent apps on this Mac: an app with one of the target's bundle ids, a handler for one of its own links, or
+    /// (`cli`) other evidence of a command-line agent, such as Claude Code's `~/.claude/projects` sessions.
+    public static func detect(hasApp: (String) -> Bool, handler: (URL) -> URL? = { _ in nil },
+                              cli: (HandoverTarget) -> Bool = { _ in false }) -> [HandoverTarget] {
         HandoverTarget.allCases.filter { t in
-            bundleIDs(t).contains(where: hasApp) || HandoverLinks.plan(t).contains { handler($0.probe) != nil }
+            bundleIDs(t).contains(where: hasApp) || detectionLinks(t).contains { handler($0.probe) != nil } || cli(t)
         }
     }
 

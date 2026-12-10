@@ -79,7 +79,7 @@ public enum SummaryPrompt {
           writer = a newsletter, publication, author, podcast or creator;
           app = a software service or online account sending notices;
           other = anything else.
-        gist: one sentence of at most 16 words, written to "you", that starts with what changed or what is new. When it names who wrote, use the writer's name, not the From name. Do not repeat the subject line, do not include reference or case numbers. For a newsletter or article, say what the author mainly argues. Copy dates, times, amounts and names exactly as the email writes them; never invent them. No greeting, no advice, no opinion.
+        gist: one sentence of at most 16 words, written to "you", that starts with what changed or what is new. When it names who wrote, use the writer's name, not the From name. Do not repeat the subject line, do not include reference or case numbers. For a newsletter or article, say what the author mainly argues. When the Writer line says the writer is the reader, this is the reader's own message or post: write about it as theirs ("Your post…", "You built…"), never by their name in the third person. Copy dates, times, amounts and names exactly as the email writes them; never invent them. No greeting, no advice, no opinion.
         topic: two to four words naming what this is about in the reader's terms, for example "your remortgage", "Sam's swimming club", "your parcel". Never a reference number.
         ask: reply if a person is waiting for an answer from the reader; act if the reader must do something specific (pay, sign, confirm, book, bring something); check if the reader should look at something (a document, a portal, an update); read if it is something to read; otherwise none. Marketing calls to action are none.
         ask_text: at most eight words saying what to do, for example "send your payslips" or "check the case"; empty when ask is none.
@@ -88,7 +88,7 @@ public enum SummaryPrompt {
         deadline: the date by which the reader must act, as YYYY-MM-DD, only when the email states it; otherwise empty.
         relevance: the part of the reader's life the email is really about, or none. Use family, kids or school only when the email is about the reader's own children, their school or their activities.
         topics: up to four short lower-case themes (for example: taxes, euro, school trip). No dates, no numbers.
-        commercial: true ONLY when the email's primary purpose is to sell a product, service, or promotion. Editorial newsletters, essays, podcasts, and news digests are NOT commercial (false) even when they include sponsor blocks, ads, or paid-subscription pitches.
+        commercial: true ONLY when the email's primary purpose is to sell a product, service, or promotion. A standalone subscription offer, discount, voucher, seasonal sale, or renewal promo IS commercial (true), even when sent by a newspaper, publication, or writer. Editorial newsletters, essays, podcasts, and news digests are NOT commercial (false) even when they include sponsor blocks, ads, or paid-subscription pitches.
         replies: only when the message says "Suggest replies: yes" and a person is waiting for an answer from the reader; otherwise an empty list. At most two short answers the reader might give, each different. label: two to four words in English that state the answer, such as "Thursday works" or "Another day?". stance: accept, decline, ask (asks something back) or neutral. body: one to three short sentences in the language and formality of the latest message (tu or vous, du or Sie), written as the reader, with no greeting, no closing and no signature. Answer the question asked. Do not answer a question with a question, unless the email offers choices the reader cannot pick between without knowing more. Never introduce a day, date, time, amount or name that the email does not contain: where the reader must supply one, write it as a gap in square brackets such as [day] or [time]. Read "today" and "tomorrow" against the Sent date; say the resolved weekday only when that reads naturally, otherwise keep the email's own word. When the email asks what time works, answer with a [time] gap ("Tomorrow works. I'm free at [time].") rather than asking back. No web addresses or email addresses.
 
         About the reader, to judge relevance only:
@@ -119,7 +119,8 @@ public enum SummaryPrompt {
         var outside = "Sent: \(dateLine(input.ts, timeZone: timeZone))\n"
         if input.wantsReplies { outside += "Suggest replies: yes\n" }
 
-        var inside = "From: \(UntrustedText.line(input.fromName, max: 200)) <\(UntrustedText.line(input.fromAddr, max: 200))>\n"
+        let displayAddr = Categoriser.unwrapHideMyEmail(input.fromAddr) ?? input.fromAddr
+        var inside = "From: \(UntrustedText.line(input.fromName, max: 200)) <\(UntrustedText.line(displayAddr, max: 200))>\n"
         inside += "Writer: \(UntrustedText.line(writerLine(input), max: 200))\n"
         inside += "Subject: \(UntrustedText.line(SignInCodes.redact(input.subject), max: 400))\n"
         if !input.headerFacts.isEmpty {
@@ -219,7 +220,8 @@ public enum ReplyPrompt {
         }
 
         let writer = input.writer ?? ReplyWriter.resolve(text: input.text, displayName: input.fromName, address: input.fromAddr)
-        var inside = "From: \(UntrustedText.line(input.fromName, max: 200)) <\(UntrustedText.line(input.fromAddr, max: 200))>\n"
+        let displayAddr = Categoriser.unwrapHideMyEmail(input.fromAddr) ?? input.fromAddr
+        var inside = "From: \(UntrustedText.line(input.fromName, max: 200)) <\(UntrustedText.line(displayAddr, max: 200))>\n"
         inside += "Writer: \(UntrustedText.line(writer?.promptLine ?? "unknown", max: 200))\n"
         inside += "Subject: \(UntrustedText.line(SignInCodes.redact(input.subject), max: 400))\n"
         if let q = clean(input.question) { inside += "The open question: \(UntrustedText.line(q, max: 300))\n" }
@@ -257,14 +259,29 @@ public struct ReaderContext: Sendable, Hashable, Codable {
     /// Names the summary may carry although the email does not (the reader's family, say).
     public var names: [String]
     public var interests: [String]
+    /// Your sites (9 December 2026): the reader's own blog or website, as bare hosts ("example.org"). A feed item on
+    /// one of them is the reader's own even when its author line does not carry their full name (`OwnContent`).
+    public var sites: [String]
 
     /// The most entries each list keeps.
     public static let limit = 20
 
-    public init(about: [String] = [], names: [String] = [], interests: [String] = []) {
+    public init(about: [String] = [], names: [String] = [], interests: [String] = [], sites: [String] = []) {
         self.about = Array(about.prefix(Self.limit))
         self.names = Array(names.prefix(Self.limit))
         self.interests = Array(interests.prefix(Self.limit))
+        self.sites = Array(sites.prefix(Self.limit))
+    }
+
+    private enum CodingKeys: String, CodingKey { case about, names, interests, sites }
+
+    /// Settings saved before Your sites existed decode with none.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(about: try c.decodeIfPresent([String].self, forKey: .about) ?? [],
+                  names: try c.decodeIfPresent([String].self, forKey: .names) ?? [],
+                  interests: try c.decodeIfPresent([String].self, forKey: .interests) ?? [],
+                  sites: try c.decodeIfPresent([String].self, forKey: .sites) ?? [])
     }
 
     public static let empty = ReaderContext()

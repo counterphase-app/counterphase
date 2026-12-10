@@ -68,7 +68,8 @@ extension AgentsModel {
         let problems = ex.contains(where: isProblem)
         let working = runningActivity(of: row.key, in: items)
         let recent = finished(of: row.key, in: items)
-        let calm = needs.isEmpty && guesses.isEmpty && posted.isEmpty && !problems && working.isEmpty && !waiting
+        let hasCLIRuns = !(cliRunner?.visibleRuns(for: row.key).isEmpty ?? true)
+        let calm = needs.isEmpty && guesses.isEmpty && posted.isEmpty && !problems && working.isEmpty && !waiting && !hasCLIRuns
         return SessionPageSections(needsYou: needs + guesses.filter { g in !needs.contains { $0.id == g.id } }, working: working,
                                    recent: recent, calm: calm, calmLine: calmLine(of: row, items: items))
     }
@@ -102,6 +103,24 @@ extension AgentsModel {
         let cutoff = t - AgentHistoryEntry.keep
         var seen = page.seenGuesses.filter { $0.value >= cutoff }
         for k in keys { seen[k] = t }
+        page.seenGuesses = seen
+        page.saveSeenGuesses?(seen)
+    }
+
+    /// True when the owner already opened/viewed this exact turn in the Agents tab.
+    func isViewedInAgents(_ s: AgentStatus) -> Bool {
+        page.seenGuesses[sessionSeenKey(s)] != nil
+    }
+
+    /// Marks any session (including Needs you / stopped) as viewed in Agents so it leaves the Brief immediately.
+    /// If the agent posts a newer turn later (`s.ts` advances), the key changes and the new turn can surface again.
+    func markViewedInAgents(_ s: AgentStatus) {
+        let key = sessionSeenKey(s)
+        guard page.seenGuesses[key] == nil else { return }
+        let t = now().timeIntervalSince1970
+        let cutoff = t - AgentHistoryEntry.keep
+        var seen = page.seenGuesses.filter { $0.value >= cutoff }
+        seen[key] = t
         page.seenGuesses = seen
         page.saveSeenGuesses?(seen)
     }

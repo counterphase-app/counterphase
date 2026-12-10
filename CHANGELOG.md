@@ -4,6 +4,17 @@ Release notes, newest first. `make release` takes the section whose heading name
 it in Sparkle's update window and on the GitHub Release. Write for the people using the app: short, plain lines.
 Markdown kept to `###` headings, `- ` lists, paragraphs, **bold**, *italic*, `code` and [links](https://example.com).
 
+## 0.1.2
+
+Live CLI agents, model-first Omnibar, Screenshot to Agenda and smart follow-up tracking.
+
+- **Run coding agents inside Counterphase:** launch **Claude Code**, **Codex** and **Antigravity CLI (`agy`)** directly from the Agents tab through a hardened local runner (`CounterphaseRunner.xpc`) with per-folder approval (**Look only** or **Can edit**), live streaming output, Distilled Conversation Timeline, image and PDF attachments, agent-type filters, and one-click **Continue in Terminal**.
+- **Model-first Omnibar (⌘K) & bounded clarify:** the bar expands cleanly up to 5 lines and understands natural shorthand across Mail, Feeds and Agenda (*"arc the last 3 newsletters"*, *"archive this"*, *"call Argos tomorrow at 9am"*) with 1-tap confirmation and Undo, clickable clarifying chips for ambiguous requests, and non-blanking filtering while you type.
+- **Screenshot to Agenda & local-only calendar:** paste (⌘V) or drop any screenshot onto Agenda to extract events and reminders (with Teams/Zoom/Meet links, time zones and duplicate detection) into Apple Calendar or a private Counterphase-only local calendar, plus configurable default event alerts and quick reminder time presets.
+- **Track (W) — smart mail follow-ups:** mark any email **Waiting on a reply** (archives with Undo, ignores auto-replies in 5 languages, and resurfaces automatically when a real human replies) or **Something to do** (linked Apple Reminder or Todoist task).
+- **Feeds, Podcasts & Readwise Reader:** two-way **Readwise Reader** sync, 3-step **Import podcasts…** (Apple Podcasts, Overcast, Pocket Casts, Castro, Spotify), floating 16:9 **YouTube mini-player** & audio-only mode, Mastodon & Bluesky threads with review-first replies, inline **Calm · Balanced · Show more** pills, organisation modes (*Important & recent*, *By topic*, *By author/sender*), and opt-in X profile pictures.
+- **Brief, Settings & side panel:** inline macOS **Quick Look** attachment pills right on Brief mail cards, dedicated **Favourites** Settings pane (11 panes) with 114-entry deep Settings search, **Markets** company-name search, and **Bonsai** night sky, live weather and opt-in Companion mode.
+
 ## 0.1.1
 
 Mail, Agenda and reading polish.

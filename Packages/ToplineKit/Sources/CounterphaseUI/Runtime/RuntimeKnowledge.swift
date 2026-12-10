@@ -112,6 +112,32 @@ final class StoreKnowledgeServices: KnowledgeServices {
         return plain.map(ReadableText.clean).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
 
+    /// The editorial links a newsletter mail points to, for explicit Summarise to read through. Only for newsletters:
+    /// the stored category says so, or the raw headers carry `List-Id:` / `List-Unsubscribe:`. Personal and
+    /// transactional mail (one-click confirm, reset and RSVP links) is never read through. Off the main actor.
+    nonisolated static func digestLinks(store: CounterphaseStore, mailID: Int64, plainText: String,
+                                        subject: String) -> [DigestArticleLink] {
+        guard let body = (try? store.body(msgID: mailID)) ?? nil else { return [] }
+        let category = try? store.db.read {
+            try String.fetchOne($0, sql: "SELECT category FROM decision WHERE msg_id = ?", arguments: [mailID])
+        }
+        guard category == MailCategory.newsletter.rawValue || isMailingList(raw: body.raw) else { return [] }
+        let html = MailMIME.extract(body.raw).html
+        return MailDigestLinks.topArticles(html: html, plainText: plainText, subject: subject, limit: 3)
+            .filter { PublicHost.isPublic($0.url.host(percentEncoded: false) ?? "") }
+    }
+
+    /// Whether the header section of a raw RFC 822 message names a mailing list (`List-Id:` or `List-Unsubscribe:`).
+    nonisolated static func isMailingList(raw: Data) -> Bool {
+        let head = raw.prefix(64 * 1024)
+        let end = head.firstRange(of: Data("\r\n\r\n".utf8))?.lowerBound
+            ?? head.firstRange(of: Data("\n\n".utf8))?.lowerBound ?? head.endIndex
+        let headers = String(decoding: head[head.startIndex..<end], as: UTF8.self).lowercased()
+        return headers.split(whereSeparator: \.isNewline).contains { line in
+            line.hasPrefix("list-id:") || line.hasPrefix("list-unsubscribe:")
+        }
+    }
+
     func input(for subject: KnowledgeSubject) async -> DeepSummaryInput? {
         if subject.kind == .feed, isPodcastEpisode(subject.key) {
             var notes = await body(for: subject, reader: true)
@@ -137,6 +163,45 @@ final class StoreKnowledgeServices: KnowledgeServices {
         var text = await body(for: subject, reader: true)
         if text?.isEmpty ?? true { text = await savedText(subject) }
         guard let text else { return nil }
+        if subject.kind == .mail, let mailID = subject.mailID {
+            // Reading the body, parsing MIME and scanning anchors can take a while on a large mail: off the main actor.
+            let store = store, title = subject.title
+            let links = await Task.detached(priority: .userInitiated) {
+                Self.digestLinks(store: store, mailID: mailID, plainText: text, subject: title)
+            }.value
+            if !links.isEmpty {
+                let reader = articles
+                let fetched: [(DigestArticleLink, String?)] = await withTaskGroup(of: (Int, DigestArticleLink, String?).self) { group in
+                    for (idx, link) in links.enumerated() {
+                        group.addTask { (idx, link, await reader.article(link.url)) }
+                    }
+                    var results: [(Int, DigestArticleLink, String?)] = []
+                    for await r in group { results.append(r) }
+                    return results.sorted { $0.0 < $1.0 }.map { ($0.1, $0.2) }
+                }
+                let readable = fetched.filter { $0.1 != nil }
+                if !readable.isEmpty {
+                    var sections = [text]
+                    var paywalled = 0
+                    for (idx, pair) in fetched.enumerated() {
+                        let host = pair.0.url.host(percentEncoded: false) ?? ""
+                        if let articleText = pair.1 {
+                            let clipped = articleText.count > 3_500 ? String(articleText.prefix(3_500)) + "…" : articleText
+                            sections.append("--- Linked article \(idx + 1): \(pair.0.title) (\(host)) ---\n\(clipped)")
+                        } else {
+                            paywalled += 1
+                            sections.append("--- Linked article \(idx + 1): \(pair.0.title) (\(host)) ---\n(Paywalled or unreadable — summarise only from the newsletter teaser above.)")
+                        }
+                    }
+                    let n = readable.count
+                    let note = "Included \(n) linked \(n == 1 ? "article" : "articles") from this newsletter"
+                        + (paywalled > 0 ? " (\(paywalled) paywalled or unreadable)" : "")
+                    return DeepSummaryInput(item: subject.key, title: subject.title, author: subject.author, publication: subject.publication,
+                                            ts: Int(subject.date.timeIntervalSince1970), text: sections.joined(separator: "\n\n"),
+                                            variant: "digest-articles", note: note)
+                }
+            }
+        }
         return DeepSummaryInput(item: subject.key, title: subject.title, author: subject.author, publication: subject.publication,
                                 ts: Int(subject.date.timeIntervalSince1970), text: text)
     }
@@ -196,6 +261,16 @@ final class StoreKnowledgeServices: KnowledgeServices {
         let store = store
         let earlier = await Task.detached { Self.earlierTurns(of: id, store: store) }.value
         return HandoverContext(body: own, thread: earlier.turns, threadOlder: earlier.older)
+    }
+
+    func attachments(for subject: KnowledgeSubject) async -> [AgentAttachment] {
+        guard subject.kind == .mail, let id = subject.mailID else { return [] }
+        let store = store
+        return await Task.detached(priority: .userInitiated) {
+            guard let body = (try? store.body(msgID: id)) ?? nil, !body.attachments.isEmpty else { return [] }
+            return MailMIME.extractAttachments(body.raw, maxPerFile: AgentAttachmentLimits.maxPerFile, maxTotal: AgentAttachmentLimits.maxTotal)
+                .prefix(AgentAttachmentLimits.maxFiles).map(\.agentAttachment)
+        }.value
     }
 
     /// The live messages of the mail's conversation that came before it, with their stored text (a Sent copy past its

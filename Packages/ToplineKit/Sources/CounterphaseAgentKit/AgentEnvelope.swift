@@ -43,7 +43,7 @@ public enum AgentKind: String, Codable, Sendable, CaseIterable, Hashable {
 
     /// Coding agents known by id, for agents that never said (and hellos from before `kind` existed).
     public static let codingIDs: Set<String> = ["claude-code", "codex", "t3-code", "t3code", "cursor", "copilot", "github-copilot", "aider",
-                                                "gemini-cli", "opencode", "amp", "windsurf", "cline", "goose", "zed", "devin", "jules"]
+                                                "gemini-cli", "antigravity", "agy", "opencode", "amp", "windsurf", "cline", "goose", "zed", "devin", "jules"]
 
     /// The kind of an agent: its profile's for the known ones, else what it said, else coding for a known coding id
     /// and personal for the rest.

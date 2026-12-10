@@ -500,6 +500,10 @@ struct ReplyComposeView: View {
             AdaptivePillRow(footerPills)
                 .disabled(compose.phase == .saving)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if model.followUps != nil, compose.canSend, compose.isEditable {
+                FollowUpComposerChip(on: compose.trackIfNoReply, suggested: FollowUpComposerChip.suggests(text: compose.text, to: compose.to),
+                                     day: model.trackDay) { model.toggleTrackIfNoReply() }
+            }
             HStack(spacing: 6) {
                 Image(systemName: noteIcon)
                     .font(.system(size: 11)).foregroundStyle(noteIsError ? p.overdue : p.faint)
@@ -781,7 +785,9 @@ struct RecipientRow: View {
                     quickMenu
                 }
             }
-            if !`static`, fieldFocused, !suggestions.isEmpty {
+            let hasQuery = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let showContactsPrompt = !contactsAuthorized && onRequestContacts != nil && hasQuery
+            if !`static`, fieldFocused, (!suggestions.isEmpty || showContactsPrompt) {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(suggestions) { rec in
                         Button { addRecipient(rec.address) } label: {
@@ -801,6 +807,26 @@ struct RecipientRow: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                    }
+                    if showContactsPrompt, let onRequestContacts {
+                        Button { onRequestContacts() } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "person.2")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(p.mail)
+                                Text("Search Mac Contacts…")
+                                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(p.ink)
+                                Spacer(minLength: 4)
+                                Text("Allow once")
+                                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(p.faint)
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(p.card2.opacity(0.85)))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(p.line, lineWidth: 1))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Allow Counterphase to look up names and email addresses from Apple Contacts (iCloud, Gmail, Outlook)")
                     }
                 }
                 .padding(.leading, 60)

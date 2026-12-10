@@ -38,23 +38,51 @@ public struct AskInputField: View {
     /// button at the end is a titled pill ("Ask ↩", "Open ↩"), ✕ and Esc clear through `onClear`, and the page hears
     /// when the field takes or leaves the keyboard. Nil keeps the plain Ask field.
     var omni: AskInputOmni? = nil
+    /// The bar keeps a one-line slot in the page and extra lines drop over what is below it (the page's one bar), so
+    /// nothing under it moves while a long request is written. False grows in place (the Brief's Ask, item panels).
+    var overlaysGrowth = false
     @FocusState private var focused: Bool
     @State private var sync = AskFieldSync()
+    /// The bar's height with one line (the least it has measured) and now: the difference is the extra lines.
+    @State private var oneLine: CGFloat?
+    @State private var height: CGFloat = 0
 
     public init(text: Binding<String>, title: String, example: String? = nil, tint: Color, isWorking: Bool,
                 helpText: String, onSubmit: @escaping () -> Void, onEscape: (() -> Bool)? = nil, focusToken: Int = 0,
-                onUndo: (() -> Bool)? = nil, onRecallLast: (() -> Void)? = nil, omni: AskInputOmni? = nil) {
+                onUndo: (() -> Bool)? = nil, onRecallLast: (() -> Void)? = nil, omni: AskInputOmni? = nil,
+                overlaysGrowth: Bool = false) {
         self._text = text; self.title = title; self.example = example; self.tint = tint
         self.isWorking = isWorking; self.helpText = helpText; self.onSubmit = onSubmit; self.onEscape = onEscape
         self.focusToken = focusToken; self.onUndo = onUndo; self.onRecallLast = onRecallLast; self.omni = omni
+        self.overlaysGrowth = overlaysGrowth
     }
 
+    /// One line by default, growing to five (about 104 pt with the padding); beyond that the text scrolls inside.
+    static let maxLines = 5
+
+    /// The height the extra lines add.
+    private var extra: CGFloat { max(0, height - (oneLine ?? height)) }
+
     public var body: some View {
+        if overlaysGrowth, !staticRendering {
+            // A fixed one-line slot with top alignment: the taller bar draws over the page below (frames do not clip),
+            // with a soft shadow so it reads as lifted. The page gives the bar's row a zIndex so it draws on top.
+            bar
+                .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: .black.opacity(extra > 1 ? 0.12 : 0), radius: 10, y: 4)
+                .frame(height: oneLine, alignment: .top)
+        } else {
+            bar
+        }
+    }
+
+    private var bar: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        HStack(spacing: 10) {
-            Image(systemName: "sparkle.magnifyingglass")
-                .font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(tint)
+        // The controls sit on the last line (the pill is always where the text ends); the sparkle is overlaid at
+        // top-leading so it stays on the first line without feeding `height` back into HStack layout (which loops).
+        return HStack(alignment: .lastTextBaseline, spacing: 10) {
+            Color.clear
+                .frame(width: 15, height: 1)
                 .accessibilityHidden(true)
             ZStack(alignment: .leading) {
                 if text.isEmpty {
@@ -72,10 +100,13 @@ public struct AskInputField: View {
                         .textFieldStyle(.plain)
                         .font(APType.row)
                         .foregroundStyle(p.text)
-                        .lineLimit(1...4)
+                        .lineLimit(1...Self.maxLines)
                         .focused($focused)
                         .onKeyPress(.return, phases: .down) { press in
-                            if press.modifiers.contains(.shift) { return .ignored }
+                            // ⇧↩ and ⌥↩ make a new line (the field editor inserts it); ↩ and ⌘↩ submit.
+                            if Self.returnInsertsNewline(shift: press.modifiers.contains(.shift), option: press.modifiers.contains(.option)) {
+                                return .ignored
+                            }
                             if !isWorking { onSubmit() }
                             return .handled
                         }
@@ -108,6 +139,7 @@ public struct AskInputField: View {
             }
             if isWorking {
                 WorkingDots(tint: tint)
+                    .alignmentGuide(.lastTextBaseline) { d in d[VerticalAlignment.center] + 4 }
             } else {
                 if !staticRendering, !text.isEmpty || omni?.clearsWhenEmpty == true {
                     Button { if let clear = omni?.onClear { clear() } else { text = "" } } label: {
@@ -159,8 +191,21 @@ public struct AskInputField: View {
             }
         }
         .padding(.vertical, 8).padding(.horizontal, 12)
+        .overlay(alignment: .topLeading) {
+            Image(systemName: "sparkle.magnifyingglass")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(tint)
+                .padding(.leading, 12)
+                .padding(.top, 9.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .background(shape.fill(p.card))
         .overlay(shape.strokeBorder(focused || isWorking ? tint.opacity(0.55) : p.line, lineWidth: 1))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+            if abs(h - height) > 0.5 { height = h }
+            if oneLine == nil, h > 10 { oneLine = h }
+        }
         .help(helpText)
         .onAppear { sync.fieldWrote(text) }
         .onChange(of: text) { _, new in
@@ -178,6 +223,9 @@ public struct AskInputField: View {
             if focused { Task { @MainActor in focused = true } }
         }
     }
+
+    /// ⇧↩ and ⌥↩ insert a line break (⌥↩ is what macOS text fields use); plain ↩ and ⌘↩ submit.
+    static func returnInsertsNewline(shift: Bool, option: Bool) -> Bool { shift || option }
 
     /// Puts `new` in the field editor that has the keyboard, if it is a single-line field's.
     /// Uses `shouldChangeText` / `replaceCharacters` / `didChangeText` so ⌘Z undoes a clear or dictation cleanly.
@@ -242,7 +290,8 @@ struct AskFieldSync: Equatable {
 
 /// What the page's one bar adds to the Ask field (Ask/OmnibarView.swift).
 public struct AskInputOmni {
-    /// The titled button at the end ("Ask", "Open"); `strong` fills it when the words read as a question or a request.
+    /// The titled button at the end ("Ask", "Open", "Review"); `strong` fills it when the words read as a question, a
+    /// request or a brain-dump.
     public struct Pill { public var title: String; public var strong: Bool; public var help: String }
     public var pill: Pill?
     /// "⌘K", shown in the empty field while the keyboard is elsewhere.
@@ -417,17 +466,36 @@ public struct AskBar: View {
                     return true
                 },
                 focusToken: model.focusRequest,
-                onUndo: {
-                    guard model.rememberedNow != nil else { return false }
-                    Task { await model.undoRemember() }
-                    return true
-                },
+                onUndo: { model.undoLast() },
                 onRecallLast: model.lastQuestion.map { q in { model.question = q } }
             ) }
             if field, let openItem = model.openReaderItem {
                 openReaderChip(openItem)
             }
             resultCard
+            if let hint = model.routerHint {
+                HStack(spacing: 8) {
+                    Text(hint)
+                        .font(APType.meta)
+                        .foregroundStyle(p.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let openModelsSettings {
+                        PillButton("Open Settings", compact: true, action: openModelsSettings)
+                    }
+                }
+                .padding(.horizontal, 4)
+                .transition(.opacity)
+            }
+            if let clarify = model.pendingClarify {
+                OmnibarClarifyCard(clarify: clarify, tint: tint, onPick: { option in
+                    model.submit(option)
+                }, onClose: {
+                    model.clear()
+                })
+            }
+            if let plan = model.plan {
+                OmnibarActionCard(plan: plan, tint: tint) { model.clear() }
+            }
             if let x = model.x {
                 answerFrame { GrokXResultView(state: x, openSettings: openSettingsPane.map { open in { open(.social) } }) }
                     .transition(.opacity)
@@ -500,6 +568,8 @@ public struct AskBar: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     WorkingDots(tint: tint)
+                    // Before the first words: where the model is thinking ("Putting the kettle on").
+                    if partial.isEmpty { WorkingPhraseLine() }
                 }
             }
             .transition(.opacity)

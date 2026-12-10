@@ -28,10 +28,12 @@ public struct NetworkDestination: Sendable, Hashable, Identifiable {
     public var status: Status
     /// The credit or terms note the service asks for, when it asks for one.
     public var attribution: String?
+    /// Off until the reader switches it on (shown as "Opt-in" under the status).
+    public var optIn: Bool
     public var id: String { name }
 
-    public init(_ name: String, hosts: String, what: String, status: Status, attribution: String? = nil) {
-        self.name = name; self.hosts = hosts; self.what = what; self.status = status; self.attribution = attribution
+    public init(_ name: String, hosts: String, what: String, status: Status, attribution: String? = nil, optIn: Bool = false) {
+        self.name = name; self.hosts = hosts; self.what = what; self.status = status; self.attribution = attribution; self.optIn = optIn
     }
 }
 
@@ -80,6 +82,18 @@ public enum NetworkDestinations {
         NetworkDestination("Show the post here", hosts: "publish.twitter.com/oembed",
                            what: "Only when you click it on an X post: the post's address, to X's official embed service (X for Websites, no key), which returns the exact text. X's script is never loaded; no cookies, nothing kept.",
                            status: .official, attribution: "Post text from X, shown with its author and date and a link to x.com."),
+        NetworkDestination("X profile pictures", hosts: "unavatar.io",
+                           what: "Off unless you switch on \"Show profile pictures for X favourites\" in Settings → Feeds & Podcasts → X (via Grok): the @handle of an X post's author, to a public avatar service. No cookies; images only, 512 KB each, kept on this Mac for 30 days and deleted when you switch it off.",
+                           status: .unofficial, optIn: true),
+        NetworkDestination("Podcast directory", hosts: "itunes.apple.com",
+                           what: "When you search for a show by name, paste a podcast app's link, or import shows that arrive without a feed (Spotify, pasted names): the words or the show's id, to Apple's public directory (no key). Imports wait a few seconds between requests.",
+                           status: .official),
+        NetworkDestination("Spotify show names", hosts: "open.spotify.com/oembed",
+                           what: "Only when you paste a Spotify show link into Import podcasts: the link, to Spotify's public embed service (no key, no sign-in), for the show's name. The name is then matched to a public feed.",
+                           status: .official),
+        NetworkDestination("Readwise Reader", hosts: "readwise.io",
+                           what: "Only if you connect it in Settings → Accounts, with your own token from the Keychain: reads what is in Reader's Later, sends the address and title of pages you save with Q, and archives items you mark Done. Mail is never sent.",
+                           status: .official),
         NetworkDestination("Hacker News", hosts: "hacker-news.firebaseio.com", what: "Front page stories from the official API.", status: .official),
         NetworkDestination("Google Alerts", hosts: "www.google.com/alerts/feeds", what: "Alert feeds you created and pasted.", status: .official),
         NetworkDestination("Topics", hosts: "news.google.com, www.bing.com",

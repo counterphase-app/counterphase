@@ -74,6 +74,7 @@ public enum HeldBulk {
         case "receipt": one ? "receipt" : "receipts"
         case "delivery": one ? "delivery update" : "delivery updates"
         case "older": one ? "mail older than a week" : "mails older than a week"
+        case "selected": one ? "message" : "messages"
         default: one ? "other mail" : "other mails"
         }
     }

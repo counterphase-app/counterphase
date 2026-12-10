@@ -702,6 +702,51 @@ public enum CounterphaseSchema {
                 try db.execute(sql: "ALTER TABLE episode_text ADD COLUMN transcript_source TEXT")
             }
         }
+        // Readwise Reader (9 December 2026): the Reader document a Reading list row is linked to, pulled from Reader's
+        // Later or sent there on save, so re-syncs never add it twice and Done archives it there. Additive, nullable.
+        m.registerMigration("readwise-1") { db in
+            let cols = try db.columns(in: "saved_item").map(\.name)
+            if !cols.contains("readwise_id") {
+                try db.execute(sql: """
+                    ALTER TABLE saved_item ADD COLUMN readwise_id TEXT;
+                    CREATE INDEX saved_item_readwise ON saved_item(readwise_id);
+                    """)
+            }
+        }
+        // Counterphase-only calendar (0.1.2): events kept in this store and never written to iCloud, Google or
+        // Outlook (screenshots of a work calendar stay out of personal calendars). Times are Unix seconds. Additive.
+        m.registerMigration("local-calendar-1") { db in
+            try db.execute(sql: """
+                CREATE TABLE IF NOT EXISTS local_event(
+                  id TEXT PRIMARY KEY, title TEXT NOT NULL, start_at INTEGER NOT NULL, end_at INTEGER NOT NULL,
+                  all_day INTEGER NOT NULL DEFAULT 0, time_zone TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '',
+                  notes TEXT NOT NULL DEFAULT '', call_platform TEXT, source_note TEXT NOT NULL DEFAULT '',
+                  created_at INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS local_event_start ON local_event(start_at, end_at);
+                """)
+        }
+        // Track (W): follow-up tracking for mail (9 December 2026; docs/proposals/2026-12-09-mail-follow-up-tracking-fable.md).
+        // `mail_followup`: one tracker per conversation and mode while open, with copies of who and what so a card still
+        // reads after archiving or the body leaving the index; no foreign key to `message` on purpose. `message.auto_flags`:
+        // three header facts kept at ingest (1 X-Auto-Response-Suppress, 2 a null Return-Path, 4 multipart/report).
+        // Additive, idempotent.
+        m.registerMigration("mail-followup-1") { db in
+            try db.execute(sql: """
+                CREATE TABLE IF NOT EXISTS mail_followup(
+                  id INTEGER PRIMARY KEY, account TEXT NOT NULL DEFAULT '', msg_id TEXT NOT NULL, thread_root TEXT NOT NULL DEFAULT '',
+                  mail_id INTEGER, subject TEXT NOT NULL DEFAULT '', counterparty TEXT NOT NULL DEFAULT '',
+                  counterparty_addr TEXT NOT NULL DEFAULT '', mode TEXT NOT NULL, due_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+                  since_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', reminder_id TEXT,
+                  snooze_count INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', resolved_mid TEXT, resolved_at INTEGER);
+                CREATE INDEX IF NOT EXISTS mail_followup_due ON mail_followup(status, due_at);
+                CREATE INDEX IF NOT EXISTS mail_followup_msg ON mail_followup(msg_id);
+                CREATE INDEX IF NOT EXISTS mail_followup_root ON mail_followup(account, thread_root);
+                """)
+            let cols = try db.columns(in: "message").map(\.name)
+            if !cols.contains("auto_flags") {
+                try db.execute(sql: "ALTER TABLE message ADD COLUMN auto_flags INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         return m
     }
 

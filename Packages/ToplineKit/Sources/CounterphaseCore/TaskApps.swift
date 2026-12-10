@@ -88,11 +88,14 @@ public struct TaskDraft: Sendable, Hashable {
     public var listName: String
     /// Back to the item: a message:// link for mail, the article's address for a feed item.
     public var link: URL?
+    /// A due time as well as a day (Track's "Something to do"): Todoist gets `due_datetime`, so its alert fires. Nil:
+    /// the day only (`due_date`), as ⇧T has always sent.
+    public var dueAt: Date?
 
     public init(app: TaskAppKind, title: String, due: TaskDay? = nil, note: String = "", projectID: String? = nil, listName: String = "",
-                link: URL? = nil) {
+                link: URL? = nil, dueAt: Date? = nil) {
         self.app = app; self.title = title; self.due = due; self.note = note; self.projectID = projectID; self.listName = listName
-        self.link = link
+        self.link = link; self.dueAt = dueAt
     }
 
     public var cleanTitle: String { TaskText.oneLine(title, max: TaskPrompt.titleChars) }
@@ -358,14 +361,27 @@ public enum TodoistAPI {
         var description: String?
         var projectID: String?
         var dueDate: String?
-        enum CodingKeys: String, CodingKey { case content, description, projectID = "project_id", dueDate = "due_date" }
+        var dueDatetime: String?
+        enum CodingKeys: String, CodingKey {
+            case content, description, projectID = "project_id", dueDate = "due_date", dueDatetime = "due_datetime"
+        }
     }
 
-    /// POST /tasks with the title, the note and link as the description, the due day and the project (none: Inbox).
+    /// RFC 3339 in UTC, as Todoist's `due_datetime` takes it: "2026-12-10T08:00:00Z".
+    public static func dueDatetime(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: date)
+    }
+
+    /// POST /tasks with the title, the note and link as the description, the due day (or, when timed, the due moment,
+    /// so Todoist's reminder fires) and the project (none: Inbox).
     public static func createRequest(_ draft: TaskDraft, token: String) throws -> URLRequest {
         let notes = draft.notesText
         let body = CreateBody(content: draft.cleanTitle, description: notes.isEmpty ? nil : notes,
-                              projectID: draft.projectID.flatMap { $0.isEmpty ? nil : $0 }, dueDate: draft.due?.iso)
+                              projectID: draft.projectID.flatMap { $0.isEmpty ? nil : $0 },
+                              dueDate: draft.dueAt == nil ? draft.due?.iso : nil, dueDatetime: draft.dueAt.map(dueDatetime))
         let e = JSONEncoder()
         e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         var r = request(url("tasks"), method: "POST", token: token)

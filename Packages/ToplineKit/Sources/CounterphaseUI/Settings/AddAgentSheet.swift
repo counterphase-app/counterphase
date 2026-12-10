@@ -80,7 +80,7 @@ struct AddAgentSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Supported agents").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(p.ink)
             guideRow(symbol: "laptopcomputer", title: "Coding agents on this Mac",
-                     detail: "Claude Code, Codex, T3 Code, and Hermes are detected automatically when installed and offered here first.")
+                     detail: "Claude Code, Codex, Antigravity, T3 Code, and Hermes are detected automatically when installed and offered here first.")
             guideRow(symbol: "envelope.badge", title: "An assistant that emails you",
                      detail: "ChatGPT dots, Claude Duet, Meta Muse, or any assistant that emails you updates. Async by email — best for reports and occasional requests, not live back-and-forth chat.")
             guideRow(symbol: "point.3.connected.trianglepath.dotted", title: "Another agent (API / webhook)",
@@ -134,6 +134,17 @@ struct AddAgentSheet: View {
                 GuidedField(label: "Writes from", placeholder: "ada@example.test", text: $model.agentsState.assistantSender)
                     .apHelp("The address its emails come from. A dot sends from your own connected account, so that is filled in.")
                 Text(AgentMailSenders.advice).font(.system(size: 12)).foregroundStyle(p.dim).apHelp(AgentMailSenders.adviceHelp)
+            }
+            if model.updateAddresses.count > 1, let to = model.updateAddress {
+                HStack(spacing: 8) {
+                    Text("Sends to").font(.system(size: 12.5)).foregroundStyle(p.dim).fixedSize()
+                    Picker("", selection: Binding(get: { to.account }, set: { model.agentsState.emailAccount = $0 })) {
+                        ForEach(model.updateAddresses, id: \.account) { a in Text(a.address).tag(a.account) }
+                    }
+                    .labelsHidden().pickerStyle(.menu).fixedSize()
+                    Spacer(minLength: 0)
+                }
+                .apHelp("Which of your connected mailboxes receives this assistant's updates.")
             }
             GuidedNote("No key is needed. Its first email asks you to allow it; its updates are notices only.")
         }

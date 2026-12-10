@@ -99,7 +99,7 @@ public enum BriefChipField: String, Sendable, Hashable, CaseIterable {
         case .to: "To"
         case .coin: "Coin"
         case .vs: "In"
-        case .symbol: "Symbol"
+        case .symbol: "Company or symbol"
         case .flight: "Flight"
         case .provider: "Source"
         }
@@ -117,7 +117,7 @@ public enum BriefChipField: String, Sendable, Hashable, CaseIterable {
         case .to: "EUR"
         case .coin: "bitcoin"
         case .vs: "gbp"
-        case .symbol: "AAPL or VOD.L"
+        case .symbol: "Nvidia, AAPL, VOD.L…"
         case .flight: "BA117"
         case .provider: ""
         }
@@ -508,7 +508,11 @@ public struct StockSymbol: Sendable, Hashable {
                                 "IT": "MI", "CH": "SW", "CA": "TO"]
 
     public static func normalise(_ raw: String) -> StockSymbol? {
-        let s = raw.trimmingCharacters(in: .whitespaces).uppercased()
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        if let exact = StockLookup.exact(trimmed) {
+            return StockSymbol(yahoo: exact.symbol, display: exact.symbol.split(separator: ".").first.map(String.init) ?? exact.symbol)
+        }
+        let s = trimmed.uppercased()
         guard s.range(of: #"^\^?[A-Z0-9][A-Z0-9\-=]{0,11}(\.[A-Z]{1,3})?$"#, options: .regularExpression) != nil else { return nil }
         let parts = s.split(separator: ".", maxSplits: 1).map(String.init)
         var yahoo = s
@@ -516,6 +520,111 @@ public struct StockSymbol: Sendable, Hashable {
             yahoo = mapped.isEmpty ? parts[0] : parts[0] + "." + mapped
         }
         return StockSymbol(yahoo: yahoo, display: parts[0])
+    }
+}
+
+/// Offline catalog of popular companies, ETFs and indices for instant name → symbol lookup before or alongside Yahoo search.
+public enum StockLookup {
+    public struct Hit: Sendable, Hashable, Identifiable {
+        public var id: String { symbol }
+        public var symbol: String
+        public var name: String
+        public var exchange: String
+        public init(symbol: String, name: String, exchange: String = "") {
+            self.symbol = symbol; self.name = name; self.exchange = exchange
+        }
+    }
+
+    static let catalog: [(symbol: String, name: String, exchange: String, aliases: [String])] = [
+        ("NVDA", "NVIDIA", "NASDAQ", ["nvidia"]),
+        ("AAPL", "Apple", "NASDAQ", ["apple"]),
+        ("MSFT", "Microsoft", "NASDAQ", ["microsoft"]),
+        ("GOOGL", "Alphabet (Google)", "NASDAQ", ["google", "alphabet"]),
+        ("AMZN", "Amazon", "NASDAQ", ["amazon"]),
+        ("META", "Meta Platforms", "NASDAQ", ["meta", "facebook"]),
+        ("TSLA", "Tesla", "NASDAQ", ["tesla"]),
+        ("AMD", "AMD", "NASDAQ", ["amd", "advanced micro devices"]),
+        ("AVGO", "Broadcom", "NASDAQ", ["broadcom"]),
+        ("TSM", "TSMC", "NYSE", ["tsmc", "taiwan semiconductor"]),
+        ("NFLX", "Netflix", "NASDAQ", ["netflix"]),
+        ("PLTR", "Palantir", "NASDAQ", ["palantir"]),
+        ("ARM", "Arm Holdings", "NASDAQ", ["arm"]),
+        ("ASML", "ASML", "NASDAQ", ["asml"]),
+        ("ORCL", "Oracle", "NYSE", ["oracle"]),
+        ("CRM", "Salesforce", "NYSE", ["salesforce"]),
+        ("ADBE", "Adobe", "NASDAQ", ["adobe"]),
+        ("INTC", "Intel", "NASDAQ", ["intel"]),
+        ("QCOM", "Qualcomm", "NASDAQ", ["qualcomm"]),
+        ("SPOT", "Spotify", "NYSE", ["spotify"]),
+        ("UBER", "Uber", "NYSE", ["uber"]),
+        ("ABNB", "Airbnb", "NASDAQ", ["airbnb"]),
+        ("SHOP", "Shopify", "NYSE", ["shopify"]),
+        ("COIN", "Coinbase", "NASDAQ", ["coinbase"]),
+        ("SNOW", "Snowflake", "NYSE", ["snowflake"]),
+        ("NET", "Cloudflare", "NYSE", ["cloudflare"]),
+        ("DDOG", "Datadog", "NASDAQ", ["datadog"]),
+        ("BRK-B", "Berkshire Hathaway", "NYSE", ["berkshire", "berkshire hathaway"]),
+        ("JPM", "JPMorgan Chase", "NYSE", ["jpmorgan", "jp morgan"]),
+        ("V", "Visa", "NYSE", ["visa"]),
+        ("MA", "Mastercard", "NYSE", ["mastercard"]),
+        ("COST", "Costco", "NASDAQ", ["costco"]),
+        ("WMT", "Walmart", "NYSE", ["walmart"]),
+        ("DIS", "Disney", "NYSE", ["disney"]),
+        ("NKE", "Nike", "NYSE", ["nike"]),
+        ("KO", "Coca-Cola", "NYSE", ["coca-cola", "coke"]),
+        ("LLY", "Eli Lilly", "NYSE", ["eli lilly", "lilly"]),
+        ("NVO", "Novo Nordisk", "NYSE", ["novo nordisk"]),
+        ("MC.PA", "LVMH", "Paris", ["lvmh", "louis vuitton"]),
+        ("SAP.DE", "SAP", "Xetra", ["sap"]),
+        ("SIE.DE", "Siemens", "Xetra", ["siemens"]),
+        ("SHEL.L", "Shell", "London", ["shell"]),
+        ("AZN.L", "AstraZeneca", "London", ["astrazeneca"]),
+        ("VOD.L", "Vodafone", "London", ["vodafone"]),
+        ("HSBA.L", "HSBC", "London", ["hsbc"]),
+        ("BARC.L", "Barclays", "London", ["barclays"]),
+        ("RR.L", "Rolls-Royce", "London", ["rolls-royce", "rolls royce"]),
+        ("SONY", "Sony", "NYSE", ["sony"]),
+        ("TM", "Toyota", "NYSE", ["toyota"]),
+        ("NTDOY", "Nintendo", "OTC", ["nintendo"]),
+        ("^GSPC", "S&P 500", "Index", ["s&p", "s&p 500", "sp500"]),
+        ("^IXIC", "Nasdaq Composite", "Index", ["nasdaq"]),
+        ("^DJI", "Dow Jones", "Index", ["dow", "dow jones"]),
+        ("^FTSE", "FTSE 100", "Index", ["ftse", "ftse 100"]),
+        ("^GDAXI", "DAX", "Index", ["dax"]),
+        ("^FCHI", "CAC 40", "Index", ["cac", "cac 40"]),
+        ("VOO", "Vanguard S&P 500 ETF", "NYSE", ["vanguard s&p", "voo"]),
+        ("SPY", "SPDR S&P 500 ETF", "NYSE", ["spy"]),
+        ("QQQ", "Invesco QQQ", "NASDAQ", ["qqq"]),
+        ("GC=F", "Gold Futures", "COMEX", ["gold"]),
+    ]
+
+    public static func exact(_ raw: String) -> Hit? {
+        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return nil }
+        for entry in catalog {
+            if entry.name.lowercased() == q || entry.aliases.contains(q) {
+                return Hit(symbol: entry.symbol, name: entry.name, exchange: entry.exchange)
+            }
+        }
+        return nil
+    }
+
+    public static func search(_ raw: String, limit: Int = 5) -> [Hit] {
+        let q = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return [] }
+        var prefixHits: [Hit] = []
+        var containsHits: [Hit] = []
+        for entry in catalog {
+            let sym = entry.symbol.lowercased()
+            let name = entry.name.lowercased()
+            let hit = Hit(symbol: entry.symbol, name: entry.name, exchange: entry.exchange)
+            if sym == q || name.hasPrefix(q) || entry.aliases.contains(where: { $0.hasPrefix(q) }) {
+                prefixHits.append(hit)
+            } else if sym.hasPrefix(q) || name.contains(q) || entry.aliases.contains(where: { $0.contains(q) }) {
+                containsHits.append(hit)
+            }
+        }
+        return Array((prefixHits + containsHits).prefix(limit))
     }
 }
 

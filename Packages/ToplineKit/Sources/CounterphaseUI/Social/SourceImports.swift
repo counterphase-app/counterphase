@@ -10,15 +10,17 @@ import CounterphaseConfig
 
 /// One source card in Settings → Out there.
 public enum OutThereSection: String, Sendable, CaseIterable, Identifiable, Hashable {
-    case feeds, mastodon, bluesky, youtube, topics, grok, hackernews, telegramChannels, telegramMessages, newsletters
+    case feeds, podcasts, mastodon, bluesky, youtube, topics, grok, hackernews, telegramChannels, telegramMessages, newsletters
     public var id: String { rawValue }
 
-    /// Sections offered in Settings → Feeds for 0.1.0 (Telegram is deferred until tested in a future release).
-    public static let visible: [OutThereSection] = allCases.filter { $0 != .telegramChannels && $0 != .telegramMessages }
+    /// Sections offered in Settings → Feeds & Podcasts, in grid order (Telegram is deferred until tested in a future
+    /// release). Podcasts sits beside Feeds so shows are easy to find.
+    public static let visible: [OutThereSection] = [.feeds, .podcasts, .youtube, .mastodon, .bluesky, .topics, .grok, .hackernews, .newsletters]
 
     public var title: String {
         switch self {
         case .feeds: "Feeds"
+        case .podcasts: "Podcasts"
         case .mastodon: "Mastodon"
         case .bluesky: "Bluesky"
         case .youtube: "YouTube"
@@ -34,7 +36,8 @@ public enum OutThereSection: String, Sendable, CaseIterable, Identifiable, Hasha
     /// The hover text on the card: what it connects.
     public var help: String {
         switch self {
-        case .feeds: "RSS, Atom and JSON Feed: blogs, Substack, Ghost, Medium and podcasts. Paste a feed or a website, or import an OPML file."
+        case .feeds: "RSS, Atom and JSON Feed: blogs, Substack, Ghost and Medium. Paste a feed or a website, or import an OPML file."
+        case .podcasts: "Shows you follow. Search by name, paste a podcast app's link, or bring your shows over from Apple Podcasts, Overcast, Pocket Casts, Spotify and others."
         case .mastodon: "Public posts of Mastodon accounts, as their profile feeds. Import who you follow, or a following CSV."
         case .bluesky: "Public posts of Bluesky accounts, as their profile feeds. Import who you follow."
         case .youtube: "New videos from channels, as YouTube's own channel feeds. Import your subscriptions from Google Takeout. Videos play in the reader, in YouTube's privacy-enhanced player, only when you press Play."
@@ -60,6 +63,7 @@ public enum OutThereSection: String, Sendable, CaseIterable, Identifiable, Hasha
     public var symbol: String {
         switch self {
         case .feeds: "dot.radiowaves.up.forward"
+        case .podcasts: "headphones"
         case .mastodon: "bubble.left.and.text.bubble.right"
         case .bluesky: "cloud"
         case .youtube: "play.rectangle"
@@ -88,6 +92,7 @@ public enum OutThereSection: String, Sendable, CaseIterable, Identifiable, Hasha
         case .hackernews: return .hackernews
         case .topic: return .topics
         case .newsletter: return .newsletters
+        case .podcast: return .podcasts
         default: break
         }
         if TopicFeed.isTopic(f.url) { return .topics }
@@ -146,10 +151,8 @@ public enum MastodonAddress {
         !user.isEmpty && user.count <= 64 && user.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "." || $0 == "-") }
     }
 
-    static func validHost(_ host: String) -> Bool {
-        host.contains(".") && !host.hasPrefix(".") && !host.hasSuffix(".") && host.count <= 253
-            && host.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") }
-    }
+    /// A public DNS name only: no IP literals, localhost, `.local` or other private-network names (PublicHost).
+    static func validHost(_ host: String) -> Bool { PublicHost.isPublic(host) }
 
     /// A Mastodon profile feed: `https://host/@name.rss`.
     public static func isProfileFeed(_ url: URL) -> Bool {

@@ -98,6 +98,32 @@ public struct AgentSnapshot: Sendable, Hashable {
         self.items = items; self.shipped = shipped; self.problems = problems; self.configured = configured
     }
 
+    /// Loads the recent chronological turns for one observed session on demand (T3 Code, Claude Code, Codex).
+    public static func timeline(for status: AgentStatus, sources s: AgentSourceSettings, limit: Int = 24) -> [AgentTimelineTurn] {
+        switch status.source {
+        case .t3:
+            guard let t3 = s.t3 else { return [] }
+            return t3.withAccess { url in
+                var isDir: ObjCBool = false
+                FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+                let file = isDir.boolValue ? url.appending(path: "statev2.sqlite") : url
+                return T3StateReader.timeline(path: file.path, thread: status.thread, limit: limit)
+            }
+        case .claude:
+            guard let claude = s.claude else { return [] }
+            return claude.withAccess { url in
+                ClaudeCodeReader.timeline(folder: url, session: status.thread, limit: limit)
+            }
+        case .codex:
+            guard let codex = s.codex else { return [] }
+            return codex.withAccess { url in
+                CodexReader.timeline(folder: url, thread: status.thread, limit: limit)
+            }
+        case .drop:
+            return []
+        }
+    }
+
     static func problem(_ name: String, _ error: Error) -> String {
         if case AgentReadError.schema = error {
             return "\(name): Status unavailable. Its storage format has changed, so Counterphase stopped reading it."
@@ -379,6 +405,8 @@ public final class AgentsModel {
 
     /// Reads the sources (off the main actor). Nil in the fixture shell.
     @ObservationIgnored public var load: (@Sendable () async -> AgentSnapshot)?
+    /// On-demand chronological timeline loader for the currently selected observed session.
+    @ObservationIgnored public var loadTimeline: (@Sendable (AgentStatus) async -> [AgentTimelineTurn])?
     @ObservationIgnored public var saveDismissed: (@MainActor ([String: Double]) -> Void)?
     /// The Brief, told of a Dismiss on one of its cards so its own Z takes it back.
     @ObservationIgnored public var briefDismissed: (@MainActor (AgentStatus) -> Void)?
@@ -403,6 +431,13 @@ public final class AgentsModel {
     public var email: AgentEmailOutbox?
     /// Agents that push through counterphase-agent: their Allow requests, and their status rows (PushInbox.swift).
     public var push: PushAgentsModel?
+    /// Headless local CLI runner client (Slice 2; lazy XPC connection to CounterphaseRunner.xpc). Set by the runtime.
+    public var cliRunner: AgentCLIRunnerClient?
+
+    /// The supported local CLI for an agent row key (Claude Code, Codex, Antigravity CLI), if any.
+    public func cliAgent(for key: String) -> AgentCLIAgent? {
+        AgentCLIAgent(agentKey: key)
+    }
     /// An agent's own mail on accounts shared with it, by agent key (RuntimeAttribution.swift): what it sent, and the
     /// replies. "What it sent" under the agent. The runtime fills it after each attribution pass.
     public var agentMail: [String: [AttributedMailRow]] = [:]
@@ -437,6 +472,10 @@ public final class AgentsModel {
     public var expandedHelpers: Set<String> = []
     /// The page as a list beside a conversation: selection, what has been read (AgentsPage.swift).
     public let page = AgentsPage()
+    /// Rows, exchanges and conversations, built once per change (AgentsDerived.swift).
+    @ObservationIgnored let derived = AgentsDerived()
+    /// Bumped when a derived value expires: every read of one reads this too, so views drawn from a cache redraw.
+    var derivedRevision = 0
     /// Copies text (the pasteboard; tests replace it).
     @ObservationIgnored public var copyText: @MainActor (String) -> Void = { text in
         NSPasteboard.general.clearContents()
@@ -463,6 +502,7 @@ public final class AgentsModel {
     public init(snapshot: AgentSnapshot = AgentSnapshot(), dismissed: [String: Double] = [:], doneMarks: [String: Double] = [:],
                 now: @escaping () -> Date = { Date() }, calendar: Calendar = .current) {
         self.snapshot = snapshot; self.dismissed = dismissed; self.doneMarks = doneMarks; self.now = now; self.calendar = calendar
+        derived.onExpire = { [weak self] in self?.derivedRevision &+= 1 }
     }
 
     public static let dismissedKey = "agents.dismissed"
@@ -662,8 +702,15 @@ public final class AgentsModel {
     /// Whether a model is writing this row's line now.
     public func isWritingStatus(_ s: AgentStatus) -> Bool { pendingStatus.contains(s.id) }
 
-    /// What the Brief shows: only unresolved requests for you, and stopped runs. Never replied or running work.
-    public var briefItems: [AgentStatus] { tiers.first { $0.tier == .needsYou }?.items ?? [] }
+    /// What the Brief shows: only unresolved, unviewed, non-archived, non-stale requests for you and stopped runs.
+    public var briefItems: [AgentStatus] {
+        let t = now()
+        return (tiers.first { $0.tier == .needsYou }?.items ?? []).filter { s in
+            !isArchived(s)
+            && !isViewedInAgents(s)
+            && t.timeIntervalSince(s.ts) < AgentFeedBuilder.quietWarningThreshold
+        }
+    }
 
     /// Rows the keys move through: Recent only when it is open, and the helpers of parents that are open.
     public var rows: [AgentStatus] {
@@ -864,8 +911,13 @@ public final class AgentsModel {
 
     // MARK: Keys
 
+    /// Live key handler attached by the redesigned Agents feed view (`AgentsTab`), taking precedence over legacy
+    /// `handlePage` only while the view is on screen (leaving all `AgentsPageTests` untouched).
+    @ObservationIgnored public var feedKeyHandler: (@MainActor (ShellKey) -> Bool)?
+
     @discardableResult
     public func handle(_ key: ShellKey) -> Bool {
+        if let feedKeyHandler, feedKeyHandler(key) { return true }
         // The page's keys first (agents, answers, Ask, follow-up, copy); D and X still act on the selected chat.
         if handlePage(key, single: page.single) { return true }
         let list = rows

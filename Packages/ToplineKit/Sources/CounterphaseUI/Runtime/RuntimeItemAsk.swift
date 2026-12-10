@@ -81,7 +81,7 @@ extension CounterphaseRuntime {
         return ItemAskFeedFacts(kind: kind, source: source, feedTitle: feed.displayTitle, link: link, x: x,
                                 isGrokFavourites: feed.url == GrokFavouritesFeed.url || x?.person != nil || x?.post != nil,
                                 video: video, aiBlocked: source.aiBlockedReason(SourcePolicy.load(from: store)),
-                                linked: (video || kind == .podcast) ? nil : LinkedFeedItems.pointer(itemID: ids.item, store: store)?.pointer,
+                                linked: (video || kind == .podcast) ? nil : (LinkedFeedItems.pointer(itemID: ids.item, store: store) ?? LinkedFeedItems.socialPostPointer(itemID: ids.item, store: store))?.pointer,
                                 transcript: episodeText?.transcript,
                                 chapters: episodeText?.chapters ?? [])
     }

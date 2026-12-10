@@ -17,6 +17,7 @@ enum UpcomingColour {
         case .event, .allDay: return eventColour(item.color, p)
         case .reminder: return p.today
         case .parcel: return ChipHue.amber.color(p)
+        case .followUp: return p.mail
         }
     }
 
@@ -127,7 +128,11 @@ struct UpcomingDayColumn: View {
 
     // MARK: Full
 
+    @State private var fullWidth: CGFloat = 520
+
     @ViewBuilder private var fullBody: some View {
+        let layoutRows = AgendaTimedLayout.rows(from: day.timed)
+        let allowPairs = fullWidth >= 440
         let content = VStack(alignment: .leading, spacing: 0) {
             if !model.isLoaded(day.offset) {
                 Text("Reading Calendar…").font(.system(size: 12.5)).foregroundStyle(p.faint).padding(.horizontal, 14).padding(.vertical, 6)
@@ -138,8 +143,24 @@ struct UpcomingDayColumn: View {
                     .font(.system(size: 13.5)).foregroundStyle(p.dim)
                     .padding(.horizontal, 14).padding(.vertical, 10)
             }
-            ForEach(day.timed) { item in
-                UpcomingFullRow(model: model, item: item, clash: day.clashes.contains(item.id))
+            ForEach(layoutRows) { row in
+                switch row {
+                case .single(let item):
+                    UpcomingFullRow(model: model, item: item, clash: day.clashes.contains(item.id))
+                case .pair(let first, let second):
+                    if allowPairs {
+                        HStack(alignment: .top, spacing: 6) {
+                            UpcomingFullRow(model: model, item: first, clash: day.clashes.contains(first.id), compactPair: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            UpcomingFullRow(model: model, item: second, clash: day.clashes.contains(second.id), compactPair: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 4)
+                    } else {
+                        UpcomingFullRow(model: model, item: first, clash: day.clashes.contains(first.id))
+                        UpcomingFullRow(model: model, item: second, clash: day.clashes.contains(second.id))
+                    }
+                }
             }
             if let free = UpcomingBuckets.freeAfter(day, now: model.now(), calendar: model.calendar) {
                 Label("Free after \(UpcomingText.hm(free, calendar: model.calendar))", systemImage: "sun.max")
@@ -160,6 +181,9 @@ struct UpcomingDayColumn: View {
             }
         }
         .padding(.bottom, 12)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
+            if abs(newWidth - fullWidth) >= 2 { fullWidth = newWidth }
+        }
         if staticRendering {
             content
         } else {
@@ -319,7 +343,7 @@ enum UpcomingProminence: Equatable {
         case .allDay:
             // All-day / multi-day background banners stay quiet unless they look like a major named milestone.
             return .quiet
-        case .parcel:
+        case .parcel, .followUp:
             return .standard
         case .event:
             guard let e = item.event else { return .standard }
@@ -359,12 +383,90 @@ extension View {
     }
 }
 
+/// Pure layout rules for timed Agenda events: stepped visual height by duration and capped 2-column overlap pairs.
+enum AgendaTimedLayout {
+    enum Row: Identifiable {
+        case single(UpcomingItem)
+        case pair(UpcomingItem, UpcomingItem)
+
+        var id: String {
+            switch self {
+            case .single(let item): item.id
+            case .pair(let a, let b): "pair:\(a.id):\(b.id)"
+            }
+        }
+    }
+
+    /// Duration in minutes for a timed non-all-day event; nil for reminders or all-day items.
+    static func durationMinutes(_ item: UpcomingItem) -> Int? {
+        guard item.kind == .event, let start = item.start, let end = item.end, end > start else { return nil }
+        return max(1, Int((end - start) / 60))
+    }
+
+    /// Discrete vertical breathing room so multi-hour events visually stand out without linear pixel-per-minute bloat.
+    static func extraVerticalPadding(_ item: UpcomingItem) -> CGFloat {
+        guard let mins = durationMinutes(item) else { return 0 }
+        switch mins {
+        case ..<46: return 0
+        case 46..<120: return 4
+        case 120..<240: return 10
+        default: return 16
+        }
+    }
+
+    /// Quiet duration label ("3 h", "5 h 30 m") shown on tall (2 h+) timed events.
+    static func durationLabel(_ item: UpcomingItem) -> String? {
+        guard let mins = durationMinutes(item), mins >= 120 else { return nil }
+        let h = mins / 60, m = mins % 60
+        return m == 0 ? "\(h) h" : "\(h) h \(m) m"
+    }
+
+    private static func overlaps(_ a: UpcomingItem, _ b: UpcomingItem) -> Bool {
+        guard a.kind == .event, b.kind == .event,
+              let aStart = a.start, let aEnd = a.end, let bStart = b.start, let bEnd = b.end,
+              aEnd > aStart, bEnd > bStart else { return false }
+        return aStart < bEnd && bStart < aEnd
+    }
+
+    /// Pairs isolated 2-event overlaps side-by-side; clusters of 3+ overlapping events stay cleanly stacked.
+    static func rows(from timed: [UpcomingItem]) -> [Row] {
+        var out: [Row] = []
+        var i = 0
+        while i < timed.count {
+            let current = timed[i]
+            if i + 1 < timed.count, overlaps(current, timed[i + 1]) {
+                // Collect the whole connected overlap cluster starting at i.
+                var end = i + 2
+                var clusterMaxEnd = max(current.end ?? 0, timed[i + 1].end ?? 0)
+                while end < timed.count,
+                      timed[end].kind == .event,
+                      let nextStart = timed[end].start, nextStart < clusterMaxEnd {
+                    clusterMaxEnd = max(clusterMaxEnd, timed[end].end ?? clusterMaxEnd)
+                    end += 1
+                }
+                if end - i == 2 {
+                    out.append(.pair(current, timed[i + 1]))
+                } else {
+                    for idx in i..<end { out.append(.single(timed[idx])) }
+                }
+                i = end
+            } else {
+                out.append(.single(current))
+                i += 1
+            }
+        }
+        return out
+    }
+}
+
 /// One row in the Brief's agenda style: colour bar, time column, title, quiet detail; the leave-by line under its event.
 struct UpcomingFullRow: View {
     @Environment(\.apPalette) private var p
     var model: UpcomingModel
     var item: UpcomingItem
     var clash: Bool
+    /// Side-by-side 2-column overlap mode: compact stacked time + title so both events stay readable.
+    var compactPair = false
     @State private var hover = false
     var env = ItemCommandEnvironment()
 
@@ -387,7 +489,29 @@ struct UpcomingFullRow: View {
         }
         let titleColor: Color = (item.isPast || notGoing != nil || prominence == .quiet) ? p.dim : p.ink
         let barOpacity: Double = notGoing != nil ? 0.35 : (prominence == .quiet ? 0.45 : (prominence == .standard ? 0.85 : 1.0))
-        VStack(alignment: .leading, spacing: 2) {
+        let durationExtra = AgendaTimedLayout.extraVerticalPadding(item)
+        let durationBadge = AgendaTimedLayout.durationLabel(item)
+        VStack(alignment: .leading, spacing: compactPair ? 3 : 2) {
+            if compactPair {
+                HStack(spacing: 6) {
+                    lead
+                        .opacity(item.ended || notGoing != nil ? 0.55 : (prominence == .quiet ? 0.72 : 1))
+                    if let durationBadge {
+                        Text("· \(durationBadge)").font(.system(size: 11).monospacedDigit()).foregroundStyle(p.faint)
+                    }
+                    Spacer(minLength: 4)
+                    if clash {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10)).foregroundStyle(p.overdue)
+                            .help("Overlaps another event")
+                    }
+                }
+                Text(item.title)
+                    .font(titleFont).foregroundStyle(titleColor).lineLimit(2)
+                    .strikethrough(item.isDone, color: p.dim.opacity(0.85))
+                if !item.detail.isEmpty {
+                    Text(item.detail).font(.system(size: 11.5)).foregroundStyle(p.faint).lineLimit(1)
+                }
+            } else {
             HStack(spacing: 10) {
                 lead.frame(width: AgendaTime.width, alignment: .leading)
                     .opacity(item.ended || notGoing != nil ? 0.55 : (prominence == .quiet ? 0.72 : 1))
@@ -396,6 +520,14 @@ struct UpcomingFullRow: View {
                     .font(titleFont).foregroundStyle(titleColor).lineLimit(1)
                     .strikethrough(item.isDone, color: p.dim.opacity(0.85))
                     .layoutPriority(1)
+                if let durationBadge {
+                    Text(durationBadge)
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(p.dim)
+                        .padding(.horizontal, 6).padding(.vertical, 1.5)
+                        .background(Capsule().fill(barColor.opacity(p.isDark ? 0.18 : 0.10)))
+                        .fixedSize()
+                }
                 if !item.detail.isEmpty {
                     // The detail shows whole or shortened to a useful length, never as a lone "…".
                     ViewThatFits(in: .horizontal) {
@@ -438,12 +570,13 @@ struct UpcomingFullRow: View {
                     }
                 }
             }
+            }
             if let travel {
                 TravelLine(travel: travel, start: item.start ?? 0, now: now, calendar: model.calendar)
-                    .padding(.leading, AgendaTime.width + 10)
+                    .padding(.leading, compactPair ? 0 : AgendaTime.width + 10)
             }
         }
-        .padding(.vertical, travel == nil ? (prominence == .prominent ? 2 : 0) : 6)
+        .padding(.vertical, (travel == nil ? (prominence == .prominent ? 2 : 0) : 6) + durationExtra)
         .modifier(AgendaRowFrame(bar: barColor.opacity(barOpacity), selected: selected, soon: false, hover: $hover))
         .background {
             if prominence == .prominent, !selected, !hover {
@@ -489,6 +622,14 @@ struct UpcomingFullRow: View {
                 Text(item.overdue ? "Late" : "Arriving").font(.system(size: 12, weight: item.overdue ? .semibold : .regular))
                     .foregroundStyle(item.overdue ? p.overdue : p.dim)
             }
+        case .followUp:
+            HStack(spacing: 6) {
+                Image(systemName: item.followUp?.mode == .action ? "bell" : ActionCommand.track.symbol).font(.system(size: 12))
+                    .foregroundStyle(UpcomingColour.of(item, p))
+                Text(item.overdue ? "Due" : (item.followUp?.mode == .action ? "Remind" : "Check"))
+                    .font(.system(size: 12, weight: item.overdue ? .semibold : .regular))
+                    .foregroundStyle(item.overdue ? p.overdue : p.dim)
+            }
         }
     }
 
@@ -503,9 +644,14 @@ struct UpcomingFullRow: View {
 
     @ViewBuilder private var menu: some View {
         if let r = item.reminder {
-            ItemCommandMenu(UpcomingReminderCommands.list(r, item: item, model: model, services: env.services), showsKeys: true)
+            ItemCommandMenu(UpcomingReminderCommands.list(r, item: item, model: model, services: env.services), showsKeys: true) {
+                if let f = model.followUpForReminder(r.id) { Button("Open mail") { model.openFollowUp(f) } }
+            }
         } else if item.kind == .parcel {
             Button("Open the order mail (↵)") { model.open(item) }
+        } else if let f = item.followUp {
+            Button("Open mail (↵)") { model.open(item) }
+            Button("Done: stop tracking (x)") { model.finishFollowUp(f) }
         } else if let e = item.event {
             let list = UpcomingEventCommands.list(e, item: item, model: model, services: env.services)
             if model.hiddenRule(item) != nil {
@@ -525,6 +671,7 @@ struct UpcomingFullRow: View {
              .filter { !$0.isEmpty }.joined(separator: " · ")) + " · click the tick to mark it not done"
         case .reminder: item.reminder.map { [$0.list, $0.repeats ? "repeats" : "", $0.note].filter { !$0.isEmpty }.joined(separator: " · ") } ?? ""
         case .parcel: item.overdue ? "Expected earlier and not marked received" : "Expected this day · " + item.detail
+        case .followUp: (item.overdue ? "Check-in passed · " : "") + item.detail + " · ↵ opens the mail"
         }
     }
 
@@ -615,7 +762,8 @@ struct UpcomingTile: View {
             done: { model.complete(r) },
             later: { model.beginLater(r) },
             open: { model.open(item) },
-            reopen: { model.uncomplete(r) }), services: services)
+            reopen: { model.uncomplete(r) },
+            delete: model.deleteOffer(item) == nil ? nil : { model.beginDelete(item) }), services: services)
     }
 }
 
@@ -623,10 +771,12 @@ struct UpcomingTile: View {
 /// Calendar, then Counterphase's verbs. The hover, right-click and the Item menu read it.
 @MainActor enum UpcomingEventCommands {
     static func list(_ e: BriefEvent, item: UpcomingItem, model: UpcomingModel, services: ItemCommandServices) -> ItemCommandList {
-        EventCommands.list(e, timeZone: model.calendar.timeZone, actions: EventCommands.Actions(
+        let offer = model.deleteOffer(item)
+        return EventCommands.list(e, timeZone: model.calendar.timeZone, actions: EventCommands.Actions(
             join: e.url.isEmpty ? nil : { model.open(item) },
             later: model.offersLater(item) ? { model.beginEventLater(item) } : nil,
             hide: { model.hideEvent(e) },
-            openInCalendar: { model.openURL(UpcomingModel.calendarAppURL) }), services: services)
+            openInCalendar: { model.openURL(UpcomingModel.calendarAppURL) },
+            delete: offer == nil ? nil : { model.beginDelete(item) }, guest: offer?.guest ?? false), services: services)
     }
 }

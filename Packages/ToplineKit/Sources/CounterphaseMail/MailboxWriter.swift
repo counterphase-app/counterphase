@@ -183,6 +183,17 @@ public enum SendState: String, Codable, Sendable {
     case sent
 }
 
+/// What `MailboxWriter.archiveBatch` did: archived ids, failed ids, undo tokens and the first failure.
+public struct BatchArchiveOutcome: Sendable, Equatable {
+    public var archived: [Int64] = []
+    public var failed: [Int64] = []
+    public var undo: [UndoToken] = []
+    public var firstError: MailWriteError?
+    public init(archived: [Int64] = [], failed: [Int64] = [], undo: [UndoToken] = [], firstError: MailWriteError? = nil) {
+        self.archived = archived; self.failed = failed; self.undo = undo; self.firstError = firstError
+    }
+}
+
 public actor MailboxWriter {
     package typealias Connector = @Sendable (MailAccount) async throws -> any MailWire
 
@@ -294,6 +305,145 @@ public actor MailboxWriter {
             try store.relocate(msgID: msgID, from: loc.location, to: new, role: .archive, now: now)
             return try remember(.move(msgID: msgID, from: loc.location, fromRole: loc.role, to: new, toRole: .archive))
         }
+    }
+
+    /// Archive many messages, reusing one authenticated IMAP `WriteSession` per account instead of reconnecting for
+    /// every message. Each message still goes through the exact same `WriteGuard`, read-back verification, store
+    /// relocation, `write_log` row and `UndoToken` as `archive(msgID:)`. Stops trying after `giveUpAfter` consecutive
+    /// failures.
+    public func archiveBatch(msgIDs: [Int64], giveUpAfter: Int = 3,
+                             progress: @escaping @MainActor @Sendable (Int) -> Void = { _ in }) async -> BatchArchiveOutcome {
+        guard !msgIDs.isEmpty else { return BatchArchiveOutcome() }
+        return (try? await exclusive {
+            await runArchiveBatch(msgIDs: msgIDs, giveUpAfter: giveUpAfter, progress: progress)
+        }) ?? BatchArchiveOutcome(failed: msgIDs, firstError: .busy)
+    }
+
+    private func runArchiveBatch(msgIDs: [Int64], giveUpAfter: Int,
+                                 progress: @escaping @MainActor @Sendable (Int) -> Void) async -> BatchArchiveOutcome {
+        var out = BatchArchiveOutcome()
+        let locations = (try? store.inboxLocations()) ?? [:]
+        let accounts = (try? MailAccounts.load(from: store)) ?? []
+        let byAccount = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+
+        // Group messages by account in first-seen account order so we open at most one WriteSession per account.
+        var accountOrder: [String] = []
+        var grouped: [String: [Int64]] = [:]
+        var unresolvable: [Int64] = []
+        for id in msgIDs {
+            if let loc = locations[id], byAccount[loc.location.account] != nil {
+                if grouped[loc.location.account] == nil { accountOrder.append(loc.location.account) }
+                grouped[loc.location.account, default: []].append(id)
+            } else {
+                unresolvable.append(id)
+            }
+        }
+
+        var done = 0
+        var streak = 0
+        var lastToken: UndoToken?
+
+        func recordFailure(_ id: Int64, _ err: MailWriteError) {
+            out.failed.append(id)
+            if out.firstError == nil { out.firstError = err }
+            streak += 1
+        }
+
+        for id in unresolvable {
+            recordFailure(id, locations[id] == nil ? .notInInbox : .unknownAccount)
+            done += 1
+            await progress(done)
+        }
+
+        var stopped = false
+        for accountID in accountOrder {
+            let ids = grouped[accountID] ?? []
+            if stopped {
+                out.failed.append(contentsOf: ids)
+                continue
+            }
+            guard byAccount[accountID] != nil else {
+                for id in ids { recordFailure(id, .unknownAccount) }
+                continue
+            }
+            var session: WriteSession?
+            defer {
+                if let s = session { Task { await s.close() } }
+            }
+            for (idx, msgID) in ids.enumerated() {
+                if streak >= giveUpAfter {
+                    out.failed.append(contentsOf: ids[idx...])
+                    stopped = true
+                    break
+                }
+                do {
+                    let (loc, mid, acct) = try where_(msgID)
+                    guard Self.mayArchive(from: loc, shown: try store.feedFolders()[acct.id] ?? []) else {
+                        log(acct.id, loc.location.folder, loc.location.uid, "move->?", MailWriteError.notShownHere)
+                        throw MailWriteError.notShownHere
+                    }
+                    if loc.filedByLabel {
+                        log(acct.id, loc.location.folder, loc.location.uid, "move->?", MailWriteError.filedUnderLabel)
+                        throw MailWriteError.filedUnderLabel
+                    }
+                    guard MailIDs.usable(mid) else {
+                        log(acct.id, loc.location.folder, loc.location.uid,
+                            acct.provider == .gmail ? "-InboxLabel" : "move->?", MailWriteError.noMessageID)
+                        throw MailWriteError.noMessageID
+                    }
+                    if session == nil {
+                        session = try await openAuthenticatedSession(acct)
+                    }
+                    let token: UndoToken
+                    if acct.provider == .gmail {
+                        token = try await gmailArchiveUsingSession(&session!, loc: loc, mid: mid, account: acct)
+                    } else {
+                        guard let dst = mailbox(.archive, of: acct) else {
+                            log(acct.id, loc.location.folder, loc.location.uid, "move->?", MailWriteError.noArchiveMailbox)
+                            throw MailWriteError.noArchiveMailbox
+                        }
+                        let action = "move->" + dst
+                        let new: LocationKey
+                        do {
+                            new = try await moveInSession(&session!, account: acct, from: loc.location, to: dst, mid: mid)
+                            log(acct.id, loc.location.folder, loc.location.uid, action, nil, statsAction: .archived)
+                        } catch MailWriteError.movedNotVerified {
+                            log(acct.id, loc.location.folder, loc.location.uid, action, MailWriteError.movedNotVerified)
+                            _ = try? store.markGone(account: acct.id, folder: loc.location.folder,
+                                                    uidvalidity: loc.location.uidvalidity, uids: [loc.location.uid], now: now)
+                            throw MailWriteError.movedNotVerified
+                        } catch {
+                            let err = session!.mutating && !(error is MailWriteError) && !(error is WriteGuard.Refusal)
+                                ? MailWriteError.uncertain : Self.normalise(error)
+                            log(acct.id, loc.location.folder, loc.location.uid, action, err)
+                            throw err
+                        }
+                        try store.relocate(msgID: msgID, from: loc.location, to: new, role: .archive, now: now)
+                        token = .move(msgID: msgID, from: loc.location, fromRole: loc.role, to: new, toRole: .archive)
+                    }
+                    out.archived.append(msgID)
+                    out.undo.append(token)
+                    lastToken = token
+                    streak = 0
+                } catch {
+                    let err = Self.normalise(error)
+                    recordFailure(msgID, err)
+                    // Close the session on transport/login/uncertain errors so the next item reconnects cleanly.
+                    if let s = session, s.mutating || err == .connection || err == .uncertain || err == .loginRefused {
+                        await s.close()
+                        session = nil
+                    }
+                }
+                done += 1
+                await progress(done)
+            }
+            if let s = session {
+                await s.close()
+                session = nil
+            }
+        }
+        if let lastToken { _ = try? remember(lastToken) }
+        return out
     }
 
     /// The archive's sources, and nothing else: the inbox (INBOX, or Gmail's All Mail with the Inbox label), or a filed
@@ -862,62 +1012,66 @@ public actor MailboxWriter {
                       statsAction: StatsMailAction? = nil) async throws -> LocationKey {
         let action = "move->" + dst
         do {
-            // Gmail folders are labels: \Deleted + expunge there would remove a label, or worse. Never.
-            guard account.provider != .gmail else { throw MailWriteError.notOnGmail }
-            guard MailIDs.usable(mid) else { throw MailWriteError.noMessageID }
-            let uid = try Self.uid(src)
-            let (new, copied) = try await withSession(account) { s -> (LocationKey, Bool) in
-                let atomic = s.capabilities.contains("MOVE")
-                guard atomic || s.capabilities.contains("UIDPLUS") else { throw MailWriteError.noUIDPLUS }
-                guard let here = try await s.look(src.folder, uid), s.validity == src.uidvalidity, here.mid == mid else {
-                    throw MailWriteError.notWhereItWas
-                }
-                let spellings = Self.spellings(here.rawMid, mid)
-                // The destination must exist (nothing creates it). Its UIDNEXT bounds where a copy can appear.
-                try await s.examineOrMissing(dst)
-                let dstValidity = s.validity
-                let next = s.selectedUIDNext
-                let before: Set<UInt32> = next == nil ? try await s.findAny(dst, spellings) : []
-                try await s.select(src.folder, expecting: src.uidvalidity)
-                s.mutating = true
-                let reply = try await s.command(atomic ? try WriteGuard.move(uid, to: dst) : try WriteGuard.copy(uid, to: dst))
-                guard reply.ok else {
-                    s.mutating = false
-                    throw atomic ? MailWriteError.moveRefused : MailWriteError.copyRefused
-                }
-                var copy: UInt32?
-                if let c = reply.copyUID, dstValidity == nil || c.validity == dstValidity { copy = c.map[uid] }
-                if copy == nil, let next { copy = try await s.newArrival(dst, mid: mid, from: next) }
-                // Without UIDNEXT, search (the header's own spelling first), again while the server's index catches up.
-                if copy == nil, next == nil {
-                    copy = try await s.findNew(dst, spellings, before: before, pauses: Self.searchRetries, pause: pause)
-                }
-                guard let copy else { throw atomic ? MailWriteError.movedNotVerified : MailWriteError.copyNotFound }
-                guard let there = try await s.look(dst, copy), there.mid == mid else {
-                    throw atomic ? MailWriteError.movedNotVerified : MailWriteError.copyNotVerified
-                }
-                let key = LocationKey(account: account.id, folder: dst, uidvalidity: s.validity ?? dstValidity ?? 0, uid: Int64(copy))
-                if !atomic {
-                    log(account.id, dst, key.uid, "copy<-" + src.folder, nil, ok: "verified")
-                    // Remove the one original, on a SELECT that still shows the same UIDVALIDITY. The last command clears
-                    // the mark again in case the expunge was refused.
-                    try await s.select(src.folder, expecting: src.uidvalidity)
-                    if try await s.command(try WriteGuard.store(uid, "Deleted", on: true)).ok {
-                        _ = try await s.command(WriteGuard.expunge(uid))
-                        _ = try await s.command(try WriteGuard.store(uid, "Deleted", on: false))
-                    }
-                }
-                s.mutating = false
-                guard try await s.look(src.folder, uid) == nil else { throw MailWriteError.originalNotRemoved }
-                return (key, !atomic)
+            let new = try await withSession(account) { s in
+                try await moveInSession(&s, account: account, from: src, to: dst, mid: mid)
             }
-            _ = copied
             log(account.id, src.folder, src.uid, action, nil, statsAction: statsAction)
             return new
         } catch {
             log(account.id, src.folder, src.uid, action, error)
             throw Self.normalise(error)
         }
+    }
+
+    private func moveInSession(_ s: inout WriteSession, account: MailAccount, from src: LocationKey, to dst: String,
+                               mid: String) async throws -> LocationKey {
+        // Gmail folders are labels: \Deleted + expunge there would remove a label, or worse. Never.
+        guard account.provider != .gmail else { throw MailWriteError.notOnGmail }
+        guard MailIDs.usable(mid) else { throw MailWriteError.noMessageID }
+        let uid = try Self.uid(src)
+        let atomic = s.capabilities.contains("MOVE")
+        guard atomic || s.capabilities.contains("UIDPLUS") else { throw MailWriteError.noUIDPLUS }
+        guard let here = try await s.look(src.folder, uid), s.validity == src.uidvalidity, here.mid == mid else {
+            throw MailWriteError.notWhereItWas
+        }
+        let spellings = Self.spellings(here.rawMid, mid)
+        // The destination must exist (nothing creates it). Its UIDNEXT bounds where a copy can appear.
+        try await s.examineOrMissing(dst)
+        let dstValidity = s.validity
+        let next = s.selectedUIDNext
+        let before: Set<UInt32> = next == nil ? try await s.findAny(dst, spellings) : []
+        try await s.select(src.folder, expecting: src.uidvalidity)
+        s.mutating = true
+        let reply = try await s.command(atomic ? try WriteGuard.move(uid, to: dst) : try WriteGuard.copy(uid, to: dst))
+        guard reply.ok else {
+            s.mutating = false
+            throw atomic ? MailWriteError.moveRefused : MailWriteError.copyRefused
+        }
+        var copy: UInt32?
+        if let c = reply.copyUID, dstValidity == nil || c.validity == dstValidity { copy = c.map[uid] }
+        if copy == nil, let next { copy = try await s.newArrival(dst, mid: mid, from: next) }
+        // Without UIDNEXT, search (the header's own spelling first), again while the server's index catches up.
+        if copy == nil, next == nil {
+            copy = try await s.findNew(dst, spellings, before: before, pauses: Self.searchRetries, pause: pause)
+        }
+        guard let copy else { throw atomic ? MailWriteError.movedNotVerified : MailWriteError.copyNotFound }
+        guard let there = try await s.look(dst, copy), there.mid == mid else {
+            throw atomic ? MailWriteError.movedNotVerified : MailWriteError.copyNotVerified
+        }
+        let key = LocationKey(account: account.id, folder: dst, uidvalidity: s.validity ?? dstValidity ?? 0, uid: Int64(copy))
+        if !atomic {
+            log(account.id, dst, key.uid, "copy<-" + src.folder, nil, ok: "verified")
+            // Remove the one original, on a SELECT that still shows the same UIDVALIDITY. The last command clears
+            // the mark again in case the expunge was refused.
+            try await s.select(src.folder, expecting: src.uidvalidity)
+            if try await s.command(try WriteGuard.store(uid, "Deleted", on: true)).ok {
+                _ = try await s.command(WriteGuard.expunge(uid))
+                _ = try await s.command(try WriteGuard.store(uid, "Deleted", on: false))
+            }
+        }
+        s.mutating = false
+        guard try await s.look(src.folder, uid) == nil else { throw MailWriteError.originalNotRemoved }
+        return key
     }
 
     /// The header's own spelling first (iCloud matches it case-sensitively), then the stored lower-case form.
@@ -961,28 +1115,60 @@ public actor MailboxWriter {
         return .inboxLabel(msgID: loc.msgID, all: all, inbox: loc.location)
     }
 
+    private func gmailArchiveUsingSession(_ s: inout WriteSession, loc: StoreInboxLocation, mid: String,
+                                          account: MailAccount) async throws -> UndoToken {
+        if loc.role == .all {
+            let labels: LabelResult
+            do {
+                labels = try await inboxLabelInSession(&s, on: false, all: loc.location, mid: mid, findInbox: nil)
+                log(account.id, loc.location.folder, loc.location.uid, "-InboxLabel", nil, statsAction: .archived)
+            } catch {
+                let err = s.mutating && !(error is MailWriteError) && !(error is WriteGuard.Refusal)
+                    ? MailWriteError.uncertain : Self.normalise(error)
+                log(account.id, loc.location.folder, loc.location.uid, "-InboxLabel", err)
+                throw err
+            }
+            try store.setLabels(labels.labels.sorted(), at: loc.location, now: now)
+            return .inboxLabel(msgID: loc.msgID, all: loc.location, inbox: nil)
+        }
+        guard let allFolder = mailbox(.all, of: account) else { throw MailWriteError.noArchiveMailbox }
+        let all: LocationKey
+        do {
+            let uid = try Self.uid(loc.location)
+            guard s.capabilities.contains("X-GM-EXT-1") else { throw MailWriteError.noGmailExtensions }
+            guard let here = try await s.look(loc.location.folder, uid), s.validity == loc.location.uidvalidity, here.mid == mid else {
+                throw MailWriteError.notWhereItWas
+            }
+            let found = try await s.findAny(allFolder, Self.spellings(here.rawMid, mid))
+            guard found.count == 1, let one = found.first else { throw MailWriteError.notExactlyOneInAllMail }
+            all = LocationKey(account: account.id, folder: allFolder, uidvalidity: s.validity ?? 0, uid: Int64(one))
+        } catch {
+            let err = Self.normalise(error)
+            log(account.id, loc.location.folder, loc.location.uid, "-InboxLabel", err)
+            throw err
+        }
+        do {
+            _ = try await inboxLabelInSession(&s, on: false, all: all, mid: mid, findInbox: nil)
+            log(account.id, all.folder, all.uid, "-InboxLabel", nil, statsAction: .archived)
+        } catch {
+            let err = s.mutating && !(error is MailWriteError) && !(error is WriteGuard.Refusal)
+                ? MailWriteError.uncertain : Self.normalise(error)
+            log(account.id, all.folder, all.uid, "-InboxLabel", err)
+            throw err
+        }
+        try store.markGone(account: account.id, folder: loc.location.folder, uidvalidity: loc.location.uidvalidity,
+                           uids: [loc.location.uid], now: now)
+        return .inboxLabel(msgID: loc.msgID, all: all, inbox: loc.location)
+    }
+
     struct LabelResult { var labels: Set<String>; var inboxUID: UInt32?; var inboxValidity: Int64? }
 
     /// Add or remove the Inbox label on one All Mail UID and read the labels back. Port of imapw.py `gmail_inbox`.
     private func inboxLabel(on: Bool, all: LocationKey, mid: String, account: MailAccount, findInbox: String?) async throws -> LabelResult {
         let action = (on ? "+" : "-") + "InboxLabel"
         do {
-            let uid = try Self.uid(all)
-            let result = try await withSession(account) { s -> LabelResult in
-                guard s.capabilities.contains("X-GM-EXT-1") else { throw MailWriteError.noGmailExtensions }
-                try await s.select(all.folder, expecting: all.uidvalidity)
-                s.mutating = true
-                guard try await s.command(WriteGuard.inboxLabel(uid, on: on)).ok else { throw MailWriteError.serverRefused }
-                s.mutating = false
-                guard let after = try await s.look(all.folder, uid, labels: true), after.mid == mid, let labels = after.labels,
-                      labels.contains("\\Inbox") == on else { throw MailWriteError.readBackFailed }
-                var out = LabelResult(labels: labels)
-                if let findInbox {
-                    let found = try await s.findAny(findInbox, Self.spellings(after.rawMid, mid))
-                    out.inboxUID = found.max()
-                    out.inboxValidity = s.validity
-                }
-                return out
+            let result = try await withSession(account) { s in
+                try await inboxLabelInSession(&s, on: on, all: all, mid: mid, findInbox: findInbox)
             }
             log(account.id, all.folder, all.uid, action, nil, statsAction: on ? nil : .archived)
             return result
@@ -990,6 +1176,28 @@ public actor MailboxWriter {
             log(account.id, all.folder, all.uid, action, error)
             throw Self.normalise(error)
         }
+    }
+
+    private func inboxLabelInSession(_ s: inout WriteSession, on: Bool, all: LocationKey, mid: String,
+                                     findInbox: String?) async throws -> LabelResult {
+        let uid = try Self.uid(all)
+        guard s.capabilities.contains("X-GM-EXT-1") else { throw MailWriteError.noGmailExtensions }
+        try await s.select(all.folder, expecting: all.uidvalidity)
+        s.mutating = true
+        guard try await s.command(WriteGuard.inboxLabel(uid, on: on)).ok else {
+            s.mutating = false
+            throw MailWriteError.serverRefused
+        }
+        s.mutating = false
+        guard let after = try await s.look(all.folder, uid, labels: true), after.mid == mid, let labels = after.labels,
+              labels.contains("\\Inbox") == on else { throw MailWriteError.readBackFailed }
+        var out = LabelResult(labels: labels)
+        if let findInbox {
+            let found = try await s.findAny(findInbox, Self.spellings(after.rawMid, mid))
+            out.inboxUID = found.max()
+            out.inboxValidity = s.validity
+        }
+        return out
     }
 
     // MARK: - Stray copies (the archive failures of 1–2 December 2026)
@@ -1139,21 +1347,24 @@ public actor MailboxWriter {
         return uid
     }
 
-    private func withSession<T: Sendable>(_ account: MailAccount, drafts: String? = nil, sent: String? = nil,
-                                          _ body: (inout WriteSession) async throws -> T) async throws -> T {
+    private func openAuthenticatedSession(_ account: MailAccount, drafts: String? = nil, sent: String? = nil) async throws -> WriteSession {
         guard let login = try await credentials.login(for: account), !login.isEmpty else { throw MailWriteError.missingPassword }
         let allowed = Set([drafts, mailbox(.drafts, of: account), account.folder(.drafts)?.name].compactMap { $0 })
         let sentAllowed = Set([sent].compactMap { $0 })
-        var session: WriteSession
         do {
-            session = try await open(account, login: login, drafts: allowed, sent: sentAllowed)
+            return try await open(account, login: login, drafts: allowed, sent: sentAllowed)
         } catch is WriteSession.LoginRefused {
             // An OAuth token the server refused: refresh once and try again.
             guard let fresh = try? await credentials.refreshedLogin(for: account, rejecting: login) else { throw MailWriteError.loginRefused }
-            do { session = try await open(account, login: fresh, drafts: allowed, sent: sentAllowed) } catch is WriteSession.LoginRefused {
+            do { return try await open(account, login: fresh, drafts: allowed, sent: sentAllowed) } catch is WriteSession.LoginRefused {
                 throw MailWriteError.loginRefused
             }
         }
+    }
+
+    private func withSession<T: Sendable>(_ account: MailAccount, drafts: String? = nil, sent: String? = nil,
+                                          _ body: (inout WriteSession) async throws -> T) async throws -> T {
+        var session = try await openAuthenticatedSession(account, drafts: drafts, sent: sent)
         do {
             let out = try await body(&session)
             await session.close()

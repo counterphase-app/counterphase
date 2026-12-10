@@ -172,13 +172,26 @@ public actor AskContentLoader {
     /// from AI is checked first, so nothing is fetched for it.
     private func loadFeedOrArticle(id: Int64, existing: String, keepLabelledX: Bool = false, pages: inout Int) async -> String? {
         let own = loadFeed(id: id, existing: existing, keepLabelledX: keepLabelledX)
-        guard own != AskItem.blockedContent, let pointer = LinkedFeedItems.pointer(itemID: id, store: store)?.pointer else { return own }
+        guard own != AskItem.blockedContent else { return own }
+        let found = LinkedFeedItems.pointer(itemID: id, store: store) ?? LinkedFeedItems.socialPostPointer(itemID: id, store: store)
+        guard let pointer = found?.pointer else {
+            // For short RSS excerpts (< 1,200 chars) on standard blog/article feeds, check the linked web page
+            // on-demand and use it only when it has substantially more text than the RSS blurb (so small complete
+            // posts stay untouched and cached).
+            if let own, own.count < 1_200, pages > 0, let link = shortExcerptArticleURL(id: id) {
+                if !(await articles.isSettled(link)) { pages -= 1 }
+                if let article = await articles.article(link), article.count > own.count + 200 {
+                    return article
+                }
+            }
+            return own
+        }
         var fetch = true
         if !(await articles.isSettled(pointer.url)) {
             fetch = pages > 0
             if fetch { pages -= 1 }
         }
-        let linked = await LinkedFeedItems.text(itemID: id, store: store, reader: articles, fetch: fetch)
+        let linked = await LinkedFeedItems.text(itemID: id, store: store, reader: articles, fetch: fetch, includeSocialPost: true)
         guard let linked else { return own }
         // A copy saved to the Reading list beats the listing alone.
         if !linked.hasArticle, let own, own.count >= LinkedArticleReader.minArticleCharacters { return own }
@@ -211,6 +224,24 @@ public actor AskContentLoader {
             if cleaned.count > best.count { best = cleaned }
         }
         return best.isEmpty ? nil : best
+    }
+
+    private func shortExcerptArticleURL(id: Int64) -> URL? {
+        guard let row = try? store.db.read({ db in
+            try Row.fetchOne(db, sql: """
+                SELECT i.link, f.url, f.kind, f.is_local FROM feed_item i JOIN feed f ON f.id = i.feed_id WHERE i.id = ?
+                """, arguments: [id])
+        }) else { return nil }
+        let isLocal: Bool = row["is_local"] ?? false
+        guard !isLocal else { return nil }
+        let feedAddr: String = row["url"] ?? ""
+        guard SourceProvenance.of(feedAddress: feedAddr) == .standard else { return nil }
+        let kindRaw: String = row["kind"] ?? ""
+        guard kindRaw != FeedURL.Kind.video.rawValue, kindRaw != FeedURL.Kind.podcast.rawValue else { return nil }
+        guard let linkStr = row["link"] as String?, let url = URL(string: linkStr),
+              url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(), PublicHost.isPublic(host) else { return nil }
+        return url
     }
 }
 
@@ -257,6 +288,23 @@ extension CounterphaseRuntime {
             askModel.services.ask = askHandler
             askModel.services.proposeActions = actionHandler
             askModel.services.draftNewEmail = draftEmailHandler
+        }
+        // A dump read into the Omnibar's action catalog: one call on the same route; the words, the date and calendar
+        // and list names only, never mail (Ask/OmnibarActionEngine.swift).
+        if let catalog = shell.mail.ask.catalogEngine {
+            catalog.routeMode = {
+                guard let m = model() else { return .none }
+                if m.route.kind == .appleOnDevice { return .appleOnDevice }
+                return m.route.isLocal ? .local : .hosted
+            }
+            catalog.propose = { request in
+                guard let m = model() else { return nil }
+                return await OmnibarActionParseEngine(model: m, database: store.db, now: deps.now).propose(request)
+            }
+            catalog.log = { action in
+                try? store.appendWriteLog(WriteLogEntry(ts: Timestamp(deps.now().timeIntervalSince1970), account: "", folder: "",
+                                                        uid: nil, action: action, result: "ok"))
+            }
         }
         shell.mail.ask.services.loadContent = contentHandler
         shell.brief.ask.services.loadContent = contentHandler

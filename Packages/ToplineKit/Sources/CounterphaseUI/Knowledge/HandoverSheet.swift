@@ -30,6 +30,9 @@ public struct HandoverSheet: View {
             modeRow
             promptField
             includes
+            HandoverAttachmentsToggle(attachments: draft.attachments, include: $draft.includeAttachments,
+                                      available: draft.takesAttachments, targetLabel: draft.targetLabel, byEmail: draft.emailAgent != nil)
+                .disabled(draft.result != nil)
             if !draft.includedThreadTurns.isEmpty { threadTurnsList }
             preview
             if let r = draft.result { HandoverReceiptView(receipt: r) } else { disclosure }
@@ -41,22 +44,37 @@ public struct HandoverSheet: View {
     }
 
     private var targets: some View {
-        HStack(spacing: 6) {
-            ForEach(draft.targets) { t in
-                let on = draft.target == t
-                Button { draft.target = t } label: {
-                    Text(t.label).font(APType.pill).lineLimit(1).fixedSize()
-                        .foregroundStyle(on ? p.ink : p.text)
-                        .padding(.horizontal, 11).padding(.vertical, 4)
-                        .background(Capsule().fill(on ? p.agents.opacity(0.18) : p.card2))
-                        .overlay(Capsule().strokeBorder(on ? p.agents.opacity(0.5) : p.line))
+        SidewaysRow {
+            HStack(spacing: 6) {
+                // Paired email agents first (Muse, say), then the apps on this Mac, the folder and the clipboard.
+                ForEach(draft.emailTargets, id: \.agent) { r in
+                    pill(r.name, on: draft.emailAgent == r.agent,
+                         help: "Emails \(r.name) at \(r.address) from your account; it answers by email when it checks its mail") {
+                        draft.emailAgent = r.agent
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(t.help)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                ForEach(draft.targets) { t in
+                    pill(t.label, on: draft.emailAgent == nil && draft.target == t, help: t.help) {
+                        draft.emailAgent = nil
+                        draft.target = t
+                    }
+                }
             }
         }
         .disabled(draft.result != nil)
+    }
+
+    private func pill(_ title: String, on: Bool, help: String, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            Text(title).font(APType.pill).lineLimit(1).fixedSize()
+                .foregroundStyle(on ? p.ink : p.text)
+                .padding(.horizontal, 11).padding(.vertical, 4)
+                .background(Capsule().fill(on ? p.agents.opacity(0.18) : p.card2))
+                .overlay(Capsule().strokeBorder(on ? p.agents.opacity(0.5) : p.line))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var promptField: some View {
@@ -139,7 +157,7 @@ public struct HandoverSheet: View {
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("What \(draft.target.label) gets").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.dim)
+            Text("What \(draft.targetLabel) gets").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.dim)
             let text = Text(draft.packet).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(p.text)
                 .frame(maxWidth: .infinity, alignment: .topLeading).textSelection(.enabled).padding(10)
             Group {
@@ -151,8 +169,9 @@ public struct HandoverSheet: View {
     }
 
     private var disclosure: some View {
-        Text(draft.target == .clipboard ? "Copies exactly this. Nothing is sent anywhere."
-             : "Saves exactly this in your Hand-overs folder, then opens \(draft.target.label) with a prompt that points to the file. Nothing starts until you press Return there; its own service then sees this content.")
+        Text(draft.emailRecipient.map { "Emails exactly this to \($0.name) at \($0.address) from your account, after Mail's undo pause." + (draft.attachmentsGo ? " The mail's files go as attachments." : "") }
+             ?? (draft.target == .clipboard ? "Copies exactly this. Nothing is sent anywhere."
+             : "Saves exactly this in your Hand-overs folder, then opens \(draft.target.label) with a prompt that points to the file. Nothing starts until you press Return there; its own service then sees this content."))
             .font(.system(size: 11.5)).foregroundStyle(p.faint).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -176,7 +195,8 @@ public struct HandoverSheet: View {
                     .fixedSize()
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .help(draft.awaitingConfirm ? HandoverGate.blockedHelp : draft.target.help)
+                    .help(draft.awaitingConfirm ? HandoverGate.blockedHelp
+                          : draft.emailRecipient.map { "Emails \($0.name) from your account, after Mail's undo pause" } ?? draft.target.help)
             }
         }
     }

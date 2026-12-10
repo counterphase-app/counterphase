@@ -52,10 +52,7 @@ extension OnboardingServices {
         services.handoverChanged = { [weak runtime] in runtime?.shell.knowledge.refreshAvailability() }
         services.firstLook = { [weak runtime] in FirstLook.make(from: runtime?.shell.mail.ownerItems ?? []) }
         services.signInOutlook = { account in
-            guard let client = KeychainMailCredentials.oauth(account) else { throw MailWriteError.unknownAccount }
-            try await client.signIn(using: OAuthBrowser.authorizer(presentationAnchor: { WindowAnchor.current() ?? NSWindow() }))
-            guard let login = try await KeychainMailCredentials().login(for: account) else { throw MailWriteError.missingPassword }
-            return await MailConnectionTester().test(account, login: login)
+            try await OutlookSignInLive.signIn(account, preferSettings: false)
         }
         services.outlookOverride = { [weak runtime] in
             runtime?.config.values.outlookClientID ?? ((try? store.setting(SettingsModel.outlookClientIDKey)) ?? nil)

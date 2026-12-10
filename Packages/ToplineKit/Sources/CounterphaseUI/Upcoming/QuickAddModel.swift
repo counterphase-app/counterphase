@@ -366,9 +366,21 @@ public final class QuickAddModel {
         reset()
         note = ""
         loadDestinations()
-        draft = prefilled
-        destination = defaultDestination(for: prefilled.kind)
+        var d = prefilled
+        if d.alert == .calendarDefault { d.alert = settings.defaultEventAlert }
+        draft = d
+        destination = defaultDestination(for: d.kind)
         phase = .confirming
+    }
+
+    /// Sets a time on the current draft (enabling `hasDate` and `hasTime` so Reminders gets an `EKAlarm`).
+    public func setDraftTime(_ clock: ClockTime) {
+        guard var d = draft else { return }
+        let base = d.hasDate ? d.start : now()
+        d.hasDate = true
+        d.hasTime = true
+        d.start = clock.on(TaskDay(base, calendar: calendar), calendar: calendar) ?? base
+        draft = d
     }
 
     /// The card's Reminder | Event switch.
@@ -434,7 +446,7 @@ public final class QuickAddModel {
                     let start = d.hasTime ? d.start : calendar.startOfDay(for: d.start)
                     let end = d.hasTime ? d.end : (calendar.date(byAdding: .day, value: 1, to: start) ?? start)
                     undoID = try await writer.addEvent(NewEvent(title: title, start: start, end: end, allDay: !d.hasTime, location: d.place,
-                                                                notes: d.notes, calendarID: id))
+                                                                notes: d.notes, calendarID: id, alert: d.alert))
                     place = self?.destinationTitle(dest) ?? "Calendar"
                 case .reminders(let id):
                     guard let writer else { throw QuickAddWriteError.notAccepted("Reminders is not available here.") }
@@ -508,6 +520,8 @@ public final class QuickAddModel {
     }
 
     public func setCalendar(_ id: String?) { update { $0.calendarID = id } }
+
+    public func setDefaultEventAlert(_ alert: EventAlertSetting) { update { $0.defaultEventAlert = alert } }
 
     /// A reminder's default: a Reminders list, or a connected task app.
     public func setReminderDestination(_ d: QuickAddDestination) {

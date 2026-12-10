@@ -2,6 +2,7 @@
 // (Mail/MailSplitView.swift). The list pane below keeps the feed lazy and its rows equatable (MailFeedList.swift).
 
 import SwiftUI
+import Combine
 import CounterphaseConfig
 import CounterphaseCore
 
@@ -13,24 +14,41 @@ public struct MailTab: View {
     /// Room the right-hand panel gave up to a mail pushed over the list, counted as taken (ShellModel.mailAside).
     var aside: CGFloat
     @SceneStorage("counterphase.mail.accountFilter") private var storedAccountFilter = ""
+    @State private var layout: MailLayout = .split
+    @State private var clampedListWidth: CGFloat
+    @State private var liveWidth = LiveWidthRef()
 
     /// `widths` keeps the list's dragged width (the shell's, saved across launches); previews and tests may omit it.
     public init(model: MailViewModel, widths: PanelWidths? = nil, aside: CGFloat = 0) {
+        let w = widths ?? PanelWidths()
         self.model = model
-        self.widths = widths ?? PanelWidths()
+        self.widths = w
         self.aside = aside
+        _clampedListWidth = State(initialValue: w.mailList)
     }
 
     public var body: some View {
-        // The layout follows the tab's width alone, never the selection.
-        GeometryReader { geo in
-            // With hysteresis from the layout shown now (MailSplitLayout.splitDown/splitUp), and less the room Tracking
-            // left only because one column is showing a mail (else that room flips the layout straight back).
-            let layout = MailSplitLayout.mode(width: geo.size.width - aside, current: model.layout)
-            MailSplitView(model: model, widths: widths, layout: layout, width: geo.size.width)
-                .onAppear { model.setLayout(layout); model.keepReaderFilled() }
-                .onChange(of: layout) { _, new in model.setLayout(new) }
-        }
+        // Track only the discrete layout mode and clamped list width via onGeometryChange so resizing the window
+        // smoothly stretches the reader without invalidating the list/reader SwiftUI tree on every pixel.
+        MailSplitView(model: model, widths: widths, layout: layout, listWidth: clampedListWidth, liveWidth: liveWidth)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
+                liveWidth.width = newWidth
+                let nextLayout = MailSplitLayout.mode(width: newWidth - aside, current: layout)
+                let nextList = MailSplitLayout.listWidth(stored: widths.mailList, content: newWidth)
+                if nextLayout != layout { layout = nextLayout }
+                if abs(nextList - clampedListWidth) >= 1 { clampedListWidth = nextList }
+            }
+            .onChange(of: widths.mailList) { _, stored in
+                let nextList = MailSplitLayout.listWidth(stored: stored, content: liveWidth.width)
+                if abs(nextList - clampedListWidth) >= 1 { clampedListWidth = nextList }
+            }
+            .onChange(of: aside) { _, newAside in
+                let nextLayout = MailSplitLayout.mode(width: liveWidth.width - newAside, current: layout)
+                if nextLayout != layout { layout = nextLayout }
+            }
+            .onAppear { model.setLayout(layout); model.keepReaderFilled() }
+            .onChange(of: layout) { _, new in model.setLayout(new) }
         .background(p.background)
         .background { shortcuts }
         .onAppear {
@@ -40,6 +58,10 @@ public struct MailTab: View {
         }
         .onDisappear { model.setLayout(.single); model.heldCue.leftMail() }      // off screen: nothing opens mail behind another tab
         .onChange(of: appearsActive) { _, on in model.windowActive = on }
+        // Settings → Mail changed the calmness or the organisation: the list follows at once.
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            model.reloadListModes()
+        }
         .onChange(of: model.accountFilter) { _, new in storedAccountFilter = new ?? "" }
         .onChange(of: model.accounts) { _, _ in
             if model.accountFilter == nil, !storedAccountFilter.isEmpty { storedAccountFilter = "" }
@@ -81,17 +103,24 @@ struct MailListPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            toolbar
+            toolbar.zIndex(1)       // a long request in the bar drops over the list, never under it
             if !model.isSearching {
                 let draftCount = model.localDrafts.count
-                HStack(spacing: 6) {
-                    mailboxChip("Inbox", selected: !model.showingDrafts) { model.showingDrafts = false }
-                    mailboxChip(draftCount > 0 ? "Drafts \(draftCount)" : "Drafts", selected: model.showingDrafts) { model.showDrafts() }
-                    mailboxChip("Sent", selected: false) { model.showingDrafts = false; model.setSearch("in:sent") }
-                    mailboxChip("Archived", selected: false) { model.showingDrafts = false; model.setSearch("in:archive") }
-                    Spacer(minLength: 0)
-                    if model.accounts.showsBadges {
-                        MailAccountFilterMenu(model: model)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        mailboxChips(draftCount: draftCount)
+                        Spacer(minLength: 8)
+                        mailboxControls
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            mailboxChips(draftCount: draftCount)
+                            Spacer(minLength: 0)
+                        }
+                        HStack(spacing: 6) {
+                            mailboxControls
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
                 .frame(maxWidth: APLayout.contentMax)
@@ -138,10 +167,32 @@ struct MailListPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    @ViewBuilder
+    private func mailboxChips(draftCount: Int) -> some View {
+        mailboxChip("Inbox", selected: !model.showingDrafts) { model.showingDrafts = false }
+        mailboxChip(draftCount > 0 ? "Drafts \(draftCount)" : "Drafts", selected: model.showingDrafts) { model.showDrafts() }
+        mailboxChip("Sent", selected: false) { model.showingDrafts = false; model.setSearch("in:sent") }
+        mailboxChip("Archived", selected: false) { model.showingDrafts = false; model.setSearch("in:archive") }
+    }
+
+    @ViewBuilder
+    private var mailboxControls: some View {
+        if !model.showingDrafts {
+            // How the inbox is organised, and how much it shows up front (0.1.2, Components/ListModeMenus.swift).
+            OrganizationMenu(value: model.organization, mail: true, tint: p.mail, set: { model.setOrganization($0) })
+            CalmnessMenu(value: model.calmness, key: FeedCalmness.mailKey, tint: p.mail, set: { model.setCalmness($0) })
+        }
+        if model.accounts.showsBadges {
+            MailAccountFilterMenu(model: model)
+        }
+    }
+
     private func mailboxChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(selected ? p.mail : p.dim)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(selected ? p.mail.opacity(0.14) : p.card))
@@ -226,6 +277,9 @@ struct MailListPane: View {
                         guard let id else { return }
                         withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(id) }
                     }
+                    .onChange(of: model.items.isEmpty) { _, empty in
+                        if !empty { everLoadedMail = true }
+                    }
                     // A row opened in place may run past the bottom: bring the whole card into view.
                     .onChange(of: model.peekID) { _, id in
                         guard let id else { return }
@@ -264,6 +318,8 @@ struct MailListPane: View {
     }
 
     /// Lazy in the scroll view; each row redraws only when its own inputs change (MailFeedList.swift).
+    @State private var everLoadedMail = false
+
     private var feed: some View {
         let rows = model.rows
         let selectedID = model.selectedID, multiSelected = model.multiSelectedIDs, peekID = model.peekID, narrow = beside, clock = model.clock
@@ -281,6 +337,19 @@ struct MailListPane: View {
                 .padding(.top, 4)
                 .padding(.bottom, 2)
                 .id("mail-ask")
+            if let followUps = model.followUps, !model.isSearching {
+                MailWaitingLine(center: followUps)       // Track (W): "Waiting · N", folded, only when there is some
+                    .id("mail-waiting")
+            }
+            if !staticRendering && !everLoadedMail && model.syncing && model.items.isEmpty && !model.isSearching && !model.showingDrafts {
+                FirstLoadCard(
+                    tint: p.mail,
+                    title: "Preparing your mail…",
+                    detail: "Fetching your inbox and sorting what matters."
+                )
+                .padding(.top, 24)
+                .transition(.opacity)
+            }
             ForEach(Array(rows.enumerated()), id: \.element.id) { n, row in
                 let item = row.item
                 MailFeedRowView(model: model, row: row,

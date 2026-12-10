@@ -12,15 +12,28 @@ public enum Freshness {
     public static let overdueWindow = 14 * day
     static let request = ["Waiting for your reply", "Asks you to act"]
 
-    public static func isRequest(why: String, replied: Bool) -> Bool {
-        request.contains { why.pyStartsWith($0) } && !replied
+    /// Automated replies and out-of-office acknowledgements are never an open "Still to do" request.
+    static let autoReplySubjectPrefixes = [
+        "automatic reply:", "auto-reply:", "auto reply:", "autoreply:",
+        "out of office:", "réponse automatique", "automatische antwort",
+    ]
+
+    public static func isAutoReplySubject(_ subject: String) -> Bool {
+        let s = subject.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return autoReplySubjectPrefixes.contains { s.hasPrefix($0) }
+    }
+
+    public static func isRequest(why: String, replied: Bool, subject: String = "") -> Bool {
+        guard !replied, !isAutoReplySubject(subject) else { return false }
+        return request.contains { why.pyStartsWith($0) }
     }
 
     /// (tier, todo). `todo` marks an open request or a pin, reachable from the Still to do line whatever its age.
     public static func mail(id: Int64, ts: Timestamp, unread: Bool, matters: Bool, pinned: Bool, why: String, replied: Bool,
-                            now: Timestamp, opened: Set<Int64> = [], windows w: FreshnessWindows = .standard) -> (Tier, Bool) {
+                            subject: String = "", now: Timestamp, opened: Set<Int64> = [],
+                            windows w: FreshnessWindows = .standard) -> (Tier, Bool) {
         let age = now - ts
-        let todo = pinned || (isRequest(why: why, replied: replied) && age < w.todo)
+        let todo = pinned || (isRequest(why: why, replied: replied, subject: subject) && age < w.todo)
         if !matters { return (age < w.recent ? .held : .heldOld, false) }
         let seen = !unread || opened.contains(id)
         if !seen && age < w.new { return (.new, todo) }
@@ -30,7 +43,7 @@ public enum Freshness {
 
     public static func mail(_ it: MailItem, now: Timestamp, opened: Set<Int64> = [], windows: FreshnessWindows = .standard) -> (Tier, Bool) {
         mail(id: it.id, ts: it.ts, unread: it.unread, matters: it.matters, pinned: it.pinned, why: it.why, replied: it.replied,
-             now: now, opened: opened, windows: windows)
+             subject: it.subject, now: now, opened: opened, windows: windows)
     }
 
     /// new: due today or overdue up to two weeks. recent: due in the next week. earlier: long overdue, or on top

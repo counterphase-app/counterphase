@@ -476,6 +476,64 @@ import ToplineSources
         #expect(ReplyBuilder.quotedPrintable(String(repeating: "a", count: 100)).split(separator: "\r\n").allSatisfy { $0.count <= 76 })
         #expect(ReplyBuilder.oneLine("a\r\nBcc: x@y") == "a Bcc: x@y")
     }
+
+    // MARK: Batch archive (session reuse)
+
+    @Test func archiveBatchReusesOneSessionPerAccountOnICloudAndGmail() async throws {
+        let icloudServer = FakeIMAPServer()
+        await Self.seedICloud(icloudServer)
+        let gmailServer = FakeIMAPServer()
+        await gmailServer.configure { $0.gmail = true; $0.capabilities = "IMAP4rev1 UIDPLUS MOVE X-GM-EXT-1" }
+        await gmailServer.addGmail(Self.mail(10))
+        await gmailServer.addGmail(Self.mail(11))
+        await gmailServer.addFolder("[Gmail]/Drafts")
+
+        let store = try CounterphaseStore.inMemory()
+        try MailAccounts.save([Self.icloud, Self.gmail], to: store)
+        let credentials = FakeCredentials(passwords: ["icloud": "synthetic-app-password", "gmail": "synthetic-app-password"])
+        _ = await MailSync(store: store, credentials: credentials, clock: { Self.now }) { a in
+            a.id == "gmail" ? await gmailServer.connection() : await icloudServer.connection()
+        }.syncAll()
+
+        actor Counter {
+            var counts: [String: Int] = [:]
+            func bump(_ id: String) { counts[id, default: 0] += 1 }
+        }
+        let connections = Counter()
+        let writer = MailboxWriter(store: store, credentials: credentials, clock: { Self.now }, pause: { _ in }) { a in
+            await connections.bump(a.id)
+            return a.id == "gmail" ? await gmailServer.connection() : await icloudServer.connection()
+        }
+
+        let ids = [
+            try #require(try store.message(mid: "m1@example.test")).id,
+            try #require(try store.message(mid: "m10@example.test")).id,
+            try #require(try store.message(mid: "m2@example.test")).id,
+            try #require(try store.message(mid: "m11@example.test")).id,
+            try #require(try store.message(mid: "m3@example.test")).id,
+        ]
+        actor Progress {
+            var seen: [Int] = []
+            func add(_ n: Int) { seen.append(n) }
+        }
+        let progress = Progress()
+        let out = await writer.archiveBatch(msgIDs: ids) { n in
+            Task { await progress.add(n) }
+        }
+
+        #expect(Set(out.archived) == Set(ids))
+        #expect(out.failed.isEmpty)
+        #expect(out.undo.count == 5)
+        #expect(await connections.counts["icloud"] == 1, "all 3 iCloud messages should share one IMAP session")
+        #expect(await connections.counts["gmail"] == 1, "both Gmail messages should share one IMAP session")
+        #expect(await icloudServer.messages("INBOX").isEmpty)
+        #expect(await icloudServer.messages("Archive").count == 4)
+        #expect(await gmailServer.messages("INBOX").isEmpty)
+        #expect(await gmailServer.messages("[Gmail]/All Mail").count == 2)
+        #expect(try store.inboxRows().isEmpty)
+        Self.expectNoForbidden(await icloudServer.commands)
+        Self.expectNoForbidden(await gmailServer.commands)
+    }
 }
 
 /// Holds connections until the test opens it.

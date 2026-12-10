@@ -13,7 +13,7 @@ Counterphase is distributed by **direct download, not the Mac App Store, plus Ho
 | Signing | Developer ID Application certificate (team J5JYPLBT6Z), hardened runtime, notarised with `notarytool`, stapled. The maintainer creates the Developer ID certificate once in Xcode (Settings → Accounts → Manage Certificates); only Apple Development exists on the MacBook today. |
 | Packaging | Signed, notarised `.dmg` (drag to Applications) and `.zip` for Homebrew and updates. |
 | Updates | Sparkle 2 (2.10.1, pinned) with an EdDSA-signed appcast served from the website. The private EdDSA key lives in the login Keychain with an offline backup in a password manager, never in Git. See **Updates** below. |
-| Downloads | The zip and dmg are served from the website under `/downloads/` (`RELEASE_HOST=site`, the default); `/download` always points at the newest dmg. Releases are built by the maintainer from a separate repository that keeps the build counter. |
+| Downloads | GitHub Releases on `counterphase-app/counterphase` (`RELEASE_HOST=github`, default); `/download` on the website redirects to the newest dmg. Releases are built by the maintainer from a separate repository that keeps the build counter. |
 | Homebrew | The `counterphase-app` organisation's tap (`counterphase-app/homebrew-tap`): `brew tap counterphase-app/tap` then `brew install --cask counterphase` (8 December 2026), updated by the release script. Submit to the official `homebrew/cask` once the project meets its notability rules (it checks the project's popularity on GitHub). |
 | Sandbox | Not required outside the App Store. Keep it on for now as good security practice; revisit if a feature needs it off. |
 | Private APIs | Allowed technically (no App Store review). Use only as optional fast paths behind a capability check with a public-API fallback, e.g. EventKit RSVP. |
@@ -71,7 +71,7 @@ Keychain: Developer ID builds carry the same team (J5JYPLBT6Z) and bundle ID as 
 3. `rm -P "$KEYDIR/sparkle-private-key" && rmdir "$KEYDIR"` (overwrite, then delete; `shred` is not on macOS by default) and check it is gone.
 4. On another Mac, restore with `generate_keys -f <file>` from a file made the same way, then remove that file the same way.
 
-**Release hosts.** `RELEASE_HOST=site` (default, for the private beta while the source repo is private): the enclosure is `<site>/downloads/Counterphase-<version>.zip`, and the zip and dmg are copied to `site/downloads/` (ignored by Git) to deploy with the site. `RELEASE_HOST=github` (once the repo is public): the enclosure is `https://github.com/<RELEASE_REPO>/releases/download/v<version>/Counterphase-<version>.zip` (`RELEASE_REPO`, default `mpuricelli/counterphase`). Either way the appcast itself is on the website. `site/_headers` keeps the appcast's cache to 5 minutes and marks release files immutable. Netlify's limits on large deploy files are not checked here: look at the first publish of a ~50 MB zip.
+**Release hosts.** `RELEASE_HOST=github` (default): the enclosure is `https://github.com/<RELEASE_REPO>/releases/download/v<version>/Counterphase-<version>-<build>.zip` (`RELEASE_REPO`, default `counterphase-app/counterphase`), and `/download` redirects to the matching `.dmg` on the same GitHub Release. `RELEASE_HOST=site` remains available as an override (copies the zip and dmg to `site/downloads/` to deploy with Netlify). Either way the appcast itself is on the website. `site/_headers` keeps the appcast's cache to 5 minutes and marks release files immutable.
 
 ### Publishing
 

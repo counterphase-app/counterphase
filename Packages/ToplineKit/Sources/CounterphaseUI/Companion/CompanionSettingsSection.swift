@@ -23,10 +23,8 @@ struct CompanionSettingsSection: View {
                     GuidedHeading("iPhone", tint: tint)
                     InfoHover(text: "Developer preview. Each Brief is sealed with a key kept in this Mac's Keychain; actions from the phone are applied once through Mail, with the usual Undo. Nothing reaches iCloud or a phone until the iCloud set-up is done.")
                 }
-                Toggle(isOn: Binding(get: { on }, set: { on = $0; CompanionSettings.setEnabled($0) })) {
-                    Text("Share the Brief with the iPhone companion").font(.system(size: 13)).foregroundStyle(p.text)
-                }
-                .toggleStyle(.switch)
+                GuidedSwitchRow("Share the Brief with the iPhone companion",
+                                on: Binding(get: { on }, set: { on = $0; CompanionSettings.setEnabled($0) }))
                 if on {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Connection").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.ink)

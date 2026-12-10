@@ -127,11 +127,33 @@ public final class SocialModel {
     @ObservationIgnored public var podcastFinder: PodcastFinder?
     /// A show's page, open as a sheet over Feeds.
     public var showPage: PodcastShowPage?
+    /// Import podcasts…, open as a sheet over Feeds.
+    public var podcastImport: PodcastImportModel?
+    /// Builds Import podcasts… with the app's services; set by the runtime (nil in the fixture shell).
+    @ObservationIgnored public var makePodcastImport: (() -> PodcastImportModel)?
     /// The show a followed feed is (its address, title and picture); set by the runtime.
     @ObservationIgnored public var showInfo: ((Int64) -> PodcastShowInfo?)?
     /// Builds a show's page with the app's services; set by the runtime.
     @ObservationIgnored public var makeShowPage: ((PodcastShowInfo) -> PodcastShowPage)?
-    /// The category filter above the list (All, News, Videos, Podcasts, Social); remembered on this Mac.
+    /// Important & recent, By topic or By author or source (the header's menu); remembered on this Mac.
+    public var organization: FeedOrganizationMode = .importantRecent { didSet { if organization != oldValue { rebuild(); saveList() } } }
+    /// Calm / Balanced / Show more (the header's menu and Settings); remembered on this Mac.
+    /// Switching Calmness resets session-only tier, run and busy-source expansions so the new mode takes effect at once.
+    public var calmness: FeedCalmness = .balanced {
+        didSet {
+            guard calmness != oldValue else { return }
+            if !restoring {
+                let pruned = expanded.filter { !Self.isCalmnessResetKey($0) }
+                if pruned != expanded {
+                    expanded = pruned
+                    return
+                }
+            }
+            rebuild()
+            saveList()
+        }
+    }
+    /// The category filter above the list (All, News, Videos, Podcasts, Social, X); remembered on this Mac.
     public var category: FeedCategory = .all { didSet { if category != oldValue { rebuild(); saveList() } } }
     /// Categories hidden entirely (Settings → Feeds); read from `listStore` on each load.
     public private(set) var hiddenCategories: Set<FeedCategory> = [] { didSet { if hiddenCategories != oldValue { rebuild() } } }
@@ -181,12 +203,13 @@ public final class SocialModel {
             if let item = openItem, alwaysWeb.contains(item.feedID), FeedVideo.of(item) == nil, FeedReading.webURL(item) != nil {
                 webItemID = item.id
             }
+            onVideoContextChanged?()
         }
     }
     /// Two panes or one (the tab's width decides, never the selection).
     public private(set) var layout: MailLayout = .split
     /// One column: the reader pushed over the list.
-    public private(set) var reading = false
+    public private(set) var reading = false { didSet { if reading != oldValue { onVideoContextChanged?() } } }
     /// Archive all waiting for its confirmation.
     public var bulkConfirm: FeedBulkRequest?
     /// The toast after an archive: the count and Undo.
@@ -196,9 +219,9 @@ public final class SocialModel {
     /// Bumped by ⌘F and "/": the search field takes the keyboard.
     public private(set) var searchFocusRequest = 0
     /// The reader shows the article's own page in place of the feed's excerpt (cleared when the item changes).
-    public var webItemID: Int64?
+    public var webItemID: Int64? { didSet { if webItemID != oldValue { onVideoContextChanged?() } } }
     /// A link clicked in the open item's article, shown in the in-app browser (cleared when the item changes).
-    public var linkPage: ReaderWebPage?
+    public var linkPage: ReaderWebPage? { didSet { if linkPage != oldValue { onVideoContextChanged?() } } }
     /// Settings → Reading → Open links in. Replaced in tests.
     @ObservationIgnored public var linkOpening: @MainActor () -> LinkOpening = { ReaderLinkSetting.current() }
     /// Puts a link on the pasteboard. Replaced in tests.
@@ -220,8 +243,40 @@ public final class SocialModel {
         }
         defaults.set(alwaysWeb.map { Int($0) }.sorted(), forKey: Self.alwaysWebKey)
     }
-    /// The YouTube video playing in the reader (cleared when another item is selected; the player goes with the item).
+    /// Automatic summaries switched off (the reader's `…`; `SummaryExclusions`). Loaded and saved by the runtime.
+    public private(set) var summaryExclusions = SummaryExclusions()
+    @ObservationIgnored public var loadSummaryExclusions: (@MainActor () -> SummaryExclusions)? {
+        didSet { if let loadSummaryExclusions { summaryExclusions = loadSummaryExclusions() } }
+    }
+    @ObservationIgnored public var saveSummaryExclusions: (@MainActor (SummaryExclusions) -> Void)?
+
+    /// The reader's `…` switches for an item.
+    public func summaryToggles(_ item: SocialItem) -> [SummaryToggle] {
+        SummaryScope.toggles(item, exclusions: summaryExclusions)
+    }
+
+    /// Turns summaries off or on for a kind, source or account. Items in the list change at once (a gist hidden, or the
+    /// stored one back on the next load); Ask about this item is untouched.
+    public func toggleSummaries(_ t: SummaryToggle) {
+        summaryExclusions = t.applied(to: summaryExclusions)
+        saveSummaryExclusions?(summaryExclusions)
+        let e = summaryExclusions
+        var list = items
+        for n in list.indices { SummaryScope.apply(e, to: &list[n]) }
+        if list != items { items = list }
+        Task { [weak self] in await self?.refresh() }
+    }
+
+    /// The YouTube video currently playing (stays set while floating or audio-only when wired to `YouTubePlaybackController`).
     public private(set) var playingItemID: Int64?
+    /// Shared YouTube playback hooks wired by `ShellModel` so playback persists across item and tab switches.
+    @ObservationIgnored public var onPlayVideo: (@MainActor (SocialItem, FeedVideo) -> Void)?
+    @ObservationIgnored public var onStopVideo: (@MainActor () -> Void)?
+    @ObservationIgnored public var onVideoContextChanged: (@MainActor () -> Void)?
+
+    func syncPlayingItemID(_ id: Int64?) {
+        if playingItemID != id { playingItemID = id }
+    }
     /// Where the video setting is read (tests pass their own suite).
     @ObservationIgnored public var defaults: UserDefaults = .standard { didSet { loadAlwaysWeb() } }
     /// How article text reads (the reader's "Aa"); one for the whole app.
@@ -239,6 +294,7 @@ public final class SocialModel {
     /// Read this session: they keep their tier until the next refresh, so reading never moves the list under you.
     private var keptNew: Set<Int64> = []
     private var lastArchived: [SocialItem] = []
+    private var archiveSerial = 0
     @ObservationIgnored private var lastDragUndo: FeedDragUndo?
     /// Takes a Read later's save back when its taking-out is undone.
     @ObservationIgnored private var asideUndo: (@MainActor () -> String)?
@@ -317,13 +373,44 @@ public final class SocialModel {
             let words = await refresh()
             self?.refreshingGrokFavourites = false
             self?.grokFavouritesNotice = words
+            await self?.reloadXStatus()
         }
     }
+
+    /// Favourite people on X at a glance (the Refresh X bar's cost and time, the never-seen line). Nil when the
+    /// runtime does not wire it (fixtures, tests) or X via Grok is not set up.
+    public private(set) var xStatus: XFavouritesStatus?
+    /// Reads `xStatus` from the store (the runtime wires it; no request to xAI).
+    @ObservationIgnored public var loadXStatus: (@Sendable () async -> XFavouritesStatus?)?
+    /// "It's just quiet" on a never-seen handle.
+    @ObservationIgnored public var acknowledgeXQuiet: (@MainActor (String) -> Void)?
+
+    public func reloadXStatus() async {
+        guard let loadXStatus else { return }
+        let s = await loadXStatus()
+        if s != xStatus { xStatus = s }
+    }
+
+    /// The Refresh X bar shows on the X filter while Favourite people on X can be refreshed.
+    public var showsRefreshX: Bool { category == .x && refreshGrokFavourites != nil && xStatus?.active == true }
+
+    public func acknowledgeQuiet(_ handle: String) {
+        acknowledgeXQuiet?(handle)
+        if var s = xStatus {
+            s.neverSeen.removeAll { $0.handle.caseInsensitiveCompare(handle) == .orderedSame }
+            xStatus = s
+        }
+    }
+
+    /// Test seam: the status as the runtime would load it.
+    func setXStatus(_ s: XFavouritesStatus?) { xStatus = s }
     @ObservationIgnored public var markSeen: (@MainActor (Int64) -> Void)?
     @ObservationIgnored public var markUnseen: (@MainActor (Int64) -> Void)?
     @ObservationIgnored public var mute: (@MainActor (Int64) -> Void)?
     /// R3-B: mute a creator, a site or a word everywhere in Out there.
     @ObservationIgnored public var muteBy: (@MainActor (FeedMutes.Kind, String) -> Void)?
+    /// Unsubscribe from / remove a feed and its items. Returns a refusal reason (e.g. counterphase.toml), or nil on success.
+    @ObservationIgnored public var unsubscribeFeed: (@MainActor (Int64) -> String?)?
     /// R3-B: an explicit save keeps the item past the 14-day fade.
     @ObservationIgnored public var markSaved: (@MainActor (Int64) -> Void)?
     /// Saves Markdown; the app shows a save panel. Returns where it went, or nil when cancelled.
@@ -331,6 +418,8 @@ public final class SocialModel {
     @ObservationIgnored public var openSettings: (@MainActor () -> Void)?
     /// Called after each load (the Brief takes its Out there picks from here).
     @ObservationIgnored public var onLoad: (@MainActor (SocialModel) -> Void)?
+    /// Threads and replies for Mastodon and Bluesky posts in the reader; nil where nothing may be fetched (previews).
+    @ObservationIgnored public var threads: SocialThreadClient?
     /// The items changed: a load after a fetch, an archive, a seen mark, a gist. The runtime posts "items arrived" for
     /// the Brief's From your feeds (Runtime/ItemArrivals.swift).
     @ObservationIgnored public var itemsChanged: (@MainActor () -> Void)?
@@ -350,7 +439,7 @@ public final class SocialModel {
         self.items = items; self.feedCount = feeds; self.now = now
         insights.filterChanged = { [weak self] in self?.filterChanged() }
         insights.open = { [weak self] id in self?.reveal(id) }
-        insights.topicsChanged = { [weak self] in if self?.grouping == .topic { self?.rebuild() } }
+        insights.topicsChanged = { [weak self] in if self?.grouping == .topic || self?.organization == .byTopic { self?.rebuild() } }
         // The chat sends relevant passages of items it retrieves, cites or the reader attached / has open.
         insights.itemText = { [weak self] id in self?.items.first { $0.id == id }?.aiExcerpt ?? "" }
         insights.openItemID = { [weak self] in self?.openID }
@@ -363,7 +452,7 @@ public final class SocialModel {
     private var selectedItemID: Int64? { selectedID.flatMap { $0.hasPrefix("i:") ? Int64($0.dropFirst(2)) : nil } }
 
     /// An episode opened from the mini-player after it left Feeds (archived or aged out). Cleared on the next selection.
-    public private(set) var detachedItem: SocialItem?
+    public private(set) var detachedItem: SocialItem? { didSet { onVideoContextChanged?() } }
 
     /// The item in the reader: the open one while it is still here, else a detached item opened from the mini-player.
     public var openItem: SocialItem? { openID.flatMap { id in items.first { $0.id == id } } ?? detachedItem }
@@ -408,10 +497,7 @@ public final class SocialModel {
         rankGeneration += 1
         let generation = rankGeneration
         let now = now(), rules = rules, favourites = favourites, keptNew = keptNew
-        var topics: [Int64: String] = [:]
-        if grouping == .topic { for t in insights.topics { for id in t.itemIDs where topics[id] == nil { topics[id] = t.name } } }
-        let options = FeedListOptions(grouping: grouping, expanded: expanded, quiet: quiet, quietOpen: quietOpen, topics: topics,
-                                      fold: !insights.filter.isActive, folded: foldedSections, learning: learning, explore: exploreOptions(now))
+        let options = listOptions(now)
         rankTask?.cancel()
         rankTask = Task { [weak self] in
             let (built, fires) = await Task.detached(priority: .userInitiated) { () -> ([FeedRow], [RuleFire]) in
@@ -487,7 +573,27 @@ public final class SocialModel {
         let hidden = arrivals.hidden
         let shown = taughtMarks(insights.filter.apply(categorised(hidden.isEmpty ? items : items.filter { !hidden.contains($0.id) })))
         if isSearching {
-            rows = FeedRanking.search(shown, query: searchText, favourites: favourites)
+            let matched = FeedRanking.search(shown, query: searchText, favourites: favourites)
+            if matched.contains(where: { $0.item != nil }) {
+                rows = matched
+                return
+            }
+            // No matching feed items: keep the list (and selected item) visible beneath a quiet hint so typing a
+            // question or command in the shared bar never blanks the column.
+            if shown.isEmpty {
+                rows = matched
+                return
+            }
+            var list = shown
+            if !keptNew.isEmpty { for n in list.indices where keptNew.contains(list[n].id) { list[n].seen = false } }
+            let options = listOptions(now)
+            let built = FeedRanking.build(list, favourites: favourites, now: now, options: options)
+            let restored = keptNew.isEmpty ? built : built.map { row in
+                guard case .item(var i, let c) = row.kind, keptNew.contains(i.id) else { return row }
+                i.seen = true
+                return FeedRow(id: row.id, kind: .item(i, c))
+            }
+            rows = [FeedRow(id: "empty:search-hint", kind: .empty("No matching feed items · Press ↩ to ask or act"))] + restored
             return
         }
         if shown.isEmpty {
@@ -498,10 +604,7 @@ public final class SocialModel {
         }
         var list = shown
         if !keptNew.isEmpty { for n in list.indices where keptNew.contains(list[n].id) { list[n].seen = false } }
-        var topics: [Int64: String] = [:]
-        if grouping == .topic { for t in insights.topics { for id in t.itemIDs where topics[id] == nil { topics[id] = t.name } } }
-        let options = FeedListOptions(grouping: grouping, expanded: expanded, quiet: quiet, quietOpen: quietOpen, topics: topics,
-                                      fold: !insights.filter.isActive, folded: foldedSections, learning: learning, explore: exploreOptions(now))
+        let options = listOptions(now)
         let built = FeedRanking.build(list, favourites: favourites, now: now, options: options)
         keepExplorePicks(built, options.explore)
         noteShown(built)
@@ -513,20 +616,34 @@ public final class SocialModel {
         }
     }
 
+    /// The list's choices as the ranking takes them.
+    func listOptions(_ now: Date) -> FeedListOptions {
+        var topics: [Int64: String] = [:]
+        if grouping == .topic || organization == .byTopic {
+            for t in insights.topics { for id in t.itemIDs where topics[id] == nil { topics[id] = t.name } }
+        }
+        var options = FeedListOptions(grouping: grouping, expanded: expanded, quiet: quiet, quietOpen: quietOpen, topics: topics,
+                                      fold: !insights.filter.isActive, folded: foldedSections, learning: learning, explore: exploreOptions(now),
+                                      calmness: calmness)
+        options.organization = organization
+        return options
+    }
+
     /// The items the category filter and the hidden categories let through.
     func categorised(_ list: [SocialItem]) -> [SocialItem] {
         guard category != .all || !hiddenCategories.isEmpty else { return list }
         return list.filter { i in
-            let c = FeedCategory.of(i)
-            return !hiddenCategories.contains(c) && (category == .all || c == category)
+            !hiddenCategories.contains(FeedCategory.of(i)) && category.contains(i)
         }
     }
 
     /// The chips to offer: All and each category that has items and is not hidden; none when only one would show.
     public var categoryChoices: [FeedCategory] {
-        let present = Set(items.map(FeedCategory.of)).subtracting(hiddenCategories)
+        var present = Set(items.map(FeedCategory.of)).subtracting(hiddenCategories)
+        // X gets its own chip once X posts are in the list (and Social is not hidden).
+        if present.contains(.social), items.contains(where: FeedCategory.isX) { present.insert(.x) }
         // Podcasts is offered even before there are any, so a show can be found by name there.
-        let kinds = FeedCategory.kinds.filter {
+        let kinds = FeedCategory.filters.filter {
             present.contains($0) || $0 == category || ($0 == .podcasts && podcastFinder != nil && !hiddenCategories.contains(.podcasts))
         }
         return kinds.count < 2 && category == .all ? [] : [.all] + kinds
@@ -555,6 +672,7 @@ public final class SocialModel {
 
     public func refresh() async {
         if let store = listStore { setHiddenCategories(FeedCategorySettings.hidden(store)) }
+        if let loadSummaryExclusions { summaryExclusions = loadSummaryExclusions() }     // Settings may have changed them
         guard let load else { return }
         let loadFavs = loadFavourites
         async let favs: [String]? = loadFavs?()
@@ -576,6 +694,7 @@ public final class SocialModel {
         items = r.items
         insights.itemsChanged(items)
         keepReaderFilled()
+        await reloadXStatus()
         onLoad?(self)
     }
 
@@ -628,12 +747,14 @@ public final class SocialModel {
         layout = new
         if new == .split { reading = false }
         keepReaderFilled()
+        onVideoContextChanged?()
     }
 
     /// Two panes: the reader always shows something. A selection that is not an item (or nothing) opens the first item;
     /// when every item sits in a closed group, the first group's newest item opens with its group row selected.
     public func keepReaderFilled() {
         if let id = openID, items.contains(where: { $0.id == id }) { return }
+        if detachedItem != nil { return }
         autoOpening = true
         defer { autoOpening = false }
         openID = nil
@@ -658,7 +779,11 @@ public final class SocialModel {
         selectedID = id
         if webItemID != openID { webItemID = nil }
         if linkPage?.itemID != openID { linkPage = nil }
-        if playingItemID != openID { playingItemID = nil }
+        if onPlayVideo == nil {
+            if playingItemID != openID { playingItemID = nil }
+        } else {
+            onVideoContextChanged?()
+        }
     }
 
     /// A click on a row: select it; in one column an item pushes the reader.
@@ -673,15 +798,24 @@ public final class SocialModel {
         if layout == .single, row.item != nil { reading = true }
     }
 
-    public func closeReader() { reading = false; playingItemID = nil; linkPage = nil }
+    public func closeReader() {
+        reading = false
+        linkPage = nil
+        if onPlayVideo == nil {
+            playingItemID = nil
+        } else {
+            onVideoContextChanged?()
+        }
+    }
 
     /// A link clicked or chosen in `item`'s article (FeedArticle.swift): the in-app browser, the default browser or
     /// the pasteboard, as `ReaderLinks.decide` says.
     public func followLink(_ url: URL, intent: ReaderLinkIntent, in item: SocialItem) {
         switch ReaderLinks.decide(url, intent: intent, opening: linkOpening()) {
         case .here(let target):
-            playingItemID = nil
+            if onPlayVideo == nil { playingItemID = nil }
             linkPage = ReaderWebPage(itemID: item.id, url: target)
+            onVideoContextChanged?()
         case .browser(let target): openURL(target)
         case .copy(let target): copyText(target.absoluteString)
         case .refuse: break
@@ -691,14 +825,18 @@ public final class SocialModel {
     /// Plays a YouTube item's video in the reader (Watch here, or the thumbnail's Play); with Settings → Feeds →
     /// "Open videos in the browser", opens it on YouTube instead and makes no player.
     public func play(_ item: SocialItem) {
-        guard FeedVideo.of(item) != nil else { return }
+        guard let video = FeedVideo.of(item) else { return }
         guard FeedVideoSetting.playsHere(defaults) else { openInBrowser(item); return }
         note(.opened, item)
         webItemID = nil
         playingItemID = item.id
+        onPlayVideo?(item, video)
     }
 
-    public func stopVideo() { playingItemID = nil }
+    public func stopVideo() {
+        playingItemID = nil
+        onStopVideo?()
+    }
 
     /// The item's text as typeset blocks: its markup when the feed gave some, else its plain text in paragraphs. The
     /// last dozen are kept, so moving back and forth reads nothing twice.
@@ -877,6 +1015,21 @@ public final class SocialModel {
     /// Today's picks for the Brief: at most one per creator.
     public var briefPicks: [SocialItem] { OutThereFilter.briefPicks(items, now: now()) }
 
+    /// Unsubscribes from the item's feed (RSS, YouTube channel, podcast, etc.) and removes its items from Feeds.
+    public func unsubscribe(from item: SocialItem) {
+        guard let unsubscribeFeed, item.feedID > 0 else { return }
+        if let refusal = unsubscribeFeed(item.feedID) {
+            notice = refusal
+            return
+        }
+        items.removeAll { $0.feedID == item.feedID }
+        insights.itemsChanged(items)
+        rebuild()
+        keepReaderFilled()
+        itemsChanged?()
+        notice = "Unsubscribed from \(item.sourceTitle)."
+    }
+
     public func muteFeed(of item: SocialItem) {
         if let taught, let source = item.ruleSubject().targets.first(where: { $0.kind == .source }) {
             taught.give(.never, on: item.ruleSubject(), anchor: barAnchor(item), group: [source])
@@ -892,7 +1045,7 @@ public final class SocialModel {
 
     /// Opens or closes a group, a tier's "Show N more", a run or Held back. In Quiet, groups open for this Quiet only.
     public func toggle(_ key: String) {
-        if quiet, rows.contains(where: { $0.id == "g:" + key }) {
+        if quiet, !key.hasPrefix(FeedRanking.organizedPrefix), rows.contains(where: { $0.id == "g:" + key }) {
             if quietOpen.contains(key) { quietOpen.remove(key) } else { quietOpen.insert(key) }
             rebuild()
             return
@@ -972,7 +1125,12 @@ public final class SocialModel {
 
     /// Only groups and Held back are remembered; a tier's "Show more" and runs are for the session.
     static func remembered(_ key: String) -> Bool {
-        key == "held" || key == "digest" || FeedGrouping.allCases.contains { key.hasPrefix($0.rawValue + ":") }
+        key == "held" || key == "digest" || key.hasPrefix(FeedRanking.organizedPrefix) || FeedGrouping.allCases.contains { key.hasPrefix($0.rawValue + ":") }
+    }
+
+    /// Session-only tier and per-source expansions cleared when Calmness changes so switching to Calm collapses at once.
+    static func isCalmnessResetKey(_ key: String) -> Bool {
+        key == "tier:favourites" || key == "tier:forYou" || key.hasPrefix("run:") || key.hasPrefix("busy:")
     }
 
     private var restoring = false
@@ -986,6 +1144,8 @@ public final class SocialModel {
         quiet = store.bool(forKey: Self.quietKey)
         foldedSections = Set((store.stringArray(forKey: Self.foldedKey) ?? []).compactMap(FeedSection.init(rawValue:)).filter { $0.foldable && $0 != .held })
         hiddenCategories = FeedCategorySettings.hidden(store)
+        organization = FeedOrganizationMode.load(forKey: FeedOrganizationMode.feedsKey, defaults: store)
+        calmness = FeedCalmness.load(forKey: FeedCalmness.feedsKey, defaults: store)
         category = store.string(forKey: FeedCategorySettings.filterKey).flatMap(FeedCategory.init(rawValue:))
             .flatMap { hiddenCategories.contains($0) ? nil : $0 } ?? .all
     }
@@ -997,6 +1157,17 @@ public final class SocialModel {
         store.set(quiet, forKey: Self.quietKey)
         store.set(foldedSections.map(\.rawValue).sorted(), forKey: Self.foldedKey)
         store.set(category.rawValue, forKey: FeedCategorySettings.filterKey)
+        FeedOrganizationMode.save(organization, forKey: FeedOrganizationMode.feedsKey, defaults: store)
+        FeedCalmness.save(calmness, forKey: FeedCalmness.feedsKey, defaults: store)
+    }
+
+    /// Settings (or another window) changed the calmness or the organisation: take it up. Nothing changes otherwise.
+    public func reloadListModes() {
+        guard let store = listStore else { return }
+        let org = FeedOrganizationMode.load(forKey: FeedOrganizationMode.feedsKey, defaults: store)
+        let calm = FeedCalmness.load(forKey: FeedCalmness.feedsKey, defaults: store)
+        if org != organization { organization = org }
+        if calm != calmness { calmness = calm }
     }
 
     /// Marked seen from elsewhere (dismissed on the Brief): stored, and no longer new here. Its place is not kept.
@@ -1090,6 +1261,60 @@ public final class SocialModel {
         if lastArchived.contains(where: { $0.id == item.id }) { asideUndo = undo }
     }
 
+    /// An Omnibar card's Archive: exactly these items still in Feeds, archived in one batch with a non-nil label so
+    /// the ranker records `.cleared` (never `.archivedQuickly`). Z or the receipt's Undo brings them back, once.
+    func archiveFromPlan(_ targets: [SocialItem], label: String?) -> OmnibarExecution {
+        let fixed = Set(targets.prefix(OmnibarActionCatalog.mailCap).map(\.id))
+        let live = items.filter { fixed.contains($0.id) }
+        guard !live.isEmpty else { return OmnibarExecution(line: "Nothing left to archive there", ok: false) }
+        let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let batchLabel = (trimmed?.isEmpty == false ? trimmed! : nil) ?? OmnibarCardCopy.feedSource(live) ?? "Feeds"
+        archive(ids: live.map(\.id), label: batchLabel)
+        let batchIDs = Set(lastArchived.map(\.id))
+        let serial = archiveSerial
+        let line = bulkNotice?.text ?? "Archived \(live.count) \(live.count == 1 ? "item" : "items") in \(batchLabel)"
+        return OmnibarExecution(line: line, ok: true) { [weak self] in
+            guard let self, !batchIDs.isEmpty, self.archiveSerial == serial,
+                  Set(self.lastArchived.map(\.id)) == batchIDs else {
+                return OmnibarCardCopy.tooLateToUndo(in: .feeds)
+            }
+            self.undoArchive()
+            return self.bulkNotice?.text ?? "Undone"
+        }
+    }
+
+    /// An Omnibar card's Read later: saves every still-live item to the Reading list (`save` returns how to take that
+    /// save back), then takes them all out of Feeds in one batch with one receipt and one undo that reverses every save.
+    func readLaterFromPlan(_ targets: [SocialItem], save: @MainActor (SocialItem) -> (@MainActor () -> Void)?) -> OmnibarExecution {
+        let fixed = Set(targets.prefix(OmnibarActionCatalog.mailCap).map(\.id))
+        let live = items.filter { fixed.contains($0.id) }
+        var saved: [SocialItem] = []
+        var takeBack: [@MainActor () -> Void] = []
+        for item in live {
+            guard let undo = save(item) else { continue }
+            saved.append(item)
+            takeBack.append(undo)
+        }
+        guard !saved.isEmpty else { return OmnibarExecution(line: "Could not save them to the Reading list.", ok: false) }
+        let line = OmnibarCardCopy.savedFeedLine(saved.count)
+        let undoSaves: @MainActor () -> String = {
+            for u in takeBack { u() }
+            return OmnibarCardCopy.savedFeedBackLine(saved.count)
+        }
+        archive(ids: saved.map(\.id), label: nil, aside: line)
+        let batchIDs = Set(lastArchived.map(\.id))
+        let serial = archiveSerial
+        if !batchIDs.isEmpty { asideUndo = undoSaves }
+        return OmnibarExecution(line: line, ok: true) { [weak self] in
+            guard let self, !batchIDs.isEmpty, self.archiveSerial == serial,
+                  Set(self.lastArchived.map(\.id)) == batchIDs else {
+                return OmnibarCardCopy.tooLateToUndo(in: .feeds)
+            }
+            self.undoArchive()
+            return self.bulkNotice?.text ?? "Undone"
+        }
+    }
+
     private func archive(ids: [Int64], label: String?, aside: String? = nil) {
         asideUndo = nil
         let fixed = Set(ids)
@@ -1099,6 +1324,7 @@ public final class SocialModel {
         let next = selectedID.flatMap { sel in nextSelectable(after: sel, skipping: fixed) }
         let wasOpen = openID.map(fixed.contains) ?? false
         lastDragUndo = nil
+        archiveSerial += 1
         lastArchived = leaving
         // Archived without being opened says "not for me"; an Archive all only clears a section, so it counts little.
         // Quickly (7 December 2026) counts more: straight from its row, or within 5 seconds of coming up in the reader.
@@ -1436,7 +1662,7 @@ public final class SocialModel {
     /// A row came on screen: its gist is asked for if it has none (batched, one model call per item, in order).
     /// Deferred when Low Power Mode, high thermal state, or low battery pauses background model work (P4).
     public func wantGist(_ item: SocialItem) {
-        guard MLXGate.allowsBackgroundWork, gists != nil, item.gist.isEmpty, !item.gistTried, item.aiBlocked == nil,
+        guard MLXGate.allowsBackgroundWork, gists != nil, item.gist.isEmpty, !item.gistTried, !item.summaryOff, item.aiBlocked == nil,
               item.source != .grokResearch, gistAsked.insert(item.id).inserted else { return }
         gistQueue.append(item.id)
         guard !gistRunning else { return }
@@ -1670,19 +1896,18 @@ public enum SocialGists {
     /// Gists for the given items (rows that came on screen), in order. Returns id → gist ("" when the model had none);
     /// items whose source restricts AI use are skipped.
     public static func write(store: CounterphaseStore, model: ConfiguredModel, context: ReaderContext, now: Date,
-                             items: [SocialItem], reader: LinkedArticleReader = .shared) async -> [Int64: String] {
+                             items: [SocialItem], owner: String? = nil, reader: LinkedArticleReader = .shared) async -> [Int64: String] {
         let feeds = FeedStore(store.db)
         guard let scratch = try? ScratchSummaries.database() else { return [:] }
         let engine = CounterphaseModels.SummaryEngine(model: model, database: scratch, context: context, now: { now })
         var out: [Int64: String] = [:]
-        for i in items where i.aiBlocked == nil && i.gist.isEmpty {
+        for i in items where i.aiBlocked == nil && !i.summaryOff && i.gist.isEmpty {
             if Task.isCancelled { break }
             // A link-only item: its article, read now (rows on screen come six at a time).
             let text = await gistText(i, store: store, reader: reader, fetch: true) ?? i.text
-            let input = SummaryInput(messageID: i.id, fromName: i.creator, fromAddr: i.link?.host() ?? "", subject: i.title,
-                                     ts: Int(i.published.timeIntervalSince1970), text: String(text.prefix(4000)))
+            let input = Self.input(i, text: text, owner: owner, sites: context.sites)
             guard let s = try? await engine.summarise(input, priority: .opened) else { continue }
-            let gist = s.fallback ? "" : s.summary
+            let gist = Self.accepted(s, input: input, owner: owner)
             try? feeds.setGist(i.id, gist: gist, model: model.route.model)
             out[i.id] = gist
         }
@@ -1693,14 +1918,14 @@ public enum SocialGists {
     /// Gists for up to `limit` New and Recent items without one. Returns how many were written.
     @discardableResult
     public static func write(store: CounterphaseStore, model: ConfiguredModel, context: ReaderContext, now: Date, limit: Int = 12,
-                             reader: LinkedArticleReader = .shared) async -> Int {
+                             owner: String? = nil, reader: LinkedArticleReader = .shared) async -> Int {
         let feeds = FeedStore(store.db)
         guard let items = try? feeds.outThere(context: context, now: now), let scratch = try? ScratchSummaries.database() else { return 0 }
         let engine = CounterphaseModels.SummaryEngine(model: model, database: scratch, context: context, now: { now })
         var n = 0
         var pages = LinkedArticleReader.backgroundBudget
         // Items whose source restricts AI use (Telegram, unless the reader allowed it) never reach the model.
-        for i in items where !i.gistTried && i.aiBlocked == nil && [.new, .digest, .recent].contains(SocialFeed.tier(i, now: now)) {
+        for i in items where !i.gistTried && !i.summaryOff && i.aiBlocked == nil && [.new, .digest, .recent].contains(SocialFeed.tier(i, now: now)) {
             if n >= limit { break }
             // A link-only item reads its article first; past this pass's page budget it waits (no gist from the stub).
             var text = i.text
@@ -1712,15 +1937,41 @@ public enum SocialGists {
                 }
                 text = await gistText(i, store: store, reader: reader, fetch: true) ?? i.text
             }
-            let input = SummaryInput(messageID: i.id, fromName: i.creator, fromAddr: i.link?.host() ?? "", subject: i.title,
-                                     ts: Int(i.published.timeIntervalSince1970), text: String(text.prefix(4000)))
+            let input = Self.input(i, text: text, owner: owner, sites: context.sites)
             guard let s = try? await engine.summarise(input, priority: .recent) else { continue }
-            let gist = s.fallback ? "" : s.summary
+            let gist = Self.accepted(s, input: input, owner: owner)
             try? feeds.setGist(i.id, gist: gist, model: model.route.model)
             n += 1
         }
         ScratchSummaries.copyUsage(from: scratch, to: store)
         return n
+    }
+
+    /// What the summary model sees of one item. When its author or feed is the owner (Settings → You → Your name), or
+    /// the item or its feed is on one of Your sites, the Writer line says it is the reader's own, so the gist reads
+    /// "Your post…" rather than naming them.
+    static func input(_ i: SocialItem, text: String, owner: String?, sites: [String] = []) -> SummaryInput {
+        var input = SummaryInput(messageID: i.id, fromName: i.creator, fromAddr: i.link?.host() ?? "", subject: i.title,
+                                 ts: Int(i.published.timeIntervalSince1970), text: String(text.prefix(4000)))
+        if isOwn(i, owner: owner, sites: sites) {
+            let name = owner?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            input.writer = ReplyWriter(name: name, source: .displayName, isOwner: true)
+        }
+        return input
+    }
+
+    /// The item is the reader's own: its author or feed title carries their full name, or it (or its feed) is on one
+    /// of Your sites.
+    static func isOwn(_ i: SocialItem, owner: String?, sites: [String]) -> Bool {
+        let name = owner?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !name.isEmpty, OwnContent.isOwner([i.creator, i.sourceTitle], owner: name) { return true }
+        return OwnContent.isOwnSite([i.link?.absoluteString, i.feedURL].compactMap { $0 }, sites: sites)
+    }
+
+    /// The gist to store: "" for a fallback, or for one that fails the output checks (a stand-in for a person, or the
+    /// reader's own post naming them in the third person).
+    static func accepted(_ s: CounterphaseModels.MailSummary, input: SummaryInput, owner: String?) -> String {
+        s.fallback ? "" : OutputChecks.accepted(s.summary, owner: owner, isOwner: input.writer?.isOwner == true)
     }
 
     /// A link-only item's text for its gist: the listing and the article, or the listing and "Only the link was

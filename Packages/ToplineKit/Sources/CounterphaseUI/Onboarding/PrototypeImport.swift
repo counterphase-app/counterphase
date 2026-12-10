@@ -153,7 +153,7 @@ public enum PrototypeImport {
             let old = ProfilePreferences.load(from: store)
             let merged = ReaderContext(about: ProfilePreferences.clean(old.about + ctx.about),
                                        names: ProfilePreferences.clean(old.names + ctx.names),
-                                       interests: ProfilePreferences.clean(old.interests + ctx.interests))
+                                       interests: ProfilePreferences.clean(old.interests + ctx.interests), sites: old.sites)
             summary.contextLines = (merged.about.count - old.about.count) + (merged.names.count - old.names.count)
                 + (merged.interests.count - old.interests.count)
             try ProfilePreferences.save(merged, to: store)

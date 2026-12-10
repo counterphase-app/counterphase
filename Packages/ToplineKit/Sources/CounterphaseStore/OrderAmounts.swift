@@ -77,14 +77,14 @@ extension CounterphaseStore {
                 let subject: String = r["subject"] ?? ""
                 let snippet: String = r["snippet"] ?? ""
                 let merchant = fromName.isEmpty ? domain : fromName
+                // Subjects and bodies stay apart: the matcher trusts a subject far more than a body's footer.
                 if let idx = indexByDomain[domain] {
-                    if out[idx].text.count < 600 {
-                        out[idx].text += " " + subject + " " + snippet
-                    }
+                    if out[idx].subject.count < 400 { out[idx].subject += " " + subject }
+                    if out[idx].text.count < 600 { out[idx].text += " " + snippet }
                     continue
                 }
                 indexByDomain[domain] = out.count
-                out.append(OrderHistoryHint(merchant: merchant, domain: domain, text: "\(subject) \(snippet)"))
+                out.append(OrderHistoryHint(merchant: merchant, domain: domain, text: snippet, subject: subject))
             }
             return out
         }
@@ -93,25 +93,66 @@ extension CounterphaseStore {
     private static let ignoredMailDomains: Set<String> = [
         "gmail.com", "googlemail.com", "icloud.com", "me.com", "mac.com",
         "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com", "msn.com",
-        "yahoo.com", "yahoo.co.uk", "proton.me", "protonmail.com", "fastmail.com", "aol.com"
+        "yahoo.com", "yahoo.co.uk", "proton.me", "protonmail.com", "fastmail.com", "aol.com",
+        "privaterelay.appleid.com", "appleid.com"
     ]
 
     private static let twoPartTLDs: Set<String> = [
         "co.uk", "org.uk", "ac.uk", "com.au", "co.nz", "co.jp", "com.br", "co.za"
     ]
 
-    private static func retailerDomain(from address: String) -> String? {
+    private static let relayTLDs: Set<String> = [
+        "com", "net", "org", "uk", "fr", "de", "es", "it", "nl", "ch", "ca", "au", "eu", "io", "co", "shop", "store", "app"
+    ]
+
+    package static func retailerDomain(from address: String) -> String? {
         guard let at = address.lastIndex(of: "@") else { return nil }
+        let local = address[..<at]
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "<\"'")))
+            .lowercased()
         let host = address[address.index(after: at)...]
             .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ">\"'")))
             .lowercased()
-        let parts = host.split(separator: ".").map(String.init)
+        if let reg = registrable(fromHost: host) {
+            if !ignoredMailDomains.contains(reg) { return reg }
+            // Apple Hide My Email relay: `<local>_at_<domain_with_underscores>_<token1>_<token2>@icloud.com`
+            if reg == "icloud.com", let decoded = decodeHideMyEmailHost(local: local),
+               let relayReg = registrable(fromHost: decoded), !ignoredMailDomains.contains(relayReg) {
+                return relayReg
+            }
+        }
+        return nil
+    }
+
+    private static func registrable(fromHost host: String) -> String? {
+        let parts = host.split(separator: ".").map(String.init).filter { !$0.isEmpty }
         guard parts.count >= 2 else { return nil }
         let lastTwo = parts.suffix(2).joined(separator: ".")
-        let reg = (parts.count >= 3 && twoPartTLDs.contains(lastTwo))
+        return (parts.count >= 3 && twoPartTLDs.contains(lastTwo))
             ? parts.suffix(3).joined(separator: ".")
             : lastTwo
-        guard !ignoredMailDomains.contains(reg) else { return nil }
-        return reg
+    }
+
+    private static func decodeHideMyEmailHost(local: String) -> String? {
+        guard let marker = local.range(of: "_at_") else { return nil }
+        let parts = local[marker.upperBound...].split(separator: "_").map(String.init)
+        // A relay ends in two random token segments after the domain, so `meet_me_at_the_shop` (an ordinary address
+        // that happens to hold "_at_") is not read as `the.shop`.
+        guard parts.count >= 4 else { return nil }
+        // Check two-part TLDs first (e.g. `co_uk`, `com_au`), then single-part TLDs (e.g. `com`, `uk`, `fr`).
+        if parts.count >= 5 {
+            for i in stride(from: parts.count - 4, through: 1, by: -1) {
+                let pair = parts[i] + "." + parts[i + 1]
+                if twoPartTLDs.contains(pair) {
+                    return parts[0...(i + 1)].joined(separator: ".")
+                }
+            }
+        }
+        for i in stride(from: parts.count - 3, through: 1, by: -1) {
+            if relayTLDs.contains(parts[i]) {
+                return parts[0...i].joined(separator: ".")
+            }
+        }
+        return nil
     }
 }

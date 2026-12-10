@@ -119,7 +119,10 @@ private func ask(_ event: String, _ line: String, minutes: Double) -> AgentStatu
         let first = muse.model.conversationReceipts()
         #expect(sends.allSatisfy { first.receipt($0).mailboxConnected })
         #expect(reads == 1)
+        _ = muse.model.conversationReceipts()
+        #expect(reads == 1, "drawing again reads no store: the outbox keeps the options it loaded")
         options = []
+        muse.outbox.reloadFromOptions()      // the runtime, after a mail reload: accounts may have changed
         let next = muse.model.conversationReceipts()
         #expect(sends.allSatisfy { !next.receipt($0).mailboxConnected })
         #expect(reads == 2)

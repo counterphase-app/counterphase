@@ -12,6 +12,10 @@ public struct BonsaiPour: Sendable, Hashable {
     public var droopBefore: Double
     /// True when this drink unlocked a new branch stage (for a short growth perk-up).
     public var grew: Bool = false
+    /// What was done: a drink, or (companion mode) a mist, a trim or some sun.
+    public var action: BonsaiCareAction = .water
+    /// Companion mode: a little heart or leaf pops up as well.
+    public var pet: Bool = false
 
     /// 0…1 through the animation; nil once it is over.
     public func progress(at date: Date) -> Double? {
@@ -50,6 +54,7 @@ public final class BonsaiModel {
         var dark: Bool
         var sky: BonsaiSky?
         var zone: TimeZone
+        var pet: Bool
     }
 
     public init(preferences: BonsaiPreferences = BonsaiPreferences(offerAnswered: true), garden: BonsaiGarden = BonsaiGarden()) {
@@ -86,6 +91,8 @@ public final class BonsaiModel {
         if let pour, let p = pour.progress(at: date) {
             scene.pour = p
             scene.grew = pour.grew
+            if pour.action != .water || pour.pet { scene.care = pour.action }
+            scene.carePop = pour.pet
             scene.droop = pour.droopBefore * (1 - BonsaiLight.smooth(0.25, 0.85, p))
             scene.wet *= BonsaiLight.smooth(0.3, 0.7, p)
         }
@@ -101,7 +108,7 @@ public final class BonsaiModel {
     private func settled(_ style: BonsaiStyle, at date: Date, dark: Bool, sky: BonsaiSky?, reuse: Bool) -> (scene: BonsaiScene, help: String, value: String) {
         let tree = garden[style] ?? BonsaiTree(planted: date)
         let moment = BonsaiMotion.settled(date)
-        var key = SceneKey(settled: moment, style: style, tree: tree, dark: dark, sky: sky, zone: calendar.timeZone)
+        var key = SceneKey(settled: moment, style: style, tree: tree, dark: dark, sky: sky, zone: calendar.timeZone, pet: preferences.pet)
         if let last = settledScene {
             // The words do not depend on the palette or the sky: any picture of this tree at this time has them.
             if reuse { key.dark = last.key.dark; key.sky = last.key.sky }
@@ -109,14 +116,68 @@ public final class BonsaiModel {
         }
         var wet = BonsaiCare.wet(tree, now: moment)
         if sky == .rain || sky == .drizzle { wet = max(wet, 0.6) }      // rained on
-        let scene = BonsaiScene(style: style, growth: BonsaiCare.growth(tree), droop: BonsaiCare.droop(tree, now: moment, calendar: calendar),
+        var scene = BonsaiScene(style: style, growth: BonsaiCare.growth(tree), droop: BonsaiCare.droop(tree, now: moment, calendar: calendar),
                                 light: .at(moment, calendar: calendar), year: BonsaiYear.phase(moment, calendar: calendar), dark: dark, sky: sky, wet: wet)
-        // The words are for the same ten minutes, but never from before the last drink.
-        let at = max(moment, tree.lastWatered ?? moment)
-        let made = (key: key, scene: scene, help: BonsaiText.help(style, tree: tree, now: at, calendar: calendar),
-                    value: BonsaiText.value(tree, now: at, calendar: calendar))
+        // The words are for the same ten minutes, but never from before the last care.
+        let at = max(moment, tree.lastWatered ?? moment, Self.lastCare(tree) ?? moment)
+        var value = BonsaiText.value(tree, now: at, calendar: calendar)
+        if preferences.pet {
+            // Companion mode: the face and sparkles, from the moment of the last care if that is later.
+            scene.pet = BonsaiPet.look(tree, now: at, calendar: calendar)
+            let v = BonsaiPet.vitality(tree, now: at, calendar: calendar)
+            value += " " + BonsaiText.petValue(scene.pet!.mood, wants: BonsaiPet.wants(v))
+        }
+        let made = (key: key, scene: scene, help: BonsaiText.help(style, tree: tree, now: at, calendar: calendar), value: value)
         settledScene = made
         return (made.scene, made.help, made.value)
+    }
+
+    private static func lastCare(_ tree: BonsaiTree) -> Date? {
+        [tree.pet?.lastMisted, tree.pet?.lastTrimmed, tree.pet?.lastSunned].compactMap { $0 }.max()
+    }
+
+    // MARK: Companion mode
+
+    /// Companion mode is on and a tree grows.
+    public var petShowing: Bool { preferences.pet && showing != nil }
+
+    /// How it is doing now (companion mode's bar). Read when the view is drawn; nothing ticks for it.
+    public func vitality(at date: Date? = nil) -> BonsaiVitality? {
+        guard let tree else { return nil }
+        return BonsaiPet.vitality(tree, now: date ?? now(), calendar: calendar)
+    }
+
+    public func petMood(at date: Date? = nil) -> BonsaiPetMood? {
+        guard let tree else { return nil }
+        return BonsaiPet.mood(tree, now: date ?? now(), calendar: calendar)
+    }
+
+    /// Days in a row with care, 0 before any.
+    public var streak: Int { tree?.pet?.streak ?? 0 }
+
+    /// Switches companion mode. Off leaves its record on the tree, so switching back finds it as it was.
+    public func setPet(_ on: Bool) {
+        change { $0.pet = on }
+    }
+
+    /// One care action from companion mode's bar. Water works as a click on the tree does; the others only in
+    /// companion mode. `animated` as for `water`: false under Reduce Motion or Low Power Mode, and a word stands in.
+    @discardableResult
+    public func care(_ action: BonsaiCareAction, animated: Bool = true) -> BonsaiCareResult? {
+        guard let style = showing, var tree = garden[style] else { return nil }
+        guard preferences.pet else {
+            guard action == .water, let w = water(animated: animated) else { return nil }
+            return BonsaiCareResult(action: .water, watering: w, before: 0, streakBefore: 0, streakAfter: 0)
+        }
+        let date = now()
+        let result = BonsaiPet.care(action, tree: &tree, now: date, calendar: calendar)
+        garden[style] = tree
+        saveGarden?(garden)
+        pour = animated ? BonsaiPour(started: date, droopBefore: result.watering?.droopBefore ?? 0, grew: result.watering?.grew ?? false,
+                                     action: action, pet: true) : nil
+        note = BonsaiText.petNote(result, animated: animated)
+        tidy(pour: animated, note: note != nil)
+        return result
     }
 
     // MARK: From the store
@@ -157,6 +218,7 @@ public final class BonsaiModel {
     /// stands in.
     @discardableResult
     public func water(animated: Bool = true) -> BonsaiWatering? {
+        if preferences.pet { return care(.water, animated: animated)?.watering }
         guard let style = showing, var tree = garden[style] else { return nil }
         let date = now()
         let result = BonsaiCare.water(&tree, now: date, calendar: calendar)

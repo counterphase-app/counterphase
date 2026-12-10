@@ -83,11 +83,12 @@ public struct LiveMailActions: MailActions, MailMaintenance {
         }
     }
 
-    /// Each mail through `MailboxWriter.archive`, one at a time; its undo token is kept, so the batch can be moved back.
+    /// Each mail through `MailboxWriter.archiveBatch` (reusing one authenticated IMAP session per account); every
+    /// message still keeps its own undo token, read-back verification and `write_log` entry.
     public func archiveAll(_ items: [MailItem], progress: @escaping @MainActor @Sendable (Int) -> Void) async -> BulkArchiveOutcome {
-        await BulkArchive.run(items, progress: progress) { item in
-            try await translated { try await writer.archive(msgID: item.id) }
-        }
+        let out = await writer.archiveBatch(msgIDs: items.map(\.id), giveUpAfter: BulkArchive.giveUpAfter, progress: progress)
+        return BulkArchiveOutcome(archived: out.archived, failed: out.failed, undo: out.undo,
+                                  firstError: out.firstError.map { Self.capitalised($0.description) })
     }
 
     /// Moves each mail of the batch back, one at a time. The writer's own last-undo (the batch's last mail) is cleared,

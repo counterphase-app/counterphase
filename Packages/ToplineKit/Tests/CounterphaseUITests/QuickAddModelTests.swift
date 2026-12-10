@@ -255,8 +255,51 @@ private func json(kind: String, title: String, date: String, time: String = "", 
         let store = try CounterphaseStore.inMemory()
         let s = StoreQuickAddSettings(store: store)
         #expect(s.load() == QuickAddSettings())
-        s.save(QuickAddSettings(calendarID: "c", taskApp: .todoist))
-        #expect(StoreQuickAddSettings(store: store).load() == QuickAddSettings(calendarID: "c", taskApp: .todoist))
+        let updated = QuickAddSettings(calendarID: "c", taskApp: .todoist, defaultEventAlert: .minutes(15))
+        s.save(updated)
+        #expect(StoreQuickAddSettings(store: store).load() == updated)
+    }
+
+    @Test func eventInheritsDefaultAlertAndAllowsPerDraftOverride() async throws {
+        let writer = FakeWriter()
+        let settings = MemoryQuickAddSettings(QuickAddSettings(defaultEventAlert: .minutes(15)))
+        let m = make(["dentist": json(kind: "event", title: "Dentist", date: "2026-12-04", time: "15:00", place: "Clinic")],
+                     writer: writer, settings: settings)
+        m.text = "dentist on Friday at 3 at Clinic"
+        m.submit()
+        await m.settle()
+        #expect(m.draft?.alert == .minutes(15))
+        m.add()
+        await m.settle()
+        #expect(await writer.events.first?.alert == .minutes(15))
+
+        // Per-draft override and explicit .none
+        m.present(QuickAddDraft(kind: .event, title: "Quiet block", hasDate: true, hasTime: true, start: now))
+        #expect(m.draft?.alert == .minutes(15), "prefilled draft inherits default event alert")
+        m.draft?.alert = .none
+        m.add()
+        await m.settle()
+        let second = try #require(await writer.events.last)
+        #expect(second.title == "Quiet block" && second.alert == .none)
+
+        // Updating setting persists
+        m.setDefaultEventAlert(.minutes(60))
+        #expect(settings.settings.defaultEventAlert == .minutes(60))
+    }
+
+    @Test func quickAddDayOnlyReminderGetsTimedAlarmInOneClick() async throws {
+        let writer = FakeWriter()
+        let m = make([:], writer: writer)
+        let day = cal.date(from: DateComponents(year: 2026, month: 12, day: 10))!
+        m.present(QuickAddDraft(kind: .reminder, title: "Renew permit", hasDate: true, hasTime: false, start: day))
+        #expect(m.draft?.hasDate == true && m.draft?.hasTime == false)
+        m.setDraftTime(ClockTime(hour: 14, minute: 0)!)
+        #expect(m.draft?.hasDate == true && m.draft?.hasTime == true)
+        m.add()
+        await m.settle()
+        let r = try #require(await writer.reminders.first)
+        #expect(r.timed == true)
+        #expect(time(of: try #require(r.due)) == "Thu 10 Dec 14:00")
     }
 
     @Test func theStoreLookupFindsABookingInRecentMail() async throws {

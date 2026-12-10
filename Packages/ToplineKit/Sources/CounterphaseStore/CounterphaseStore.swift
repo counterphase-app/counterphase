@@ -122,12 +122,12 @@ public final class CounterphaseStore: Sendable {
         try db.execute(sql: """
             INSERT INTO message(mid, account, ts, hdr_ts, from_name, from_addr, to_addrs, cc_addrs, reply_to, subject, in_reply_to, refs,
               list_unsub, list_id, precedence, auto_submitted, esp, return_path, size, snippet, list_unsub_post, list_unsub_host, list_unsub_url, reply_line, root,
-              agent_stamp, delivered_to, original_to)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              agent_stamp, delivered_to, original_to, auto_flags)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, arguments: [h.mid, h.account, h.ts, h.hdrTs, h.fromName, h.fromAddr, h.toAddrs, h.ccAddrs, h.replyTo, h.subject,
                              h.inReplyTo, h.refs, h.listUnsub, h.listID, h.precedence, h.autoSubmitted, h.esp, h.returnPath,
                              h.size, h.snippet, h.listUnsubPost, h.listUnsubHost, h.listUnsubURL, h.replyLine, root,
-                             fromSent ? h.agentStamp : "", h.deliveredTo, h.originalTo])
+                             fromSent ? h.agentStamp : "", h.deliveredTo, h.originalTo, h.autoFlags])
         return (db.lastInsertedRowID, true)
     }
 
@@ -163,6 +163,7 @@ public final class CounterphaseStore: Sendable {
         h.agentStamp = r["agent_stamp"] ?? ""
         h.deliveredTo = r["delivered_to"] ?? ""
         h.originalTo = r["original_to"] ?? ""
+        h.autoFlags = r["auto_flags"] ?? 0
         return h
     }
 

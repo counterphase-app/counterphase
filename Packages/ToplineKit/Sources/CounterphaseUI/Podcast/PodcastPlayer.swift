@@ -140,6 +140,8 @@ public final class PodcastPlayer {
     @ObservationIgnored public var openEpisode: @MainActor (PodcastEpisodeRef) -> Void = { _ in }
     /// Now Playing and the remote commands (slice 3); nil in tests that do not look at it.
     @ObservationIgnored public var system: (any PodcastSystem)?
+    /// Called just before podcast audio begins or resumes playing (e.g. to pause an active YouTube video).
+    @ObservationIgnored public var onWillPlay: (@MainActor () -> Void)?
 
     public init(store: CounterphaseStore?, clock: any PodcastClock = SystemPodcastClock(),
                 makeAudio: @escaping @MainActor () -> any PodcastAudio = { AVPodcastAudio() },
@@ -312,6 +314,7 @@ public final class PodcastPlayer {
             state = .playing
         }
         error = nil
+        onWillPlay?()
         audio?.play(rate: rate)
         listenedFrom = position
         scheduleSave()

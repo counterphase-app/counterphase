@@ -40,11 +40,12 @@ import Testing
         func found(_ ids: Set<String>) -> [HandoverTarget] { HandoverAvailability.detect(hasApp: { ids.contains($0) }) }
         #expect(found([]).isEmpty)
         #expect(found(["com.apple.Terminal"]).isEmpty, "Terminal alone never counts")
-        #expect(found(["com.anthropic.claudefordesktop"]) == [.claudeCode, .claude], "the Claude app opens Claude Code too")
+        #expect(found(["com.anthropic.claudefordesktop"]) == [.claude], "the Claude chat app alone is Claude, not Claude Code")
         #expect(found(["com.anthropic.claude-code-url-handler"]) == [.claudeCode], "the CLI's link handler: Claude Code only")
         #expect(found(["com.openai.codex"]) == [.codex])
         #expect(found(["com.t3tools.t3code"]) == [.t3Code])
-        #expect(found(["com.openai.codex", "com.t3tools.t3code", "com.anthropic.claudefordesktop"]) == [.claudeCode, .claude, .codex, .t3Code])
+        #expect(found(["com.openai.codex", "com.t3tools.t3code", "com.anthropic.claudefordesktop"]) == [.claude, .codex, .t3Code])
+        #expect(found(["com.anthropic.claude-code-url-handler", "com.anthropic.claudefordesktop"]) == [.claudeCode, .claude])
     }
 
     @Test func aLinkHandlerAlsoCounts() {

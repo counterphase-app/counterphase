@@ -65,6 +65,59 @@ import AppKit
         }
     }
 
+    /// Companion mode: each mood's face, and each care action's burst; plus spring buds, dusk fireflies and a bird.
+    @Test(arguments: [false, true])
+    func companionAndSeasonalLife(_ dark: Bool) throws {
+        let p: APPalette = dark ? .dark : .light
+        try write("bonsai-companion-\(dark ? "dark" : "light")", background: p.background) {
+            VStack(spacing: 10) {
+                ForEach(BonsaiStyle.allCases) { style in
+                    HStack(spacing: 6) {
+                        ForEach(BonsaiPetMood.allCases, id: \.self) { mood in
+                            tile(BonsaiScene(style: style, growth: 5, droop: mood == .thirsty ? 0.7 : 0,
+                                             light: .at(hour: mood == .sleepy ? 23 : 11), dark: dark, pet: BonsaiPetLook(mood: mood, vitality: 0.9)),
+                                 mood.rawValue, ink: p.dim, size: 1.6)
+                        }
+                    }
+                }
+                HStack(spacing: 6) {
+                    ForEach(BonsaiCareAction.allCases) { action in
+                        tile(BonsaiScene(style: .maple, growth: 5, dark: dark, pour: 0.62, pet: BonsaiPetLook(mood: .happy, vitality: 1),
+                                         care: action, carePop: true), action.title, ink: p.dim, size: 1.6)
+                    }
+                    tile(BonsaiScene(style: .maple, growth: 5, year: 0.27, dark: dark), "maple buds", ink: p.dim, size: 1.6)
+                    tile(BonsaiScene(style: .juniper, growth: 5, year: 0.27, dark: dark, air: BonsaiAir(kind: .bird, seed: 1, time: 5)),
+                         "bird", ink: p.dim, size: 1.6)
+                    tile(BonsaiScene(style: .cherry, growth: 5, light: .at(hour: 20), dark: dark, air: BonsaiAir(kind: .firefly, seed: 2, time: 6)),
+                         "dusk", ink: p.dim, size: 1.6)
+                }
+            }
+        }
+    }
+
+    /// Companion mode's care bar under the tree, as the section draws it.
+    @Test(arguments: [false, true])
+    func companionCareBar(_ dark: Bool) throws {
+        let p: APPalette = dark ? .dark : .light
+        let m = BonsaiModel()
+        m.now = { Self.morning }
+        m.tidies = false
+        m.load(preferences: BonsaiPreferences(enabled: true, style: .maple, pet: true), garden: Self.garden)
+        m.care(.sun, animated: false)
+        m.clearNote()
+        let scale = BonsaiLayout.panelScale(width: 300)
+        try write("bonsai-companion-bar-\(dark ? "dark" : "light")", background: p.background, scale: 2) {
+            VStack(spacing: 8) {
+                BonsaiPicture(scene: m.scene(at: Self.morning, dark: dark))
+                    .frame(width: BonsaiLayout.tile.width * scale, height: BonsaiLayout.tile.height * scale)
+                BonsaiCareBar(model: m, tint: ChipHue.green.color(p), care: { _ in })
+            }
+            .frame(width: 300)
+            .environment(\.apPalette, p)
+            .environment(\.apStaticRendering, true)
+        }
+    }
+
     /// A day without a drink after one at eight: the hours, by the rules in BonsaiCare.
     @Test(arguments: [false, true])
     func wiltingThroughTheDay(_ dark: Bool) throws {
@@ -250,6 +303,27 @@ import AppKit
             .environment(\.apPalette, p)
             .environment(\.apStaticRendering, true)
             .environment(\.colorScheme, scheme)
+        }
+    }
+
+    /// Day and night, clear, rain and snow, calm and windy (the weather part at one moment).
+    @Test(arguments: [false, true])
+    func skyAndWeather(_ dark: Bool) throws {
+        let p: APPalette = dark ? .dark : .light
+        let skies: [BonsaiSky?] = [nil, .rain, .snow]
+        try write("bonsai-sky-\(dark ? "dark" : "light")", background: p.background) {
+            VStack(spacing: 10) {
+                ForEach([12.0, 19.8, 23], id: \.self) { hour in
+                    HStack(spacing: 6) {
+                        ForEach(0..<6) { i in
+                            let sky = skies[i % 3], wind = i < 3 ? 0.0 : 0.8
+                            tile(BonsaiScene(style: BonsaiStyle.allCases[i % 3], growth: 5, light: .at(hour: hour), dark: dark, sky: sky,
+                                             wind: wind, ambient: 3.2),
+                                 "\(hour.formatted()) h · \(sky?.rawValue ?? "fair")\(wind > 0 ? " · wind" : "")", ink: p.dim)
+                        }
+                    }
+                }
+            }
         }
     }
 }

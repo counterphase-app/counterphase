@@ -49,7 +49,9 @@ public enum ShellTab: String, CaseIterable, Sendable {
 
 @MainActor @Observable
 public final class ShellModel {
-    public var tab: ShellTab
+    public var tab: ShellTab {
+        didSet { if tab != oldValue { syncYouTubeContext() } }
+    }
     public var sideOpen: Bool
     /// The Tracking side panel (Side/TrackingModel.swift): the Brief's trackers with local marks.
     public let tracking: TrackingModel
@@ -134,11 +136,19 @@ public final class ShellModel {
     /// R2-D: Agents and Out there, the model chip, and Settings from the sidebar foot.
     public let agents: AgentsModel
     public let social: SocialModel
+    /// Track (W): follow-up tracking for mail, shared by Mail, the Brief and Agenda (FollowUp/). The runtime attaches the
+    /// store; the fixture shell keeps none, so nothing is tracked there.
+    public let followUps = FollowUpCenter()
+    /// The local message row of a tracker (the runtime looks it up by Message-ID in the store).
+    @ObservationIgnored public var resolveFollowUpMail: @MainActor (MailFollowUp) -> Int64? = { $0.mailID }
     /// The Reading list (ReadingList/): saved from Mail and Feeds to read, watch or listen to later.
     public let readingList: ReadingListModel
     /// The podcast player (Podcast/): one for the app, so it keeps going on every tab. Makes no audio engine until the
     /// first Play; the runtime gives it the store and Now Playing.
     public let podcast = PodcastPlayer(store: nil)
+    /// The shared YouTube player (Social/YouTubePlayback.swift): one live privacy-enhanced WKWebView re-parented across
+    /// Feeds, the floating mini-player and the audio-only sidebar bar.
+    public let youTube = YouTubePlaybackController()
     /// Favourite people as Mail's star sees them (Share/FavouriteSenders.swift); the runtime attaches the store.
     public let favouriteSenders = FavouriteSenders()
     /// Favourites changed: the runtime sorts Mail again (a favourite's mail is not held back).
@@ -160,6 +170,8 @@ public final class ShellModel {
     @ObservationIgnored public var selectionProbe: (@MainActor () -> String?)? = { HandoverSelection.fromKeyWindow() }
     /// Task apps (Todoist, Things): ⇧T adds the current item as a to-do after a preview. Nil in the fixture shell.
     public var tasks: TaskAppsModel?
+    /// Readwise Reader ⇄ Reading list (Settings → Accounts). Nil in the fixture shell.
+    public var readwise: ReadwiseSync?
     /// What Counterphase knows: "Tell Counterphase…" (T) and the silences in Why here. Nil in the fixture shell.
     public var teach: TeachModel?
     /// What you've taught: More, Less and Never in every area, the bar, and the rules (Taught/). In the fixture shell it
@@ -216,6 +228,7 @@ public final class ShellModel {
         }
         self.tracking.openTrack = { [weak self] _, url in self?.openURL(url) }
         self.upcoming.openParcel = { [weak self] t in self?.openMail(id: t.msgId) }
+        wireFollowUps()         // Track (W): Mail, the Brief and Agenda share one set of trackers (FollowUp/FollowUpShell.swift)
         // One set of optimistic changes for Mail and the Brief: an action in either shows in both at once.
         self.brief.share(mail.overlay)
         self.brief.moveMailHandler = { [weak mail] item, section in mail?.moveMail(item, to: section) ?? false }
@@ -228,6 +241,10 @@ public final class ShellModel {
                                                   finished: { [weak brief] line, moved in brief?.reminderLaterFinished(line, moved: moved) })
         self.brief.heldCue = mail.heldCue       // one held-back count for Mail and the Brief
         self.brief.agents = self.agents
+        self.brief.sourcesSyncing = { [weak self] in
+            guard let self else { return false }
+            return self.mail.syncing || self.social.isFetching
+        }
         self.brief.feeds = self.social          // From your feeds: picks, archive, dismiss and save go through Feeds
         self.brief.podcast = self.podcast       // P on a selected podcast feed pick plays or pauses it
         // Highlights save into the shell's folders (Knowledge, Highlights).
@@ -295,6 +312,7 @@ public final class ShellModel {
         wireItemAskActions()    // …and its requests: a reminder, an event, a reply, an email (Ask/ItemAskActionsShell.swift)
         wireOmnibars()          // the one bar at the top of each page (Ask/OmnibarShell.swift)
         wirePodcast()           // the podcast player: queue, signals, opening its page (Podcast/PodcastShell.swift)
+        wireYouTube()           // background YouTube playback: mini-player, audio-only bar, mutual exclusion with podcasts
     }
 
     /// The fixture shell the app shows until the store and sync land. Mail and the Brief share one actions object;
@@ -606,6 +624,12 @@ public final class ShellModel {
             mail.undoSentArchive()                          // Z while "Sent & archived · Undo" shows, on any tab
             return true
         }
+        // Track (W)'s chooser has the keyboard while it is open; Z on its toast undoes the tracking (and the archive).
+        if followUps.isChoosing { return followUps.handle(key) }
+        if case .char(let c) = key, c == "z" || c == "Z", followUps.notice != nil, !mail.editorFocused {
+            followUps.undo()
+            return true
+        }
         if handleKnowledgeKey(key) { return true }      // R4: S summarise, ⇧A hand over (Knowledge/KnowledgeHooks.swift)
         if handleItemAskKey(key) { return true }        // A: Ask about the open item (Ask/ItemAskShell.swift)
         if handleTaskKey(key) { return true }           // ⇧T: Add to Todoist / Things (Tasks/TaskShell.swift)
@@ -644,7 +668,8 @@ public final class ShellModel {
     }
 
     var status: String {
-        switch tab {
+        if followUps.isChoosing || followUps.notice != nil, !followUps.status.isEmpty { return followUps.status }
+        return switch tab {
         // Feeds' clock is the runtime's (`deps.now`); Mail's schedule reads the same one.
         case .mail: mail.statusLine(now: social.now())
         case .brief: brief.status
@@ -699,6 +724,7 @@ struct ShellView: View {
     @FocusState private var focused: Bool
     @State private var fallbackStatus: ModelFallbackStatus? = ModelHealth.shared.status
     @State private var dismissedWarningKey: String?
+    @State private var menuBottomHeight: CGFloat = 110
 
     private struct ModelLimitWarning: Equatable {
         var key: String
@@ -820,7 +846,7 @@ struct ShellView: View {
     var body: some View {
         HStack(spacing: 0) {
             if !model.menuHidden {
-                MenuColumn(model: model)
+                MenuColumn(model: model, onBottomHeight: { menuBottomHeight = $0 })
                     .transition(PaneSlide.leading)
                 PanelDivider(shell: model, panel: .menu, edge: .leading)
             }
@@ -933,6 +959,20 @@ struct ShellView: View {
                 .animation(.easeOut(duration: 0.18), value: model.mail.choosingLater || model.brief.choosingLater || model.reminders.choosingLater
                            || model.eventLater.isActive)
                 .overlay(alignment: .bottom) {
+                    // Track (W): the chooser (↩ the first time, 1–4, ⇥ switches mode), then its toast with Undo.
+                    if model.followUps.isChoosing {
+                        TrackChooser(center: model.followUps)
+                            .padding(.bottom, 14)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    } else if let notice = model.followUps.notice, model.mail.pendingSend == nil {
+                        FollowUpToast(notice: notice, undo: { model.followUps.undo() }, close: { model.followUps.dismissNotice() })
+                            .padding(.bottom, 14)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .animation(.easeOut(duration: 0.18), value: model.followUps.isChoosing)
+                .animation(.easeOut(duration: 0.18), value: model.followUps.notice?.serial)
+                .overlay(alignment: .bottom) {
                     // A reminder's Later: "Moved to Wed 9 Dec, 09:30 · Undo", or a repeating one to move in Reminders.
                     if model.tab == .reminders || model.tab == .brief, !model.reminders.choosingLater, model.mail.pendingSend == nil,
                        let notice = model.reminders.laterNotice {
@@ -1002,7 +1042,7 @@ struct ShellView: View {
         .onChange(of: model.brief.tuningID) { _, id in if id == nil { focused = true } }
         // Later waits for 1–4: the shell takes the keyboard back from the message body, which keeps it after a click.
         .onChange(of: model.mail.choosingLater || model.brief.choosingLater || model.reminders.choosingLater
-                  || model.eventLater.isActive) { _, on in if on { focused = true } }
+                  || model.eventLater.isActive || model.followUps.isChoosing) { _, on in if on { focused = true } }
         .onKeyPress(phases: .down) { press in
             // ⌘← / ⌘→ fold sections in Feeds; ⌘Z undoes across every tab (unless a text field has the keyboard).
             if press.modifiers.contains(.command), press.modifiers.isDisjoint(with: [.shift, .option, .control]),
@@ -1024,12 +1064,23 @@ struct ShellView: View {
         }
         .background {
             if model.readingStats.enabled { ReadingTracking(shell: model) }
+            YouTubeBackgroundHost(controller: model.youTube)
         }
+        .overlay(alignment: .bottomLeading) {
+            YouTubeShellOverlay(model: model, menuBottomHeight: menuBottomHeight)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            model.youTube.refreshBackgroundMode()
+        }
+        .onDisappear { model.youTube.stop() }
         .overlay { KnowledgeFocusLayout(shell: model) }      // R4: focus reading (+ the Summary panel at its edge)
         .knowledgeSheet(model)                               // R4: the hand-over sheet
         .taskAppsSheet(model.tasks)                          // Task apps: the Add preview
         .shareSheet(model)                                   // Share… (⇧S): the share sheet
         .teachSheet(model.teach)                             // Tell Counterphase…: the box and the card
+        #if os(macOS)
+        .agendaReviewSheet(model.upcoming.agendaReview)      // a screenshot or a brain-dump to events and reminders
+        #endif
         .environment(\.feedbackCenter, model.taught)          // More · Less · Never: the bar in every area
         .environment(\.openSettingsPane, model.openSettings)
         .environment(\.calendarDetails, model.calendarDetails)
@@ -1041,6 +1092,7 @@ struct ShellView: View {
         .environment(\.askFromRow, { [model] subject in model.askAbout(subject) })
         .environment(\.xEmbedLoader, .live)
         .environment(\.podcastPlayer, model.podcast)
+        .environment(\.youTubePlayer, model.youTube)
     }
 
     @ViewBuilder private var content: some View {
@@ -1087,23 +1139,30 @@ extension ShellKey {
 struct MenuColumn: View {
     @Environment(\.apPalette) private var p
     var model: ShellModel
+    var onBottomHeight: (CGFloat) -> Void = { _ in }
     /// A short window: the mini-player shrinks to its artwork before any tab is pushed out (podcast player §10).
     @State private var short = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 9) {
+            HStack(spacing: 7) {
                 WaveMark(bars: Color(hex: 0x9AA0AA), slash: p.voice).frame(width: 16, height: 16)
-                Text("Counterphase").font(APType.brand).foregroundStyle(p.ink)
+                Text("Counterphase").font(APType.brand).foregroundStyle(p.ink).lineLimit(1)
+                BetaBadge()
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
             .accessibilityElement(children: .combine)
 
             VStack(spacing: 1) {
                 ForEach(model.tabs, id: \.self) { tab in
                     let cue = tab == .agents ? model.agents.sidebarCue : nil
+                    let workingLabel: String? = {
+                        if tab == .saved && model.readingList.tidying { return "Tidying your Reading list" }
+                        if tab == .brief && model.brief.isWaitingOnSources { return "Preparing your brief" }
+                        return model.activity.label(for: tab)
+                    }()
                     MenuTabButton(tab: tab, selected: model.tab == tab, key: model.key(for: tab),
-                                  working: tab == .saved && model.readingList.tidying ? "Tidying your Reading list" : model.activity.label(for: tab),
+                                  working: workingLabel,
                                   badge: tab == .reminders ? model.upcoming.dueCount : tab == .saved ? model.readingList.unreadCount
                                       : cue?.count ?? 0,
                                   dot: cue?.dot) {
@@ -1113,10 +1172,16 @@ struct MenuColumn: View {
                 }
             }
             Spacer(minLength: 0)
-            // The podcast player (Podcast/PodcastViews.swift): only while an episode is loaded, the same on every tab.
-            MiniPlayer(player: model.podcast, compact: short)
+            // Audio-only YouTube bar (Social/YouTubePlayback.swift): above the podcast mini-player, matching its style.
+            YouTubeAudioBar(controller: model.youTube, compact: short)
                 .frame(maxWidth: .infinity, alignment: short ? .center : .leading)
-            MenuFoot(model: model)
+            VStack(alignment: .leading, spacing: 14) {
+                // The podcast player (Podcast/PodcastViews.swift): only while an episode is loaded, the same on every tab.
+                MiniPlayer(player: model.podcast, compact: short)
+                    .frame(maxWidth: .infinity, alignment: short ? .center : .leading)
+                MenuFoot(model: model)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onBottomHeight($0) }
         }
         .padding(EdgeInsets(top: 14, leading: 10, bottom: 12, trailing: 10))
         .onGeometryChange(for: Bool.self) { $0.size.height < MenuColumn.shortBelow(tabs: model.tabs.count) } action: { short = $0 }

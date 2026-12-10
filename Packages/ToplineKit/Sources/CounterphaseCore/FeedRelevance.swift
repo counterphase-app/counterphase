@@ -61,7 +61,7 @@ public struct FeedRelevanceProfile: Sendable, Hashable {
 public struct FeedRelevanceScore: Sendable, Hashable, Codable {
     /// 0 not for them, 1 maybe, 2 likely interesting, 3 they would want it today.
     public var score: Int
-    /// At most about twelve words: what it is and why it fits ("New Apple security research, which you follow closely").
+    /// At most about twelve words: what it is and why it fits ("Jason Snell on the new iPad").
     public var why: String
     /// One to three words: what it is about ("Apple security").
     public var topic: String
@@ -72,7 +72,7 @@ public struct FeedRelevanceScore: Sendable, Hashable, Codable {
 }
 
 public enum FeedRelevancePrompt {
-    public static let version = "feed-relevance-v1"
+    public static let version = "feed-relevance-v2"
     /// Items in one call: small enough for the built-in model's context and a short answer.
     public static let batch = 8
     /// New items scored per refresh, newest first; the rest wait for the next one.
@@ -90,8 +90,10 @@ public enum FeedRelevancePrompt {
         3 = they would want it today, 2 = likely interesting to them, 1 = maybe, 0 = not for them. Judge what the item \
         is about against what they follow and how they read (the profile); when the profile says little, rate by how \
         substantial and new the item is. Clickbait, adverts, deals and vague items score low. Give "why": at most twelve \
-        words saying what it is and why it fits them, such as "New Apple security research, which you follow closely", \
-        or why not. Give "topic": what it is about in one to three words. Write British English. \(fence.rule) \
+        words saying what it is and why it fits them, or why not. The examples show form only: "Jason Snell on the \
+        new iPad" or "Lisbon's new tram line, close to your gardening interest". When the writer or source matters, \
+        name them (the "by" name, else the source); never describe a person only by how the reader relates to them. \
+        Give "topic": what it is about in one to three words. Write British English. \(fence.rule) \
         Answer only with JSON: {"items":[{"n":1,"score":2,"why":"…","topic":"…"}]}.
         \(PlainStyle.rules)
         """
@@ -123,7 +125,9 @@ public enum FeedRelevancePrompt {
         var out: [Int64: FeedRelevanceScore] = [:]
         for case let t as [String: Any] in (obj["items"] as? [Any]) ?? [] {
             guard let n = number(t["n"]), items.indices.contains(n - 1), let score = number(t["score"]) else { continue }
-            out[items[n - 1].id] = FeedRelevanceScore(score: score, why: clean((t["why"] as? String) ?? "", 100),
+            // A reason with a stand-in for a person is dropped (OutputChecks); the score stands.
+            let why = OutputChecks.accepted(clean((t["why"] as? String) ?? "", 100))
+            out[items[n - 1].id] = FeedRelevanceScore(score: score, why: why,
                                                       topic: clean((t["topic"] as? String) ?? "", 40))
         }
         return out.isEmpty ? nil : out

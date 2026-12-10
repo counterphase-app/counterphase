@@ -74,6 +74,18 @@ public enum T3ReplyProtocol {
          "answers": answers.mapValues(\.json)]
     }
 
+    /// A follow-up turn for an existing thread, as T3 Code's own `t3 thread send` queues it: a busy thread takes it
+    /// as its next turn and nothing running is interrupted. Text only; no attachments, no model or mode changes.
+    public static func followUp(commandID: String, messageID: String, thread: String, text: String) -> [String: Any] {
+        ["type": "message.dispatch", "commandId": commandID, "threadId": thread, "messageId": messageID, "text": text,
+         "attachments": [] as [Any], "dispatchMode": ["type": "queue_after_active"], "createdBy": "user", "creationSource": "web"]
+    }
+
+    /// Marks a T3 Code thread settled or unsettled so archive/undo stays in sync with T3 Code's sidebar.
+    public static func settle(commandID: String, thread: String, settled: Bool) -> [String: Any] {
+        ["type": settled ? "thread.settle" : "thread.unsettle", "commandId": commandID, "threadId": thread]
+    }
+
     /// One Effect RPC request frame.
     public static func frame(id: String, command: [String: Any]) throws -> String {
         let o: [String: Any] = ["_tag": "Request", "id": id, "tag": method, "payload": command, "headers": [] as [Any]]
@@ -147,6 +159,29 @@ public struct T3ReplyClient: Sendable {
     }
 
     public func respond(token: String, thread: String, request: String, answers: [String: T3Answer]) async -> T3ReplyOutcome {
+        let commandID = "counterphase:" + UUID().uuidString.lowercased()
+        return await dispatch(token: token, command: T3ReplyProtocol.command(
+            commandID: commandID, thread: thread, request: request, answers: answers))
+    }
+
+    /// Sends the owner's follow-up message to an existing thread; T3 Code queues it after any running turn.
+    public func send(token: String, thread: String, text: String) async -> T3ReplyOutcome {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .refused("The message is empty.") }
+        let id = UUID().uuidString.lowercased()
+        return await dispatch(token: token, command: T3ReplyProtocol.followUp(
+            commandID: "counterphase:" + id, messageID: "counterphase-msg:" + id, thread: thread, text: trimmed))
+    }
+
+    /// Marks an existing T3 Code thread settled (archived) or unsettled (restored).
+    public func settle(token: String, thread: String, settled: Bool) async -> T3ReplyOutcome {
+        let id = UUID().uuidString.lowercased()
+        return await dispatch(token: token, command: T3ReplyProtocol.settle(
+            commandID: "counterphase:" + id, thread: thread, settled: settled))
+    }
+
+    /// One `orchestration.dispatchCommand`: ticket, connect, send, wait for its exit, close.
+    func dispatch(token: String, command: [String: Any]) async -> T3ReplyOutcome {
         guard let runtime = readRuntime() else { return .notRunning }
         let session = Self.session(timeout)
         defer { session.invalidateAndCancel() }
@@ -165,9 +200,7 @@ public struct T3ReplyClient: Sendable {
         socket.resume()
         defer { socket.cancel(with: .normalClosure, reason: nil) }
         let id = "1"
-        let commandID = "counterphase:" + UUID().uuidString.lowercased()
-        guard let frame = try? T3ReplyProtocol.frame(id: id, command: T3ReplyProtocol.command(
-            commandID: commandID, thread: thread, request: request, answers: answers)) else { return .refused("The answer couldn't be written.") }
+        guard let frame = try? T3ReplyProtocol.frame(id: id, command: command) else { return .refused("The message couldn't be written.") }
         do {
             try await socket.send(.string(frame))
         } catch {

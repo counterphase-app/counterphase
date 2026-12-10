@@ -36,6 +36,23 @@ public struct HandoverSlotReceipt: Sendable, Hashable {
     }
 }
 
+/// A hand-over to an email agent, followed in its slot: the outbox row, and what Undo puts back in the composer.
+public struct HandoverSlotEmailSend: Sendable, Hashable {
+    /// The outbox row (`AgentEmailSend.id`).
+    public var id: String
+    /// The request as the owner wrote it, without the attachment note.
+    public var prompt: String
+    public var includes: HandoverIncludes
+    public var includeAttachments: Bool
+
+    /// The trail's agent for a hand-over by email: "email:Muse" (`KnowledgeCenter.agentName` shows "Muse").
+    public static let trailPrefix = "email:"
+
+    public init(id: String, prompt: String, includes: HandoverIncludes, includeAttachments: Bool) {
+        self.id = id; self.prompt = prompt; self.includes = includes; self.includeAttachments = includeAttachments
+    }
+}
+
 /// What an item's slot shows. One thing at a time.
 public enum HandoverSlotState: Sendable, Hashable {
     case idle
@@ -46,17 +63,21 @@ public enum HandoverSlotState: Sendable, Hashable {
     case request(AgentRequestCue)
     /// A coding hand-over's receipt.
     case receipt(HandoverSlotReceipt)
+    /// A hand-over to an email agent: in its undo pause, sending, sent, or not sent.
+    case email(AgentEmailSend)
 
-    /// Pure: the composer wins, then a send in flight, then whichever of the receipt and the request is newer.
-    public static func resolve(composing: Bool, sending: String?, receipt: HandoverSlotReceipt?, cue: AgentRequestCue?) -> HandoverSlotState {
+    /// Pure: the composer wins, then a send in flight, then whichever of the receipt, the request and the email is newest.
+    public static func resolve(composing: Bool, sending: String?, receipt: HandoverSlotReceipt?, cue: AgentRequestCue?,
+                               email: AgentEmailSend? = nil) -> HandoverSlotState {
         if composing { return .composing }
         if let sending { return .sending(agent: sending) }
-        switch (receipt, cue) {
-        case (let r?, let c?): return r.at >= c.sent ? .receipt(r) : .request(c)
-        case (let r?, nil): return .receipt(r)
-        case (nil, let c?): return .request(c)
-        case (nil, nil): return .idle
-        }
+        var candidates: [(Date, HandoverSlotState)] = []
+        if let receipt { candidates.append((receipt.at, .receipt(receipt))) }
+        if let cue { candidates.append((cue.sent, .request(cue))) }
+        if let email { candidates.append((email.at, .email(email))) }
+        // Ties keep the older order: a receipt over a request, both over an email.
+        return candidates.enumerated().max { a, b in a.element.0 != b.element.0 ? a.element.0 < b.element.0 : a.offset > b.offset }?
+            .element.1 ?? .idle
     }
 }
 
@@ -71,8 +92,15 @@ public final class HandoverSession: Identifiable {
             safety = nil
             awaitingConfirm = false
             assessSafety()
+            if item?.subject.key != oldValue?.subject.key { attachments = []; includeAttachments = false; loadAttachments() }
         }
     }
+    /// The mail's own files (images, PDFs, documents) that can go with it, read when the composer opens.
+    public internal(set) var attachments: [AgentAttachment] = []
+    /// The owner chose to send them (off by default: an explicit opt-in).
+    public var includeAttachments = false { didSet { if includeAttachments != oldValue { invalidate() } } }
+    /// The folder the files are staged in for this composer, fixed so the preview names the exact paths.
+    public let attachmentBatch = UUID()
     public var target: SendTarget {
         didSet {
             guard target != oldValue else { return }
@@ -130,7 +158,42 @@ public final class HandoverSession: Identifiable {
         opened = model.now()
         refreshFirstUse()
         assessSafety()
+        loadAttachments()
     }
+
+    /// Reads the mail's files from the stored message.
+    func loadAttachments() {
+        guard let item, item.subject.kind == .mail, let services = model?.knowledge?.services else { return }
+        let subject = item.subject
+        Task { [weak self] in
+            let files = await services.attachments(for: subject)
+            guard let self, self.item?.subject.key == subject.key else { return }
+            self.attachments = files
+        }
+    }
+
+    /// The files go with this hand-over: chosen, and the agent takes files (an email agent as real attachments, a
+    /// coding agent on this Mac as staged copies). A Runs API agent never gets them.
+    public var attachmentsGo: Bool {
+        includeAttachments && !attachments.isEmpty && AgentAttachmentSupport.supports(target)
+    }
+
+    /// The files are staged on this Mac for a coding agent to read (an email agent gets them in the email instead).
+    public var stagesAttachments: Bool {
+        guard attachmentsGo, case .coding = target else { return false }
+        return true
+    }
+
+    /// The lines naming the files, added under the request: their staged paths, or the names attached to the email.
+    var attachmentNote: String {
+        guard attachmentsGo else { return "" }
+        if case .email = target { return AgentAttachmentStaging.emailNote(attachments, fromItem: true) }
+        guard let staging = model?.staging else { return "" }
+        return AgentAttachmentStaging.promptNote(staging.plan(attachments, batch: attachmentBatch), list: attachments, fromItem: true)
+    }
+
+    /// The request as it goes: the owner's words and, when files go, where they are.
+    var request: String { AgentAttachmentStaging.prompt(prompt, with: attachmentNote) }
 
     /// Reads the item's injection check off the main thread; a result for an item since replaced is dropped.
     private func assessSafety() {
@@ -184,12 +247,15 @@ public final class HandoverSession: Identifiable {
     /// A personal agent's request leaves this Mac; a coding hand-over stays on it.
     public var isPersonal: Bool { if case .agent = target { true } else { false } }
 
+    /// An email agent: the hand-over goes as an email from the owner's account.
+    public var isEmail: Bool { if case .email = target { true } else { false } }
+
     public var limits: HandoverLimits { .of(target) }
 
     // MARK: The packet
 
     private var promptBytes: Int {
-        let p = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let p = request.trimmingCharacters(in: .whitespacesAndNewlines)
         return p.isEmpty ? 0 : p.utf8.count + 2
     }
 
@@ -226,12 +292,12 @@ public final class HandoverSession: Identifiable {
     /// rebuild the packet, and identical byte-for-byte to `payload.packet`.
     public var packet: String? {
         guard let fit = fitted() else { return nil }
-        return HandoverPacket.assemble(prompt: prompt, suffix: fit.suffix)
+        return HandoverPacket.assemble(prompt: request, suffix: fit.suffix)
     }
 
     /// The single destination payload built once and shared verbatim between preview and delivery.
     public var payload: HandoverPayload {
-        let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let f = fitted() else {
             return HandoverPayload(prompt: text, packet: nil, fit: nil, mode: mode, fence: fence, created: opened)
         }
@@ -349,8 +415,9 @@ public final class HandoverSession: Identifiable {
                 if item == nil { return "Opens \(t.label) with your request. Nothing runs until you press Return there" }
                 return "Saves a file in Hand-overs, then opens \(t.label). Nothing runs until you press Return there"
             }
-        case .email:
-            return "Emails the agent from your account"
+        case .email(let id):
+            guard let r = model?.emailRecipient(id) else { return "Pair this agent's email in Settings → Agents" }
+            return "Emails \(r.name) at \(r.address) from your account"
         }
     }
 
@@ -376,7 +443,11 @@ public final class HandoverSession: Identifiable {
         case .agent(let id):
             guard let c = model?.connection(id) else { return "Connect this agent in Settings → Agents." }
             return "Goes to \(c.name) at \(c.originLabel)." + (item == nil ? "" : " The item goes inline, marked as untrusted.")
-        case .coding, .email: return destinationLine + "."
+        case .email(let id):
+            guard let r = model?.emailRecipient(id) else { return destinationLine + "." }
+            return "Emails \(r.name) at \(r.address) from your account, after Mail's undo pause." + (item == nil ? "" : " The item goes in the email, marked as untrusted.")
+                + (attachmentsGo ? " The mail's files go as attachments." : "") + " " + AgentMailPromise.line(r.name)
+        case .coding: return destinationLine + "."
         }
     }
 
@@ -398,6 +469,7 @@ public final class HandoverSession: Identifiable {
     public var canSend: Bool {
         guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let model else { return false }
         if case .agent(let id) = target { return model.connection(id) != nil && !overCap }
+        if case .email(let id) = target { return model.emailRecipient(id) != nil && !overCap }
         if model.loadingDestinations, showsWhere { return false }
         return true
     }

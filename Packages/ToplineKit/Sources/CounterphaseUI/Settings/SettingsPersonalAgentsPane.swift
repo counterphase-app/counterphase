@@ -132,10 +132,8 @@ struct PersonalAgentOptions: View {
             }
             if agent.active {
                 kinds(fileKinds: file?.kinds)
-                Toggle(isOn: Binding(get: { agent.unsignedAllowed }, set: { model.setPersonalUnsigned(agent.id, $0) })) {
-                    Text("Accept unsigned updates").font(.system(size: 12.5)).foregroundStyle(p.text)
-                }
-                .toggleStyle(.checkbox)
+                GuidedSwitchRow("Accept unsigned updates", tint: ConsentBox.warm, size: 12.5,
+                                on: Binding(get: { agent.unsignedAllowed }, set: { model.setPersonalUnsigned(agent.id, $0) }))
                 .help("Accept posts without a signature. Only for a folder on this Mac that nothing else syncs into.")
                 ForEach(model.personal.seriesNames[agent.id] ?? [], id: \.self) { s in SeriesTimeRow(model: model, agent: agent.id, series: s) }
             }

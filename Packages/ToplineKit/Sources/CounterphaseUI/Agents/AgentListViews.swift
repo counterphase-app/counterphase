@@ -1,6 +1,8 @@
 // The Agents page's left column (docs/proposals/2026-12-04-agents-polish-fable.md): one row per agent, Add an agent…,
 // History pinned at the foot. Three cues, all still: Needs you (indigo), a new answer (a small indigo dot), health
 // (amber); only WorkingDots move. Short titles, explanations on hover.
+// Two fixed sections since 9 December 2026 (docs/proposals/2026-12-09-agents-pane-redesign-fable.md §2): Personal,
+// then Coding, each in an order that never changes with state; the section label carries a faint count instead.
 
 import SwiftUI
 import CounterphaseCore
@@ -59,7 +61,6 @@ struct AgentListColumn: View {
                     ScrollView { list(rows, selected) }
                 }
             }
-            .onHover { inside in model.page.frozenOrder = inside ? rows.map(\.key) : nil }
             if model.historyDays > 0 {
                 Rectangle().fill(p.line).frame(height: 1)
                 AgentHistoryRow(model: model, selected: model.page.history)
@@ -86,10 +87,16 @@ struct AgentListColumn: View {
                 Text("Connect an agent to see its work here.").font(.system(size: 12.5)).foregroundStyle(p.faint)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.top, 6)
             }
-            ForEach(rows) { r in
-                AgentListRowView(model: model, row: r, selected: r.key == selected)
-                    .contentShape(Rectangle())
-                    .onTapGesture { model.selectAgent(r.key) }
+            ForEach(AgentsModel.sections(rows)) { section in
+                if section.titled {
+                    AgentSectionLabel(section: section)
+                        .padding(.top, section.family == AgentFamily.allCases.first ? 0 : 10)
+                }
+                ForEach(section.rows) { r in
+                    AgentListRowView(model: model, row: r, selected: r.key == selected)
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.selectAgent(r.key) }
+                }
             }
             if model.canAddAgent {
                 Button { model.startAddingAgent() } label: {
@@ -107,6 +114,26 @@ struct AgentListColumn: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 10)
+    }
+}
+
+/// "Personal                     1 needs you": a section's label, with its count faint at the trailing edge.
+struct AgentSectionLabel: View {
+    @Environment(\.apPalette) private var p
+    var section: AgentListSection
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(section.title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(p.faint)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            if let count = section.count {
+                Text(count).font(APType.chip.monospacedDigit()).foregroundStyle(p.faint).lineLimit(1).fixedSize()
+                    .apHelp(section.countHelp)
+            }
+        }
+        .padding(.horizontal, 10).padding(.bottom, 2)
+        .accessibilityElement(children: .combine)
     }
 }
 

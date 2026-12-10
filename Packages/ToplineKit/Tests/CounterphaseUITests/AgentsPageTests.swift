@@ -146,7 +146,7 @@ import CounterphaseStore
         return m
     }
 
-    @Test func aNewAnswerPutsItsAgentFirstWithADotAndItsLine() throws {
+    @Test func aNewAnswerShowsItsDotAndLineWithoutMovingTheRow() throws {
         let m = mixed()
         let rows = m.agentRows
         #expect(Set(rows.map(\.key)).count == rows.count, "every agent appears once")
@@ -155,23 +155,23 @@ import CounterphaseStore
         #expect(hermes.kind == .requests)
         #expect(hermes.line == "What to do")
         #expect(hermes.accessibilityLabel == "Hermes, new answer, What to do")
-        // Needs you first, then the new answer.
-        let firstNonNeeds = try #require(rows.first { $0.state != .needsYou })
-        #expect(firstNonNeeds.key == "hermes")
+        // Two fixed sections (9 December 2026): Personal (Hermes), then Coding in the known agents' own order.
+        #expect(rows.map(\.key) == ["hermes", KnownAgent.codex.key, KnownAgent.t3Code.key])
+        #expect(rows.map(\.family) == [.personal, .coding, .coding])
         m.markSeen(requestID: "fx-answer-1")
         let after = try #require(m.agentRows.first { $0.key == "hermes" })
         #expect(!after.newAnswer && after.asking, "seen: the dot goes; the waiting request still shows its dots")
         #expect(after.line == "What to do")
     }
 
-    @Test func theListDoesNotReorderUnderThePointer() {
+    @Test func theListNeverReordersWhenStateChanges() {
         let m = mixed()
         let before = m.agentRows.map(\.key)
-        m.page.frozenOrder = before
         m.markSeen(requestID: "fx-answer-1")
-        #expect(m.agentRows.map(\.key) == before)
-        m.page.frozenOrder = nil
-        #expect(m.agentRows.map(\.key) != before, "once the pointer leaves, the order follows the rule again")
+        #expect(m.agentRows.map(\.key) == before, "reading an answer moves nothing")
+        m.setPushed([AgentStatus(id: "codex:c2", source: .codex, agent: "Codex", project: "garden-planner", line: "Which branch?",
+                                 state: .needsYou, ts: Self.now)])
+        #expect(m.agentRows.map(\.key) == before, "an agent that needs you keeps its place; the word and the dot say so")
     }
 
     // MARK: Selection and View

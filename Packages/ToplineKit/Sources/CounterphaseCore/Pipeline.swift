@@ -401,6 +401,8 @@ public enum Pipeline {
             Feature("from_self", b(m.signals.fromSelf && rules != .lanes)),
             // Read by the lane rules ("A note to yourself"); no prior, so the importance model gives it no weight.
             Feature("note_self", b(note)),
+            // Read by the lane rules (two-signal local promotion floor); no prior, so the importance model gives it no weight.
+            Feature("strong_promo", b(rules == .lanes && Categoriser.isStrongLocalPromotion(m.categoriserInput, isReply: isReply, security: security))),
         ]
         if category != .other { x.append(Feature("cat_" + category.rawValue, 1)) }
         x = x.filter { $0.value != 0 }

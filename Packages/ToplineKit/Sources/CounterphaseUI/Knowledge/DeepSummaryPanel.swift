@@ -126,8 +126,9 @@ public struct DeepSummaryPanel: View {
     private func working(_ progress: DeepSummaryProgress) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ProgressView(value: max(0.05, progress.fraction)).tint(p.voice)
-            HStack {
+            HStack(spacing: 6) {
                 Text(progress.label).font(.system(size: 12)).foregroundStyle(p.dim)
+                WorkingPhraseLine(leading: "· ")
                 Spacer()
                 if !staticRendering { Button("Stop") { model.cancel() }.buttonStyle(.link).font(.system(size: 12)) }
             }

@@ -171,10 +171,12 @@ struct ReadingStyleButton: View {
     var body: some View {
         Button { open.toggle() } label: {
             Text("Aa").font(.system(size: 13, weight: .semibold, design: store.style.face.design))
+                .lineLimit(1)
                 .foregroundStyle(p.text)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(p.card2))
                 .overlay(Capsule().strokeBorder(p.line))
+                .fixedSize()
         }
         .buttonStyle(.plain)
         .apHelp("Typeface, size, spacing and width (⌘+ and ⌘− change the size)")

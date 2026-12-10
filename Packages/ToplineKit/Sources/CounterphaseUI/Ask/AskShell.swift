@@ -17,6 +17,7 @@ extension ShellModel {
         wireAskActions()        // what an answer offers to do next (Ask/AskActionsShell.swift)
         wireAskLearning()       // Remember…, aliases, preferences, signals and Reply to a person (Ask/AskLearningShell.swift)
         wireAskForward()        // "forward this to Sam" in every Ask (Ask/AskForwardShell.swift)
+        wireOmnibarActions()    // a dump read into one card to confirm (Ask/OmnibarActionShell.swift)
     }
 
     private func wireMailAsk() {
@@ -189,6 +190,30 @@ extension ShellModel {
         }
         ask.services.retrieveMore = { [weak self] question, found in
             guard let self else { return found }
+            // Day/week overview questions need the full multi-week agenda index (even before the Agenda tab is opened)
+            // and must not run stored-mail FTS expansion that would evict calendar events and reminders.
+            if BriefAsk.isDayOverviewQuestion(question) {
+                if self.upcoming.index.loadedDays == 0 {
+                    await self.upcoming.start()
+                    await self.upcoming.settle()
+                    let now = self.brief.now()
+                    let cal = self.brief.calendar
+                    let agenda = self.briefAgendaAskItems(now: now, calendar: cal)
+                    let trackers = self.tracking.cards.isEmpty ? self.brief.content.trackers : self.tracking.cards.map(\.tracker)
+                    return BriefAsk.candidates(
+                        question,
+                        mail: self.mail.ownerItems,
+                        agenda: agenda,
+                        feeds: self.social.items,
+                        agents: self.agents.tiers.flatMap(\.items),
+                        trackers: trackers,
+                        now: now,
+                        calendar: cal,
+                        people: self.askPeople()
+                    )
+                }
+                return found
+            }
             return await self.withStoredMail(question, found, now: self.brief.now(), scope: .brief)
         }
         ask.services.enrich = { [weak self] items in await self?.withMailAddresses(items) ?? items }

@@ -393,7 +393,7 @@ public enum ProfilePreferences {
 
     public static func save(_ context: ReaderContext, to store: CounterphaseStore) throws {
         try store.setSetting(key, json: ReaderContext(about: clean(context.about), names: clean(context.names),
-                                                     interests: clean(context.interests)))
+                                                     interests: clean(context.interests), sites: OwnContent.sites(context.sites)))
     }
 
     /// Trimmed, empty lines dropped, duplicates removed in order.

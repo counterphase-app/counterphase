@@ -93,7 +93,7 @@ public struct ReportProblemSheet: View {
 
     private func toggle(_ title: String, on: Bool, help: String, set: @escaping (Bool) async -> Void) -> some View {
         HStack(spacing: 8) {
-            GuidedSwitch(tint: p.voice, on: Binding(get: { on }, set: { v in Task { await set(v) } }))
+            GuidedSwitch(title, on: Binding(get: { on }, set: { v in Task { await set(v) } }))
             Text(title).font(.system(size: 13)).foregroundStyle(p.text)
         }
         .help(help)

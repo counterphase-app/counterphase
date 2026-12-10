@@ -38,6 +38,11 @@ extension MailViewModel {
             self.ask.submit(question)
         }
         o.awaiting = { [weak self] in self?.ask.awaitingReply ?? false }
+        // A long request or a dump: the inbox, not "Everything" under an empty search.
+        o.onRelease = { [weak self] in
+            guard let self, !self.ask.awaitingReply else { return }
+            self.releaseSearch()
+        }
         o.onClear = { [weak self] in
             guard let self else { return }
             let typing = self.searchFocused         // Esc clears; the keyboard is still in the bar
@@ -75,13 +80,25 @@ extension SocialModel {
         return o
     }
 
-    /// ↩ in the bar. A request, or the answer to the question the last one asked, goes to Ask's own routing; a
-    /// question about the feed goes to the feed chat, as "Ask about your feed" did.
+    /// ↩ in the bar. A request, a brain-dump, a model-first Omnibar action ("archive this", "save this for later"),
+    /// or the answer to the question the last one asked, goes to Ask's own routing; a question about the feed goes to
+    /// the feed chat, as "Ask about your feed" did.
     public func omniAsk(_ question: String) async {
-        if assistant.awaitingReply || Omnibar.isRequest(question) {
+        let modelFirst: Bool = {
+            guard let engine = assistant.catalogEngine, engine.propose != nil else { return false }
+            let mode = engine.routeMode()
+            guard mode != .none, mode != .appleOnDevice else { return false }
+            return OmnibarRoute.lane(question, local: mode == .local, appleOnDevice: false) == .modelFirst
+        }()
+        if assistant.awaitingReply
+            || Omnibar.isRequest(question)
+            || OmnibarActionCatalog.gate(question)
+            || OmnibarActionCatalog.directMailProposal(question) != nil
+            || Omnibar.dump(question) != nil
+            || modelFirst {
             await assistant.ask(question)
             guard assistant.state == .notFound else { return }
-            assistant.clear()       // not a request after all ("reply to" someone with no mail): the chat answers
+            assistant.clear()       // not a request after all ("reply to" someone with no mail, or router said .ask): the chat answers
         }
         await insights.ask(question)
     }

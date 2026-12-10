@@ -4,9 +4,11 @@
 //
 //   custom    an emoji or an image the owner picked in the agent's Settings card (setting `agents.icons`, so it travels
 //             with the exported settings; the image is copied into the app's data folder at 128 px)
+//   brand     a mark drawn in SwiftUI for the personal agents that have no Mac app of their own (9 December 2026):
+//             ChatGPT (and its dots), Hermes and Muse. Vector paths, no image files, nothing fetched (AgentBrandMarks.swift)
 //   app       the icon of the agent's own Mac app, read at run time from the installed app (never a bundled logo):
 //             Claude Code → Claude, else the terminal or host app its sessions run in; Codex → its app, only when it is named Codex; T3 Code →
-//             com.t3tools.t3code; ChatGPT helpers → ChatGPT.app (found by name, never an app named Codex)
+//             com.t3tools.t3code; Antigravity CLI → the Antigravity app when installed, else its terminal; ChatGPT helpers → ChatGPT.app (found by name, never an app named Codex)
 //   monogram  initials on a colour stable for the agent's name (as mail senders), with a small corner badge for how
 //             it reaches you: an envelope for email, a link for the Runs API. Also what an uninstalled app falls back to.
 
@@ -28,7 +30,7 @@ public enum AgentReach: String, Sendable, Hashable {
 
 /// A Mac app whose icon an agent wears. Found at run time; nothing is bundled.
 public enum AgentApp: String, Sendable, Hashable, CaseIterable {
-    case claude, codex, t3Code, chatGPT
+    case claude, codex, t3Code, chatGPT, antigravity
 
     /// Bundle ids to ask Launch Services for, then app names to look for in the Applications folders.
     var searchIDs: [String] {
@@ -37,6 +39,7 @@ public enum AgentApp: String, Sendable, Hashable, CaseIterable {
         case .codex: [AgentHost.codexBundle]
         case .t3Code: [AgentHost.t3CodeBundle]
         case .chatGPT: HandoverTarget.chatGPTSearchIDs
+        case .antigravity: ["com.google.antigravity"]
         }
     }
 
@@ -46,6 +49,7 @@ public enum AgentApp: String, Sendable, Hashable, CaseIterable {
         case .codex: ["Codex"]
         case .t3Code: ["T3 Code", "T3 Code (Beta)"]
         case .chatGPT: HandoverTarget.chatGPTNames
+        case .antigravity: ["Antigravity"]
         }
     }
 
@@ -87,9 +91,12 @@ public struct AgentIconSpec: Sendable, Hashable {
     /// The bundle id of the app its sessions run in (a terminal, T3 Code), tried after `apps` for Claude Code.
     public var host: String?
     public var reach: AgentReach?
+    /// The drawn mark it wears ahead of any app icon (ChatGPT, Hermes, Muse); nil for the rest.
+    public var brand: AgentBrand?
 
-    public init(key: String, name: String, apps: [AgentApp] = [], host: String? = nil, reach: AgentReach? = nil) {
-        self.key = key; self.name = name; self.apps = apps; self.host = host; self.reach = reach
+    public init(key: String, name: String, apps: [AgentApp] = [], host: String? = nil, reach: AgentReach? = nil,
+                brand: AgentBrand? = nil) {
+        self.key = key; self.name = name; self.apps = apps; self.host = host; self.reach = reach; self.brand = brand
     }
 
     /// The apps for a known agent, and for a ChatGPT helper.
@@ -99,13 +106,14 @@ public struct AgentIconSpec: Sendable, Hashable {
         case .claudeCode?: return [.claude]
         case .codex?: return [.codex]
         case .t3Code?: return [.t3Code]
+        case .antigravity?: return [.antigravity]
         case .hermes?, nil: return []
         }
     }
 
     /// A spec from the agent's key and name alone: its app when it is a known agent, else a monogram.
     public static func plain(key: String, name: String, reach: AgentReach? = nil) -> AgentIconSpec {
-        AgentIconSpec(key: key, name: name, apps: apps(known: KnownAgent(key: key)), reach: reach)
+        AgentIconSpec(key: key, name: name, apps: apps(known: KnownAgent(key: key)), reach: reach, brand: AgentBrand.of(key: key))
     }
 }
 
@@ -114,13 +122,15 @@ public enum AgentIconSource: Sendable, Hashable {
     case emoji(String)
     case image(URL)
     case app(URL)
+    case brand(AgentBrand)
     case monogram(initials: String, hue: Int, reach: AgentReach?)
 }
 
 // MARK: - Resolution
 
 public enum AgentIconResolver {
-    /// Custom, then the first installed app (then, for Claude Code, the host its sessions run in), then the monogram.
+    /// Custom, then the first installed app (then, for the CLI agents Claude Code and Antigravity CLI, the host their
+    /// sessions run in), then the monogram.
     /// `image` turns a stored file name into a file that exists; `app` finds an installed app; `host` one by bundle id.
     public static func resolve(_ spec: AgentIconSpec, custom: AgentIconChoice?,
                                image: (String) -> URL?, app: (AgentApp) -> URL?, host: (String) -> URL?) -> AgentIconSource {
@@ -129,8 +139,9 @@ public enum AgentIconResolver {
         case .image(let file)?: if let url = image(file) { return .image(url) }
         default: break
         }
+        if let brand = spec.brand { return .brand(brand) }
         for a in spec.apps { if let url = app(a) { return .app(url) } }
-        if spec.apps.contains(.claude), let id = spec.host, let url = host(id) { return .app(url) }
+        if spec.apps.contains(.claude) || spec.apps.contains(.antigravity), let id = spec.host, let url = host(id) { return .app(url) }
         return monogram(spec)
     }
 
@@ -311,6 +322,8 @@ struct AgentAvatar: View {
                 picture(url).clipShape(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
             case .app(let url):
                 picture(url)
+            case .brand(let brand):
+                AgentBrandMark(brand: brand, size: size)
             case .monogram(let initials, let hue, let reach):
                 Text(initials)
                     .font(.system(size: size * 0.36, weight: .semibold))
@@ -360,7 +373,8 @@ extension AgentsModel {
     func iconSpec(key: String, name: String) -> AgentIconSpec {
         let known = KnownAgent(key: key)
         let assistant = personal?.assistants.assistants.first { AgentConnections.key($0.name) == key }
-        var spec = AgentIconSpec(key: key, name: name, apps: AgentIconSpec.apps(known: known, chatGPT: assistant?.kind == .chatgptDots))
+        var spec = AgentIconSpec(key: key, name: name, apps: AgentIconSpec.apps(known: known, chatGPT: assistant?.kind == .chatgptDots),
+                                 brand: AgentBrand.of(key: key, chatGPT: assistant?.kind == .chatgptDots))
         if known == .claudeCode {
             spec.host = visible.first { ($0.source.agentKey ?? AgentConnections.key($0.agent)) == key && $0.host?.bundleID != nil }?.host?.bundleID
         }
@@ -368,7 +382,7 @@ extension AgentsModel {
         let connection = page.connections.first { $0.key == key }
         if let c = connection, !c.dispatch.isEmpty { spec.reach = .runs }
         else if (dispatch?.connections ?? []).contains(where: { rowKey(dispatch: $0.id) == key }) { spec.reach = .runs }
-        else if exchanges.contains(where: { rowKey(dispatch: $0.agent) == key }) { spec.reach = .runs }
+        else if exchangeIndex.byRow[key] != nil { spec.reach = .runs }
         else if connection?.mail != nil || assistant != nil || connection?.activePersonal.isEmpty == false
                     || (personal?.activeAgents ?? []).contains(where: { AgentConnections.key($0.name) == key }) { spec.reach = .email }
         return spec
@@ -385,7 +399,7 @@ extension AgentsModel {
 extension AgentConnection {
     /// Its face in Settings: the known agent's app, else a monogram badged with how it reaches you.
     var iconSpec: AgentIconSpec {
-        var spec = AgentIconSpec(key: key, name: name, apps: AgentIconSpec.apps(known: known))
+        var spec = AgentIconSpec(key: key, name: name, apps: AgentIconSpec.apps(known: known), brand: AgentBrand.of(key: key))
         if spec.apps.isEmpty { spec.reach = !dispatch.isEmpty ? .runs : (mail != nil || !activePersonal.isEmpty || remote) ? .email : nil }
         return spec
     }
@@ -394,7 +408,8 @@ extension AgentConnection {
 extension MailAssistant {
     /// A ChatGPT helper wears ChatGPT's icon; any other assistant, its monogram with the email badge.
     var iconSpec: AgentIconSpec {
-        AgentIconSpec(key: AgentConnections.key(name), name: name, apps: kind == .chatgptDots ? [.chatGPT] : [], reach: .email)
+        AgentIconSpec(key: AgentConnections.key(name), name: name, apps: kind == .chatgptDots ? [.chatGPT] : [], reach: .email,
+                      brand: AgentBrand.of(key: AgentConnections.key(name), chatGPT: kind == .chatgptDots))
     }
 }
 
@@ -407,7 +422,8 @@ extension AgentSendModel {
         case .coding(let c):
             let known = KnownAgent(c)
             return AgentIconSpec(key: known?.key ?? AgentConnections.key(name), name: known?.title ?? name,
-                                 apps: AgentIconSpec.apps(known: known, chatGPT: c == .chatgpt))
+                                 apps: AgentIconSpec.apps(known: known, chatGPT: c == .chatgpt),
+                                 brand: AgentBrand.of(key: known?.key ?? AgentConnections.key(name), chatGPT: c == .chatgpt))
         case .email: return .plain(key: AgentConnections.key(name), name: name, reach: .email)
         }
     }

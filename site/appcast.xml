@@ -8,6 +8,23 @@
     <description>Updates to Counterphase.</description>
     <language>en</language>
     <item>
+      <title>Version 0.1.2</title>
+      <pubDate>Thu, 10 Dec 2026 16:49:04 +0000</pubDate>
+      <sparkle:version>1403</sparkle:version>
+      <sparkle:shortVersionString>0.1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Live CLI agents, model-first Omnibar, Screenshot to Agenda and smart follow-up tracking.</p>
+<ul>
+<li><strong>Run coding agents inside Counterphase:</strong> launch <strong>Claude Code</strong>, <strong>Codex</strong> and <strong>Antigravity CLI (<code>agy</code>)</strong> directly from the Agents tab through a hardened local runner (<code>CounterphaseRunner.xpc</code>) with per-folder approval (<strong>Look only</strong> or <strong>Can edit</strong>), live streaming output, Distilled Conversation Timeline, image and PDF attachments, agent-type filters, and one-click <strong>Continue in Terminal</strong>.</li>
+<li><strong>Model-first Omnibar (⌘K) &amp; bounded clarify:</strong> the bar expands cleanly up to 5 lines and understands natural shorthand across Mail, Feeds and Agenda (<em>&quot;arc the last 3 newsletters&quot;</em>, <em>&quot;archive this&quot;</em>, <em>&quot;call Argos tomorrow at 9am&quot;</em>) with 1-tap confirmation and Undo, clickable clarifying chips for ambiguous requests, and non-blanking filtering while you type.</li>
+<li><strong>Screenshot to Agenda &amp; local-only calendar:</strong> paste (⌘V) or drop any screenshot onto Agenda to extract events and reminders (with Teams/Zoom/Meet links, time zones and duplicate detection) into Apple Calendar or a private Counterphase-only local calendar, plus configurable default event alerts and quick reminder time presets.</li>
+<li><strong>Track (W) — smart mail follow-ups:</strong> mark any email <strong>Waiting on a reply</strong> (archives with Undo, ignores auto-replies in 5 languages, and resurfaces automatically when a real human replies) or <strong>Something to do</strong> (linked Apple Reminder or Todoist task).</li>
+<li><strong>Feeds, Podcasts &amp; Readwise Reader:</strong> two-way <strong>Readwise Reader</strong> sync, 3-step <strong>Import podcasts…</strong> (Apple Podcasts, Overcast, Pocket Casts, Castro, Spotify), floating 16:9 <strong>YouTube mini-player</strong> &amp; audio-only mode, Mastodon &amp; Bluesky threads with review-first replies, inline <strong>Calm · Balanced · Show more</strong> pills, organisation modes (<em>Important &amp; recent</em>, <em>By topic</em>, <em>By author/sender</em>), and opt-in X profile pictures.</li>
+<li><strong>Brief, Settings &amp; side panel:</strong> inline macOS <strong>Quick Look</strong> attachment pills right on Brief mail cards, dedicated <strong>Favourites</strong> Settings pane (11 panes) with 114-entry deep Settings search, <strong>Markets</strong> company-name search, and <strong>Bonsai</strong> night sky, live weather and opt-in Companion mode.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/counterphase-app/counterphase/releases/download/v0.1.2/Counterphase-0.1.2-1403.zip" length="34854480" type="application/octet-stream" sparkle:edSignature="RAyUbxjy/Z3gx+UfZnbDkPZYtVwXALLqVKby4wgOOnhMdChWpDz1bHYmkm3Chy8ANV4WUrzontj+VGZKmCCTDw=="/>
+    </item>
+    <item>
       <title>Version 0.1.1</title>
       <pubDate>Tue, 08 Dec 2026 21:16:36 +0000</pubDate>
       <sparkle:version>1267</sparkle:version>
@@ -23,7 +40,7 @@
 <li><strong>Agenda &amp; Travel:</strong> unified single Find / Ask / Add bar with a compact <code>+</code> button, a custom mini calendar popover on <code>Today</code> with <code>+1 mo</code>, <code>+3 mo</code> and <code>+6 mo</code> quick jumps, subtle visual hierarchy so one-time events and key reminders stand out from daily habits while preserving chronological order, native Apple Maps location autocomplete in Quick Add and Settings, and POI search fallback for travel times to named venues.</li>
 <li><strong>Buy reminders &amp; Signed-in sites:</strong> purchase reminders (e.g. <em>Buy contact lenses</em>) surface a quiet one-click shop pill matched locally from past orders first, and the in-app web reader now supports opt-in <strong>Keep signed in</strong> per site using isolated persistent cookies (with one-click sign-out and cookie clearing).</li>
 </ul>]]></description>
-      <enclosure url="https://counterphase.app/downloads/Counterphase-0.1.1-1267.zip" length="32829979" type="application/octet-stream" sparkle:edSignature="08GLtxzMBLriFWRAaoLusuuswr3bcgjtbg4cwFbAxGzD8Nc/nhKqcseoe36tYU0qhPGIbhiN5TRJ7y9gO/qTCw=="/>
+      <enclosure url="https://github.com/counterphase-app/counterphase/releases/download/v0.1.1/Counterphase-0.1.1-1267.zip" length="32829979" type="application/octet-stream" sparkle:edSignature="08GLtxzMBLriFWRAaoLusuuswr3bcgjtbg4cwFbAxGzD8Nc/nhKqcseoe36tYU0qhPGIbhiN5TRJ7y9gO/qTCw=="/>
     </item>
     <item>
       <title>Version 0.1.0</title>

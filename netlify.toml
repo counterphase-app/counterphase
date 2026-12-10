@@ -4,7 +4,5 @@
 [build]
   publish = "site"
 
-# QUIET LAUNCH (0.1.0, December 2026): the site is open and /download points at the newest DMG (site/_redirects),
-# but search engines are still asked to stay away (X-Robots-Tag in site/_headers, "Disallow: /" in site/robots.txt).
-# At the real launch, remove the two crawl blocks. /appcast.xml and /downloads/* must always stay reachable, so
-# installed copies can update.
+# PUBLIC BETA (0.1.2, December 2026): the site is open and /download points at the newest DMG (site/_redirects).
+# /appcast.xml and /downloads/* must always stay reachable so installed copies can update.

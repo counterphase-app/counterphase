@@ -42,10 +42,15 @@ public enum TagMapping {
             var sells = c?.top("commercial").map { $0 == "yes" } ?? s?.commercial ?? false
             // "Is this selling something?" (6 December 2026): the summary model read the whole mail, the classifier a
             // short window, and the classifier's `shop` is what stamped writers' newsletters "shopping" (a sponsor block
-            // reads like an advert). When a real summary says neither shop nor commercial, its verdict stands.
-            if let s, !s.fallback, s.senderType != "shop", !s.commercial {
-                if picked == "shop" { picked = s.senderType }
-                sells = false
+            // reads like an advert). Symmetrically, when a real summary reads the whole email as a standalone commercial
+            // pitch (`commercial: true`), it beats a short-window classifier's `"no"`.
+            if let s, !s.fallback {
+                if s.commercial {
+                    sells = true
+                } else if s.senderType != "shop" {
+                    if picked == "shop" { picked = s.senderType }
+                    sells = false
+                }
             }
             sender = picked
             needs = c?.top("needs") ?? s?.needs ?? "none"

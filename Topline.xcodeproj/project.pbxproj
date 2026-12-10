@@ -15,6 +15,8 @@
 		A20000000000000000000012 /* THIRD_PARTY_NOTICES in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* THIRD_PARTY_NOTICES */; };
 		A30000000000000000000003 /* CounterphaseAgentKit in Frameworks */ = {isa = PBXBuildFile; productRef = A30000000000000000000004 /* CounterphaseAgentKit */; };
 		A30000000000000000000005 /* counterphase-agent in Embed Helper */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* counterphase-agent */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		A60000000000000000000003 /* CounterphaseRunnerKit in Frameworks */ = {isa = PBXBuildFile; productRef = A60000000000000000000004 /* CounterphaseRunnerKit */; };
+		A60000000000000000000005 /* CounterphaseRunner.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = A60000000000000000000001 /* CounterphaseRunner.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -24,6 +26,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A30000000000000000000009;
 			remoteInfo = "counterphase-agent";
+		};
+		A60000000000000000000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000070 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A60000000000000000000009;
+			remoteInfo = CounterphaseRunner;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -39,6 +48,17 @@
 			name = "Embed Helper";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A60000000000000000000006 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				A60000000000000000000005 /* CounterphaseRunner.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -47,12 +67,15 @@
 		A20000000000000000000017 /* Counterphase.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Counterphase.xcconfig; sourceTree = "<group>"; };
 		A20000000000000000000020 /* Counterphase.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Counterphase.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A30000000000000000000001 /* counterphase-agent */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "counterphase-agent"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A60000000000000000000001 /* CounterphaseRunner.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = CounterphaseRunner.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		A60000000000000000000015 /* CounterphaseRunner-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "CounterphaseRunner-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A50000000000000000000004 /* CounterphaseMobile */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseMobile; sourceTree = "<group>"; };
 		A20000000000000000000030 /* CounterphaseApp */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseApp; sourceTree = "<group>"; };
 		A30000000000000000000002 /* CounterphaseAgent */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseAgent; sourceTree = "<group>"; };
+		A60000000000000000000002 /* CounterphaseRunner */ = {isa = PBXFileSystemSynchronizedRootGroup; path = CounterphaseRunner; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -83,6 +106,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A60000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A60000000000000000000003 /* CounterphaseRunnerKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -92,6 +123,7 @@
 				A20000000000000000000030 /* CounterphaseApp */,
 				A30000000000000000000002 /* CounterphaseAgent */,
 				A50000000000000000000004 /* CounterphaseMobile */,
+				A60000000000000000000002 /* CounterphaseRunner */,
 				A20000000000000000000013 /* THIRD_PARTY_NOTICES */,
 				A10000000000000000000052 /* Config */,
 				A10000000000000000000051 /* Products */,
@@ -102,6 +134,7 @@
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000017 /* Counterphase.xcconfig */,
+				A60000000000000000000015 /* CounterphaseRunner-Info.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -112,6 +145,7 @@
 				A20000000000000000000020 /* Counterphase.app */,
 				A30000000000000000000001 /* counterphase-agent */,
 				A50000000000000000000003 /* CounterphaseMobile.app */,
+				A60000000000000000000001 /* CounterphaseRunner.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -127,11 +161,13 @@
 				A20000000000000000000040 /* Frameworks */,
 				A20000000000000000000062 /* Resources */,
 				A30000000000000000000006 /* Embed Helper */,
+				A60000000000000000000006 /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A30000000000000000000011 /* PBXTargetDependency */,
+				A60000000000000000000011 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A20000000000000000000030 /* CounterphaseApp */,
@@ -166,6 +202,28 @@
 			productName = "counterphase-agent";
 			productReference = A30000000000000000000001 /* counterphase-agent */;
 			productType = "com.apple.product-type.tool";
+		};
+		A60000000000000000000009 /* CounterphaseRunner */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A60000000000000000000012 /* Build configuration list for PBXNativeTarget "CounterphaseRunner" */;
+			buildPhases = (
+				A60000000000000000000008 /* Sources */,
+				A60000000000000000000007 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A60000000000000000000002 /* CounterphaseRunner */,
+			);
+			name = CounterphaseRunner;
+			packageProductDependencies = (
+				A60000000000000000000004 /* CounterphaseRunnerKit */,
+			);
+			productName = CounterphaseRunner;
+			productReference = A60000000000000000000001 /* CounterphaseRunner.xpc */;
+			productType = "com.apple.product-type.xpc-service";
 		};
 		A50000000000000000000008 /* CounterphaseMobile */ = {
 			isa = PBXNativeTarget;
@@ -224,6 +282,7 @@
 				A20000000000000000000060 /* Counterphase */,
 				A30000000000000000000009 /* counterphase-agent */,
 				A50000000000000000000008 /* CounterphaseMobile */,
+				A60000000000000000000009 /* CounterphaseRunner */,
 			);
 		};
 /* End PBXProject section */
@@ -261,6 +320,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A60000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A50000000000000000000006 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -275,6 +341,11 @@
 			isa = PBXTargetDependency;
 			target = A30000000000000000000009 /* counterphase-agent */;
 			targetProxy = A30000000000000000000010 /* PBXContainerItemProxy */;
+		};
+		A60000000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A60000000000000000000009 /* CounterphaseRunner */;
+			targetProxy = A60000000000000000000010 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -342,7 +413,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase;
 				PRODUCT_NAME = Counterphase;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -374,7 +445,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase;
 				PRODUCT_NAME = Counterphase;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -417,6 +488,55 @@
 			};
 			name = Release;
 		};
+		A60000000000000000000013 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/CounterphaseRunner-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = CounterphaseRunner;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.runner;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A60000000000000000000014 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J5JYPLBT6Z;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/CounterphaseRunner-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = CounterphaseRunner;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 0.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.runner;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				ARCHS = arm64;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				STRIP_INSTALLED_PRODUCT = YES;
+				STRIP_STYLE = all;
+			};
+			name = Release;
+		};
 		A5000000000000000000000A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -438,7 +558,7 @@
 					"@executable_path/Frameworks",
 				);
 				LM_SKIP_METADATA_EXTRACTION = YES;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.mobile;
 				PRODUCT_NAME = CounterphaseMobile;
 				SDKROOT = iphoneos;
@@ -471,7 +591,7 @@
 					"@executable_path/Frameworks",
 				);
 				LM_SKIP_METADATA_EXTRACTION = YES;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.mpuricelli.counterphase.mobile;
 				PRODUCT_NAME = CounterphaseMobile;
 				SDKROOT = iphoneos;
@@ -522,6 +642,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A60000000000000000000012 /* Build configuration list for PBXNativeTarget "CounterphaseRunner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A60000000000000000000013 /* Debug */,
+				A60000000000000000000014 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -554,6 +683,10 @@
 		A30000000000000000000004 /* CounterphaseAgentKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CounterphaseAgentKit;
+		};
+		A60000000000000000000004 /* CounterphaseRunnerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CounterphaseRunnerKit;
 		};
 		A40000000000000000000002 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;

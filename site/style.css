@@ -317,6 +317,9 @@ h2 { color: var(--ink); font-size: clamp(1.875rem, 3.5vw, 2.75rem); font-weight:
 .built-marks { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 .built-marks svg { display: block; opacity: 0.85; transition: opacity .15s ease; }
 .built-marks svg:hover { opacity: 1; }
+.agent-logos { display: flex; flex-wrap: wrap; gap: .38rem; margin-top: .85rem; }
+.agent-logos span { display: inline-flex; align-items: center; gap: .32rem; padding: .2rem .48rem; border: 1px solid var(--line-2); border-radius: 999px; background: #0c0c10; color: var(--text); font: .6875rem/1.3 var(--mono); opacity: .88; }
+.agent-logos svg { display: block; flex: none; opacity: .9; }
 
 /* The Homebrew line under the hero's button: one line, selectable in one click. */
 .hero-cmd { display: block; max-width: min(100%, 34rem); margin-top: 1.1rem; padding: .55rem .85rem; border: 1px solid var(--line-2); border-radius: .6rem; background: #0c0c10; color: #d6d6dd; font: .78125rem/1.6 var(--mono); text-align: center; white-space: normal; overflow-wrap: anywhere; user-select: all }

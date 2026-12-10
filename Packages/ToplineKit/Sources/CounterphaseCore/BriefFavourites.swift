@@ -64,14 +64,16 @@ public struct FavouriteBriefCandidate: Sendable, Hashable, Identifiable {
     /// The reader allows AI to use it. False for Grok's text while "Allow AI summaries" is off for X via Grok: the
     /// row shows its stored digest and it never reaches the model.
     public var modelAllowed: Bool
+    /// Filenames of any attachments on a mail item; empty for feed items or mail with no attachments.
+    public var files: [String]
 
     public init(ref: Ref, source: FavouriteBriefSource, author: String, publication: String = "", address: String = "",
                 handle: String = "", favouriteName: String = "", title: String, date: Date, text: String = "", gist: String = "",
-                needs: Needs = .none, modelAllowed: Bool = true) {
+                needs: Needs = .none, modelAllowed: Bool = true, files: [String] = []) {
         self.ref = ref; self.source = source; self.author = author; self.publication = publication
         self.address = address.lowercased(); self.handle = handle; self.favouriteName = favouriteName
         self.title = title; self.date = date; self.text = text; self.gist = gist; self.needs = needs
-        self.modelAllowed = modelAllowed
+        self.modelAllowed = modelAllowed; self.files = files
     }
 
     /// "m:12", "f:40": stable across launches, what the cache and the urgent-group check use.

@@ -139,6 +139,7 @@ extension SettingsServices {
         s.push = runtime.shell.agents.push
         s.agentEmail = runtime.shell.agents.email
         s.taskApps = runtime.shell.tasks
+        s.readwise = runtime.shell.readwise
         s.taught = runtime.shell.taught
         s.noticed = runtime.taughtNoticing()
         s.learning = runtime.learningCounts()
@@ -151,19 +152,39 @@ extension SettingsServices {
         s.mailMaintenance = runtime.mailMaintenance
         s.reportProblem = { [weak runtime] in runtime?.makeReportProblem() }
         s.signInOutlook = { account in
-            guard let client = KeychainMailCredentials.oauth(account) else { throw MailWriteError.unknownAccount }
-            // On the Settings window, where the sign-in started; never the main window (3 December 2026).
-            try await client.signIn(using: OAuthBrowser.authorizer(presentationAnchor: {
-                WindowAnchor.current(preferSettings: true) ?? NSWindow()
-            }))
-            guard let login = try await KeychainMailCredentials().login(for: account) else { throw MailWriteError.missingPassword }
-            return await MailConnectionTester().test(account, login: login)
+            try await OutlookSignInLive.signIn(account, preferSettings: true)
         }
         s.mastodonWebAuth = SocialSignInLive.webAuth
         s.storage = .live
         s.updates = runtime.updates
         s.updatesOffReason = runtime.updatesOffReason
         return s
+    }
+}
+
+/// Shared Microsoft OAuth sign-in flow for Settings and Onboarding.
+/// Passes `login_hint` + `select_account` so Microsoft never silently reuses a different cached account,
+/// and retries the post-auth IMAP check briefly to ride out Exchange Online's brand-new-token propagation delay.
+@MainActor
+enum OutlookSignInLive {
+    static func signIn(_ account: MailAccount, preferSettings: Bool) async throws -> ConnectionTestResult {
+        guard let client = KeychainMailCredentials.oauth(account) else { throw MailWriteError.unknownAccount }
+        let params: [String: String] = account.username.isEmpty
+            ? ["prompt": "select_account"]
+            : ["login_hint": account.username, "prompt": "select_account"]
+        try await client.signIn(using: OAuthBrowser.authorizer(presentationAnchor: {
+            WindowAnchor.current(preferSettings: preferSettings) ?? NSWindow()
+        }), scopes: client.configuration.scopes, parameters: params)
+        guard let login = try await KeychainMailCredentials().login(for: account) else { throw MailWriteError.missingPassword }
+        let tester = MailConnectionTester()
+        var result = await tester.test(account, login: login)
+        // Try again only for what may pass by itself (the new token propagating, a dropped connection); a refusal that
+        // will not change, or a cancelled sign-in, ends here. Cancelling while waiting throws CancellationError.
+        for delay in [Duration.milliseconds(1500), .milliseconds(2500)] where !result.ok && result.transient {
+            try await Task.sleep(for: delay)
+            result = await tester.test(account, login: login)
+        }
+        return result
     }
 }
 

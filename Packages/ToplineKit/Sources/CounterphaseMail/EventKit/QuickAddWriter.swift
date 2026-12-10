@@ -2,6 +2,7 @@
 // (EventKitStores.swift) and the same list rules as R2-A's reminder writer (`EventKitReminderWriter.target`). Undo
 // removes only the item quick add has just created, by the identifier Add returned; nothing else is ever deleted.
 
+import CounterphaseCore
 import EventKit
 import Foundation
 
@@ -22,9 +23,12 @@ public struct NewEvent: Sendable, Hashable {
     public var notes: String
     /// Nil: Calendar's default calendar for new events.
     public var calendarID: String?
-    public init(title: String, start: Date, end: Date, allDay: Bool, location: String = "", notes: String = "", calendarID: String? = nil) {
+    /// Alert choice: Calendar's default, explicit none, or minutes before start.
+    public var alert: EventAlertSetting
+    public init(title: String, start: Date, end: Date, allDay: Bool, location: String = "", notes: String = "",
+                calendarID: String? = nil, alert: EventAlertSetting = .calendarDefault) {
         self.title = title; self.start = start; self.end = end; self.allDay = allDay; self.location = location; self.notes = notes
-        self.calendarID = calendarID
+        self.calendarID = calendarID; self.alert = alert
     }
 }
 
@@ -93,6 +97,21 @@ public actor EventKitQuickAddWriter: QuickAddWriting {
 
     public func reminderLists() async throws -> [ReminderListChoice] { try await reminders.lists() }
 
+    /// Applies `alert` to an unsaved `EKEvent`:
+    /// - `.calendarDefault` leaves `event.alarms` untouched so Apple Calendar applies its default;
+    /// - `.none` clears `event.alarms` (explicitly silent);
+    /// - `.minutes(m)` sets a single relative alarm `m` minutes before start.
+    public static func applyAlert(_ alert: EventAlertSetting, to event: EKEvent) {
+        switch alert {
+        case .calendarDefault:
+            break
+        case .none:
+            event.alarms = []
+        case .minutes(let m):
+            event.alarms = [EKAlarm(relativeOffset: TimeInterval(-max(0, m) * 60))]
+        }
+    }
+
     public func addEvent(_ new: NewEvent) async throws -> String {
         try await eventAccess()
         let target: EKCalendar
@@ -113,6 +132,7 @@ public actor EventKitQuickAddWriter: QuickAddWriting {
         e.isAllDay = new.allDay
         e.location = new.location.isEmpty ? nil : new.location
         e.notes = new.notes.isEmpty ? nil : new.notes
+        Self.applyAlert(new.alert, to: e)
         do {
             try store.save(e, span: .thisEvent, commit: true)
         } catch {

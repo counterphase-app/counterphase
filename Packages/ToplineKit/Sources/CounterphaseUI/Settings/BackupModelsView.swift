@@ -51,7 +51,7 @@ struct BackupModelsView: View {
     var body: some View {
         let layout = BackupModelsLayout(draft: draft, primaryHosted: primaryHosted, appleAvailable: appleAvailable,
                                         builtIn: builtIn, status: status)
-        GuidedHeading("Backups", tint: tint).padding(.top, 6)
+        GuidedHeading("Backups", tint: tint).settingAnchor("models.backups").padding(.top, 6)
         if !layout.primaryHosted {
             GuidedNote(BackupModelsLayout.localPrimaryNote)
         } else {

@@ -18,6 +18,16 @@ extension CounterphaseRuntime {
             try? FeedStore(store.db).mute(kind, value, now: now())
             self?.track { await self?.shell.social.refresh() }
         }
+        social.unsubscribeFeed = { [weak self] feedID in
+            guard let self else { return nil }
+            let feeds = FeedStore(self.store.db)
+            if let f = try? feeds.feeds().first(where: { $0.id == feedID }), f.origin == .file {
+                return "That feed is listed in counterphase.toml. Remove it there, or set enabled = false."
+            }
+            try? feeds.remove(feedID)
+            self.track { await self.shell.social.refresh() }
+            return nil
+        }
         _ = try? FeedStore(store.db).syncFile(config.values.feeds, now: now())
         configureFeeds()      // Feeds like Mail: stars, archive, gists on screen (RuntimeFeeds.swift)
     }

@@ -9,6 +9,7 @@
   <meta property="og:title" content="Privacy · Counterphase">
   <meta property="og:description" content="What Counterphase keeps on your Mac, what leaves it and how it treats untrusted text.">
   <meta property="og:url" content="https://counterphase.app/privacy.html">
+  <link rel="canonical" href="https://counterphase.app/privacy.html">
   <meta property="og:image" content="https://counterphase.app/img/brief.webp">
   <meta property="og:image:alt" content="Counterphase’s Brief with sample items">
   <meta name="color-scheme" content="dark">
@@ -21,7 +22,7 @@
 
 <header class="top">
   <div class="wrap top-in">
-    <a class="brand" href="index.html"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase <span class="beta-pill">Beta</span></a>
+    <a class="brand" href="/"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase <span class="beta-pill">Beta</span></a>
     <nav aria-label="Main">
       <a href="changelog.html">Changelog</a>
       <a class="nav-dl" href="/download">Download</a>
@@ -52,8 +53,9 @@
 <p>Counterphase moves recognised agent messages out of your inbox into a Counterphase folder on each account (a label on Gmail). You can read the conversation under the agent. Turn on “Delete agent emails after 30 days” to move older agent messages from that folder to the Trash.</p>
 <p>If you share a mail account with an agent, Counterphase tells the agent’s mail from yours on your Mac, from message headers and folders only. The agent’s mail is listed under the agent and kept out of AI prompts: Ask, background summaries and hosted sorting.</p>
 <p>Each agent has a mode that you set in Settings → Agents: <strong>Read-only</strong>, <strong>Propose only</strong> (the default) or <strong>Full</strong>. The mode travels with every hand-over as an instruction to the agent. For Claude Code and Codex it is also passed as their own permission settings. For other agents it is a request and not something Counterphase can enforce.</p>
+<p>When you run a local coding agent (Claude Code, Codex or Antigravity) from the Agents tab, a bundled helper (<code>CounterphaseRunner.xpc</code>) runs the CLI on your Mac only inside project folders you approve via a macOS system dialog (<strong>Look only</strong> or <strong>Can edit</strong>). Counterphase never runs a shell or bypasses the CLI’s own permission checks.</p>
 <h2 id="other-network-requests">Other network requests</h2>
-<p>If you connect Todoist with your own token, Counterphase reads your tasks due today or overdue, and the to-dos you send it go to Todoist.</p>
+<p>If you connect Todoist or Readwise with your own token, Counterphase talks directly to that service to read your tasks, highlights or Reader articles. Podcast search queries Apple’s public podcast directory and, when you paste a Spotify show link, Spotify’s public oEmbed endpoint to resolve the title. Profile pictures for X accounts you follow may be fetched from <code>unavatar.io</code>. When you drop or paste an image into Agenda to extract an event, the image is sent only to your chosen vision-capable model (local or cloud with your consent).</p>
 <p>If you enable X via Grok, xAI receives your research topics, named X accounts, favourite people’s handles and a date range. Searching X from Ask also sends your question. xAI searches X and the web and bills your key. Counterphase excludes mail, calendar and feed content from these requests and asks xAI not to store the answer.</p>
 <p>Grok describes posts, pictures and any quoted or parent posts in its own words. Counterphase stores those descriptions on your Mac. Hover over a description or check the foot of the reader to see its origin. Only posts cited by xAI are kept. A quoted or parent post can still appear as a link, marked as uncited where applicable.</p>
 <p>By default, From your favourites displays Grok’s own summary. Counterphase asks your permission before passing Grok’s text to your summary model for further summaries, including in the Brief, or including it in a hand-over.</p>
@@ -75,7 +77,7 @@
 <p>Settings → Privacy &amp; storage groups every connection into <strong>Leaves this Mac</strong>, <strong>Your own accounts and feeds</strong> and <strong>Stays on this Mac</strong> so you can see what is local at a glance. From the same pane you can export your settings and what you have taught, and review every change Counterphase made to your mailbox. You can remove a mail account in Settings → Accounts and revoke its sign-in or app password with your provider.</p>
 <p><strong>Delete all data…</strong> removes Counterphase’s database and compacts it, its passwords, sign-ins and keys in the Keychain, downloaded models, picture caches, temporary files, the agent inbox and its preferences. Your mailboxes, calendars and reminders are not changed. The files Counterphase saved for you in your Documents folder, such as notes, highlights and hand-over copies, are yours and stay where they are until you delete them.</p>
 <p>If you have a privacy question, write to <a href="mailto:hello@counterphase.app">hello@counterphase.app</a>.</p>
-<p>Last updated 8 December 2026.</p>
+<p>Last updated 10 December 2026.</p>
 
 </article>
 </main>
@@ -83,7 +85,7 @@
 <footer class="foot">
   <div class="wrap foot-in">
     <div class="foot-main">
-      <a class="brand" href="index.html"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase</a>
+      <a class="brand" href="/"><img src="img/icon.svg" width="28" height="28" alt="">Counterphase</a>
       <p>Counterphase is free and open source under the MIT licence, with no adverts or analytics. Third-party licences are in Counterphase → Acknowledgements.</p>
       <a class="btn small" href="/download">Download for Mac</a>
     </div>

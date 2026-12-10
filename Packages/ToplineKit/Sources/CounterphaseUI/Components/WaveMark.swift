@@ -46,3 +46,23 @@ public struct WaveMark: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Small crisp `BETA` pill shown next to the Counterphase wordmark.
+public struct BetaBadge: View {
+    @Environment(\.apPalette) private var p
+    public init() {}
+
+    public var body: some View {
+        Text("BETA")
+            .font(.system(size: 8.5, weight: .bold))
+            .tracking(0.6)
+            .foregroundStyle(p.voice)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(p.voice.opacity(p.isDark ? 0.18 : 0.11)))
+            .overlay(Capsule().strokeBorder(p.voice.opacity(p.isDark ? 0.38 : 0.28), lineWidth: 0.75))
+            .lineLimit(1)
+            .fixedSize()
+            .help("Counterphase Beta")
+    }
+}

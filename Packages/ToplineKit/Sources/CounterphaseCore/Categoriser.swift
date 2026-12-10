@@ -51,6 +51,65 @@ public enum Categoriser {
     public static let roleLocal = PyRegex(#"^(info|news|newsletter|hello|hi|team|support|service|contact|marketing|sales|billing|orders?|"#
         + #"shop|store|account|accounts|admin|updates?|digest|mail|email|members?|community|press|events?|"#
         + #"offers?|deals|promo|rewards|customer|kundenservice|kontakt|bonjour|hola|ciao|bestellung)\b"#, ignoreCase: true)
+    /// Unambiguous commercial/promotional sender local-parts (excludes editorial `news@`/`newsletter@` and transactional `billing@`/`orders@`).
+    public static let commercialLocal = PyRegex(
+        #"^(promo|promos|promotion|promotions|offer|offers|deal|deals|marketing|sales|shop|store|boutique|"#
+        + #"offre|offres|pub|publicite|werbung|angebot|angebote|oferta|ofertas|commercial|ads?)(?:\b|_)"#, ignoreCase: true)
+    private static let relayTwoPartTLDs: Set<String> = [
+        "co.uk", "org.uk", "ac.uk", "com.au", "co.nz", "co.jp", "com.br", "co.za"
+    ]
+    private static let relayTLDs: Set<String> = [
+        "com", "net", "org", "uk", "fr", "de", "es", "it", "nl", "ch", "be", "at", "ca", "au", "us", "eu", "io", "co",
+        "shop", "store", "app", "news", "media", "info"
+    ]
+
+    /// Decodes an Apple Hide My Email / Private Relay sender address of the form
+    /// `<orig_local>_at_<domain_with_underscores>_<token1>_<token2>@privaterelay.appleid.com` (or `@icloud.com`)
+    /// back to `<orig_local>@<domain>`. Returns nil for ordinary addresses.
+    public static func unwrapHideMyEmail(_ addr: String?) -> String? {
+        guard let addr, let at = addr.lastIndex(of: "@") else { return nil }
+        let local = addr[..<at]
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "<\"'")))
+            .lowercased()
+        let host = addr[addr.index(after: at)...]
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ">\"'")))
+            .lowercased()
+        guard host == "privaterelay.appleid.com" || host == "icloud.com" else { return nil }
+        guard let marker = local.range(of: "_at_") else { return nil }
+        let origLocal = String(local[..<marker.lowerBound])
+        guard !origLocal.isEmpty else { return nil }
+        let parts = local[marker.upperBound...].split(separator: "_").map(String.init)
+        // Two trailing random relay tokens after the domain prevent false matches on ordinary `_at_` locals.
+        guard parts.count >= 4 else { return nil }
+        if parts.count >= 5 {
+            for i in stride(from: parts.count - 4, through: 1, by: -1) {
+                let pair = parts[i] + "." + parts[i + 1]
+                if relayTwoPartTLDs.contains(pair) {
+                    return origLocal + "@" + parts[0...(i + 1)].joined(separator: ".")
+                }
+            }
+        }
+        for i in stride(from: parts.count - 3, through: 1, by: -1) {
+            if relayTLDs.contains(parts[i]) {
+                return origLocal + "@" + parts[0...i].joined(separator: ".")
+            }
+        }
+        return nil
+    }
+
+    /// The unwrapped sender address when Hide My Email / Private Relay is used, otherwise the normalised address.
+    public static func effectiveAddress(_ addr: String?) -> String {
+        unwrapHideMyEmail(addr) ?? (addr ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// True when the sender's real local-part (unwrapping Apple Hide My Email) is a dedicated promotional address
+    /// such as `promo@`, `offers@`, `deals@`, `marketing@`, `sales@`, `shop@`, or `boutique@`.
+    public static func isCommercialAddress(_ addr: String?) -> Bool {
+        let effective = effectiveAddress(addr)
+        guard let at = effective.firstIndex(of: "@"), at > effective.startIndex else { return false }
+        let local = String(effective[..<at])
+        return commercialLocal.matches(local)
+    }
     public static let freemail: Set<String> = ["gmail.com", "googlemail.com", "icloud.com", "me.com", "mac.com", "outlook.com", "hotmail.com",
         "live.com", "yahoo.com", "yahoo.fr", "yahoo.es", "yahoo.co.uk", "proton.me", "protonmail.com", "gmx.ch", "gmx.de", "gmx.net",
         "bluewin.ch", "hotmail.fr", "hotmail.es", "msn.com", "aol.com", "pm.me", "fastmail.com", "hispeed.ch", "sunrise.ch", "web.de",

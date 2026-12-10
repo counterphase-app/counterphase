@@ -449,6 +449,7 @@ public enum AgendaAsk {
         case .event, .allDay: source = it.event?.calendar.isEmpty == false ? it.event!.calendar : "Calendar"
         case .reminder: source = it.reminder?.list.isEmpty == false ? it.reminder!.list : "Reminders"
         case .parcel: source = it.parcel?.carrier.isEmpty == false ? it.parcel!.carrier : "Parcel"
+        case .followUp: source = "Mail"
         }
         let reminderDue = it.reminder?.due.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         let parcelETA = it.parcel.flatMap { UpcomingBuckets.parcelETA($0, calendar: calendar) }
@@ -457,7 +458,7 @@ public enum AgendaAsk {
         var parts: [String] = []
         if it.overdue { parts.append("overdue") }
         if let startDate {
-            let line = dateLine(start: startDate, end: endDate, allDay: it.kind == .allDay || it.kind == .parcel || (it.kind == .reminder && isMidnight(startDate, calendar: calendar)), calendar: calendar)
+            let line = dateLine(start: startDate, end: endDate, allDay: it.kind == .allDay || it.kind == .parcel || it.kind == .followUp || (it.kind == .reminder && isMidnight(startDate, calendar: calendar)), calendar: calendar)
             if !line.isEmpty { parts.append(line) }
         }
         if clash { parts.append("clashes with another event") }
@@ -550,9 +551,10 @@ public enum BriefAsk {
 
     /// Feed items Ask may read, each with its real author (7 December 2026): an X via Grok card names the person whose
     /// posts it holds and their @handle, and its text goes labelled ("Posts by Alex Example (@alexex) on X…") as in
-    /// Ask about this item. Items the reader keeps from AI (`aiBlocked`) never go.
+    /// Ask about this item. Items the reader keeps from AI (`aiBlocked`) never go, nor items with automatic summaries
+    /// switched off (9 December 2026): only Ask about this item, asked on the item itself, reads those.
     public static func feedsItems(_ feeds: [SocialItem], now: Date, calendar: Calendar = .current) -> [AskItem] {
-        feeds.filter { now.timeIntervalSince($0.published) <= feedsWindow && !$0.commercial && $0.aiBlocked == nil }.map {
+        feeds.filter { now.timeIntervalSince($0.published) <= feedsWindow && !$0.commercial && $0.automaticAIAllowed }.map {
             feedItem($0, calendar: calendar)
         }
     }
@@ -647,17 +649,44 @@ public enum BriefAsk {
         let trackerPool = trackerItems(trackers)
         let all = mailPool + agenda + feedPool + agentPool + trackerPool
         let found = AskRetrieval.candidates(question, items: all, now: now, cap: cap, people: people)
-        if !found.isEmpty { return found }
+        let isDayOverview = isDayOverviewQuestion(question)
+        if !found.isEmpty && !isDayOverview { return found }
 
-        guard isBroadOverviewQuestion(question) else { return [] }
+        guard isDayOverview || isBroadOverviewQuestion(question) else { return [] }
 
         var mix: [AskItem] = []
-        let soonestAgenda = agenda.filter { $0.published >= now.addingTimeInterval(-3600) }.sorted { $0.published < $1.published }
-        mix += soonestAgenda.prefix(4)
+        let startOfToday = calendar.startOfDay(for: now)
+        let qLower = question.lowercased()
+        let asksTomorrowOnly = qLower.contains("tomorrow") && !qLower.contains("today") && !qLower.contains("week")
+        let asksMultiDay = qLower.contains("next week") || qLower.contains("this week")
+            || qLower.contains("agenda") || qLower.contains("calendar") || qLower.contains("schedule")
+            || qLower.range(of: #"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|upcoming)\b"#, options: .regularExpression) != nil
+        let windowStart: Date
+        let windowEnd: Date
+        if asksTomorrowOnly {
+            windowStart = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday.addingTimeInterval(86_400)
+            windowEnd = calendar.date(byAdding: .day, value: 2, to: startOfToday) ?? startOfToday.addingTimeInterval(2 * 86_400)
+        } else if asksMultiDay {
+            windowStart = startOfToday
+            windowEnd = calendar.date(byAdding: .day, value: 14, to: startOfToday) ?? startOfToday.addingTimeInterval(14 * 86_400)
+        } else {
+            windowStart = startOfToday
+            windowEnd = calendar.date(byAdding: .day, value: 2, to: startOfToday) ?? startOfToday.addingTimeInterval(2 * 86_400)
+        }
+        let soonestAgenda = agenda.filter { item in
+            let isOverdueReminder = !asksTomorrowOnly && item.id.hasPrefix("agenda:r:") && item.published < startOfToday
+            let inWindow = item.published >= windowStart && item.published < windowEnd
+            return isOverdueReminder || inWindow
+        }.sorted { $0.published < $1.published }
+        let agendaCap = isDayOverview ? (asksMultiDay ? 12 : 10) : 5
+        mix += soonestAgenda.prefix(agendaCap)
         mix += MailAsk.items(mail.filter(\.matters)).sorted { $0.published > $1.published }.prefix(3)
+        mix += found.prefix(3)
         mix += agentItems(agents.filter { $0.state == .needsYou || $0.state == .replied }, now: now).prefix(2)
         mix += trackerItems(trackers.filter { !$0.delivered }).prefix(2)
-        mix += feedPool.sorted { $0.published > $1.published }.prefix(2)
+        if !isDayOverview {
+            mix += feedPool.sorted { $0.published > $1.published }.prefix(2)
+        }
         var seen = Set<String>()
         return mix.filter { seen.insert($0.id).inserted }.prefix(cap).map { $0 }
     }
@@ -668,6 +697,23 @@ public enum BriefAsk {
                                   calendar: Calendar = .current, cap: Int = AskRetrieval.cap) -> [AskItem] {
         candidates(question, mail: mail, agenda: AgendaAsk.items(upcoming, now: now, calendar: calendar),
                    feeds: feeds, agents: agents, trackers: trackers, now: now, calendar: calendar, cap: cap)
+    }
+
+    /// True when the owner asks for a day/week/task/priority overview ("what do I have to do tomorrow", "what do I need
+    /// to do today", "what is on my agenda next week") so calendar events and reminders are always included alongside mail.
+    public static func isDayOverviewQuestion(_ q: String) -> Bool {
+        let lower = q.lowercased()
+        let patterns = [
+            #"\bwhat\s+(do\s+i\s+(need|have)(\s+to)?|should\s+i|to)\s+(do|focus)\b"#,
+            #"\bwhat\s+do\s+i\s+have\s+(today|tomorrow|this\s+week|next\s+week|on)\b"#,
+            #"\bwhat\s+does\s+my\s+(day|week|schedule|agenda)\s+look\s+like\b"#,
+            #"\b(my\s+(day|schedule|agenda|calendar|reminders|tasks)|plan\s+my\s+day|on\s+my\s+plate|do\s+first|first\s+thing)\b"#,
+            #"\bwhat('?s|\s+is)\s+(on|happening|coming\s+up|left|planned)\s+(for\s+)?(today|tomorrow|this\s+week|next\s+week|my\s+calendar|my\s+agenda)\b"#,
+            #"\b(on\s+my\s+(agenda|calendar)|next\s+week|this\s+week)\b"#,
+            #"\bwhat\s+needs\s+my\s+attention\b"#,
+            #"\b(priorit(y|ies|ise|ize)|today'?s\s+(plan|agenda|schedule|tasks|reminders)|tomorrow'?s\s+(plan|agenda|schedule|tasks|reminders))\b"#,
+        ]
+        return patterns.contains { lower.range(of: $0, options: .regularExpression) != nil }
     }
 
     private static func isBroadOverviewQuestion(_ q: String) -> Bool {

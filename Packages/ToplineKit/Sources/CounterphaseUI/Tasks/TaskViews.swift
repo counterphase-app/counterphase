@@ -129,7 +129,7 @@ public struct TaskAddSheet: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Due").font(.system(size: 12, weight: .medium)).foregroundStyle(p.dim)
                     HStack(spacing: 8) {
-                        GuidedSwitch(tint: p.today, on: $model.hasDue).help("Give the task a due day")
+                        GuidedSwitch("Give the task a due day", on: $model.hasDue).help("Give the task a due day")
                         if model.hasDue {
                             if staticRendering {
                                 Text(TaskDay(model.dueDate, calendar: model.calendar).iso).font(.system(size: 13)).foregroundStyle(p.ink)
@@ -349,7 +349,7 @@ struct TaskAppsSettings: View {
             }
             if model.settings.things {
                 HStack(spacing: 10) {
-                    GuidedSwitch(tint: tint, on: Binding(get: { model.settings.thingsReadsToday }, set: { model.setThingsReadsToday($0) }))
+                    GuidedSwitch("Read Today for the Brief", on: Binding(get: { model.settings.thingsReadsToday }, set: { model.setThingsReadsToday($0) }))
                     Text("Read Today for the Brief").font(.system(size: 13.5)).foregroundStyle(p.ink)
                     InfoHover(text: "macOS asks once whether Counterphase may control Things. Things is never opened for this: when it is closed, the Brief keeps its last list.")
                     Spacer()
@@ -381,7 +381,7 @@ struct TaskAppsSettings: View {
     private var general: some View {
         GuidedCard {
             HStack(spacing: 10) {
-                GuidedSwitch(tint: tint, on: Binding(get: { model.settings.showInBrief }, set: { model.setShowInBrief($0) }))
+                GuidedSwitch("Due tasks in the Brief", on: Binding(get: { model.settings.showInBrief }, set: { model.setShowInBrief($0) }))
                 Text("Due tasks in the Brief").font(.system(size: 13.5)).foregroundStyle(p.ink)
                 InfoHover(text: "Today's and overdue to-dos, with Complete and Open. Read when the Brief refreshes, at most every ten minutes; Sync Now reads at once.")
                 Spacer()

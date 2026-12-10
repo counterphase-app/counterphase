@@ -10,7 +10,7 @@ struct AppearancePane: View {
 
     var body: some View {
         GuidedTitle(symbol: "circle.lefthalf.filled", title: "Appearance",
-                    subtitle: "Light, dark, or follow your Mac. Mail text always stays on white, as senders intend.", tint: tint)
+                    subtitle: "Light, dark, or follow your Mac. Mail text always stays on white, as senders intend.", tint: tint).settingAnchor("pane.appearance")
         GuidedCard {
             GuidedHeading("Appearance", tint: tint)
             HStack(spacing: 12) {
@@ -21,6 +21,7 @@ struct AppearancePane: View {
                 }
             }
         }
+        .settingAnchor("appearance.mode")
         GuidedCard {
             GuidedHeading("Dark style", tint: tint)
             GuidedNote(model.appearance.mode == .light
@@ -35,11 +36,13 @@ struct AppearancePane: View {
                 }
             }
         }
+        .settingAnchor("appearance.darkStyle")
         GuidedCard {
             GuidedHeading("Reading typography", tint: tint)
             GuidedNote("Applies to Mail messages, Feed articles and Focus reading.")
             ReadingTypographySettings(store: .shared, tint: tint)
         }
+        .settingAnchor("appearance.typography")
         GuidedCard {
             HStack(spacing: 10) {
                 GuidedHeading("Sidebar", tint: tint)
@@ -74,6 +77,7 @@ struct AppearancePane: View {
                 }
             }
         }
+        .settingAnchor("appearance.sidebar")
         GuidedCard {
             GuidedHeading("Side panel", tint: tint)
             GuidedNote("The panel on the right, on every tab (] or the button at the top right). Choose what it holds and in which order; in the panel, “Add a section…” at the foot adds one, and the ⋯ on a title moves or hides it. Clocks, weather elsewhere, rates, countdowns and flights live here.")
@@ -96,11 +100,10 @@ struct AppearancePane: View {
                                     model.extras.order = ExtrasModel.moved(model.extras.ordered, s, .down)
                                 }
                             }
-                            GuidedSwitch(tint: tint, on: Binding(get: { !model.extras.hidden.contains(s) }, set: { on in
+                            GuidedSwitch("Show \(s.title) in the side panel", on: Binding(get: { !model.extras.hidden.contains(s) }, set: { on in
                                 model.extras.hidden.removeAll { $0 == s }
                                 if !on { model.extras.hidden.append(s) }
                             }))
-                            .accessibilityLabel("Show \(s.title) in the side panel")
                         }
                         .apHelp(s.help)
                         if !model.extras.hidden.contains(s) {
@@ -116,6 +119,7 @@ struct AppearancePane: View {
                 }
             }
         }
+        .settingAnchor("appearance.sidePanel")
     }
 
     private func orderButton(_ symbol: String, _ help: String, enabled: Bool, action: @escaping () -> Void) -> some View {

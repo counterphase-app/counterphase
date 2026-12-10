@@ -145,6 +145,8 @@ struct PodcastFinderSection: View {
     @Environment(\.apStaticRendering) private var staticRendering
     var finder: PodcastFinder
     var empty: Bool
+    /// Opens Import podcasts…; nil where it is not offered.
+    var importPodcasts: (() -> Void)? = nil
     @State private var text = ""
     @FocusState private var focused: Bool
 
@@ -179,6 +181,11 @@ struct PodcastFinderSection: View {
             .overlay(Capsule().strokeBorder(focused ? p.world.opacity(0.6) : p.line))
             .frame(maxWidth: 420, alignment: .leading)
             .help(PodcastDirectory.privacyLine + " " + PodcastDirectory.pageLine)
+            if let importPodcasts, text.isEmpty {
+                PillButton("Import podcasts…", symbol: "square.and.arrow.down", compact: true,
+                           help: "Bring your shows over from Apple Podcasts, Overcast, Castro, Pocket Casts, Tripod, Spotify or another app",
+                           action: importPodcasts)
+            }
             if !text.isEmpty {
                 PodcastFinderResults(finder: finder, tint: p.world)
                     .padding(12)

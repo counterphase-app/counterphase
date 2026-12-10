@@ -113,4 +113,12 @@ import Testing
         #expect(r.letGo.count == 2 && r.letGo[104] == "Old news" && r.letGo[106] == nil)   // a third of six
         #expect(ReadingTidyPrompt.parse("not json", items: items) == nil)
     }
+
+    @Test func aReasonOrGistWithAStandInIsDroppedButTheTierStands() throws {
+        let answer = #"""
+        {"items":[{"n":1,"tier":"Top","why":"Short, and from a writer you follow","gist":"New notes from an author you like"}],"letGo":[]}
+        """#
+        let r = try #require(ReadingTidyPrompt.parse(answer, items: inputs(3)))
+        #expect(r.tags[101] == ReadingTidyTag(tier: .top, why: "", gist: nil))
+    }
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- CounterphaseRunner.xpc (headless CLI runs, 9 December 2026). Xcode generates the rest of Info.plist and merges
+     this in. JoinExistingSession: the service runs in the user's own login session, so Claude Code and Codex find
+     their sign-in in the login keychain. ServiceType Application: one instance per app, started by launchd on demand. -->
+<plist version="1.0">
+<dict>
+	<key>XPCService</key>
+	<dict>
+		<key>ServiceType</key>
+		<string>Application</string>
+		<key>JoinExistingSession</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

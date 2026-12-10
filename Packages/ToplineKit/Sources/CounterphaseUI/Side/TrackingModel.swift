@@ -160,7 +160,7 @@ public final class TrackingModel {
     public var trackers: [Tracker] {
         let taught = notDelivery
         let now = now()
-        return source().compactMap { t0 in
+        let list: [Tracker] = source().compactMap { t0 in
             var t = t0
             if let s = t.sender, taught.contains(s) { return nil }
             if marks[t.key]?.state == TrackerMark.hidden.rawValue { return nil }
@@ -172,6 +172,49 @@ public final class TrackingModel {
             if t.item == nil { t.item = cachedName(t.key) }
             return t
         }
+        return Self.foldSameMerchantDuplicates(list)
+    }
+
+    /// Merges a generic merchant-only delivery update (e.g. "Argos · Out for delivery" with no item name) into the
+    /// single open delivery from the same merchant within 10 days that has a product name ("Apple Mac mini Desktop"),
+    /// keeping the product name and the more advanced delivery status.
+    static func foldSameMerchantDuplicates(_ list: [Tracker]) -> [Tracker] {
+        var result = list
+        var absorbed = Set<Int>()
+        for i in result.indices {
+            guard !absorbed.contains(i) else { continue }
+            let t = result[i]
+            guard t.kind == "delivery", !t.merchant.isEmpty else { continue }
+            let hasItem = !(t.item ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            guard !hasItem else { continue }
+            let mKey = FactCheck.fold(t.merchant).trimmingCharacters(in: .whitespaces)
+            let matches = result.indices.filter { j in
+                guard j != i, !absorbed.contains(j) else { return false }
+                let other = result[j]
+                guard other.kind == "delivery", !other.merchant.isEmpty else { return false }
+                guard FactCheck.fold(other.merchant).trimmingCharacters(in: .whitespaces) == mKey else { return false }
+                let otherHasItem = !(other.item ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                guard otherHasItem else { return false }
+                guard abs(t.ts - other.ts) <= 10 * 86_400 else { return false }
+                return t.order.isEmpty || other.order.isEmpty || t.order.lowercased() == other.order.lowercased()
+            }
+            if matches.count == 1, let target = matches.first {
+                var merged = result[target]
+                if t.rank > merged.rank {
+                    merged.rank = t.rank
+                    merged.status = t.status
+                    merged.ts = max(merged.ts, t.ts)
+                }
+                if merged.order.isEmpty { merged.order = t.order }
+                if merged.carrier.isEmpty { merged.carrier = t.carrier }
+                if merged.eta.isEmpty || (t.rank > result[target].rank && !t.eta.isEmpty) { merged.eta = t.eta }
+                if merged.trackURL == nil { merged.trackURL = t.trackURL }
+                if let times = t.stageTimes { merged.stageTimes = (merged.stageTimes ?? [:]).merging(times) { a, _ in a } }
+                result[target] = merged
+                absorbed.insert(i)
+            }
+        }
+        return result.enumerated().compactMap { absorbed.contains($0.offset) ? nil : $0.element }
     }
 
     /// Unsure trackers still waiting for the model. Zero when AI is off: those stay out without a word.

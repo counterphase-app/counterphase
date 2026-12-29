@@ -10,6 +10,6 @@ mkdir "$tmp/Counterphase"
 git archive HEAD:packaging/kit | tar -xf - -C "$tmp/Counterphase"
 git archive HEAD:packaging plugin | tar -xf - -C "$tmp/Counterphase"
 git archive HEAD LICENSE SECURITY.md | tar -xf - -C "$tmp/Counterphase"
-git show HEAD:README.md | sed -E '/^## Repository guide$/,/^## Make it yours$/ { /^## Make it yours$/!d; }; s@\]\((site|web)/@](https://github.com/counterphase-app/counterphase/blob/main/\1/@g; s@\]\(CONTRIBUTING.md\)@](https://github.com/counterphase-app/counterphase/blob/main/CONTRIBUTING.md)@g' > "$tmp/Counterphase/README.md"
+git show HEAD:README.md | sed -E '/^<!-- website-install -->$/,/^<!-- \/website-install -->$/d; /^## Repository guide$/,/^## Make it yours$/ { /^## Make it yours$/!d; }; s@\]\((site|web)/@](https://github.com/counterphase-app/counterphase/blob/main/\1/@g; s@\]\(CONTRIBUTING.md\)@](https://github.com/counterphase-app/counterphase/blob/main/CONTRIBUTING.md)@g' > "$tmp/Counterphase/README.md"
 cd "$tmp"
 zip -qrX "$out" Counterphase

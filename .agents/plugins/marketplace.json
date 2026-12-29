@@ -1,11 +1,11 @@
 {
-  "name": "counterphase-local",
+  "name": "counterphase",
   "plugins": [
     {
-      "name": "counterphase-web",
+      "name": "counterphase",
       "source": {
         "source": "local",
-        "path": "./web"
+        "path": "./packaging/plugin"
       },
       "policy": {
         "installation": "AVAILABLE",

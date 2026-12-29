@@ -67,8 +67,9 @@
     <section class="manual" id="quick-start" aria-labelledby="start-title">
       <h2 id="start-title">Quick start</h2>
       <p>Start with a few public feeds. You can add mail later, once you’ve decided what you want your agent to see.</p>
-      <details open id="install">
-        <summary>1. Install from Terminal</summary>
+      <p>Choose your agent above and paste the prompt into a local session. Prefer the command line? Choose <strong>In Terminal</strong>. The installer downloads and checks the kit, then keeps it in <code>~/.local/share/counterphase-kit</code>. Keep that folder for updates.</p>
+      <details id="install">
+        <summary>1. Install manually instead</summary>
         <p><a href="https://github.com/counterphase-app/counterphase/releases/latest/download/Counterphase.zip">Download the browser beta kit ↓</a>. Extract it, keep the Counterphase folder and open Terminal there. You should see a folder called <code>plugin</code>. Choose one command below for the agent you already use.</p>
         <h3>Claude Code</h3><pre><code>sh ./plugin/install.sh claude --marketplace "$PWD"</code></pre>
         <h3>Codex</h3><pre><code>sh ./plugin/install.sh codex --marketplace "$PWD"</code></pre>
@@ -78,17 +79,15 @@
       </details>
       <details id="other">
         <summary>OpenCode, DeepSeek or no agent</summary>
-        <p>From the extracted kit folder, run each line in order. Read the plan before you approve the install.</p>
-        <pre><code>sh ./plugin/counterphase.sh plan
-sh ./plugin/counterphase.sh install
-sh ./plugin/counterphase.sh open</code></pre>
+        <p>For a local model without a plugin, paste this into Terminal.</p>
+        <pre><code>cp_setup=$(curl -fsSL https://counterphase.app/install.sh) &amp;&amp; sh -c "$cp_setup" -- standalone</code></pre>
         <p><strong>For a local model</strong>, load a model such as DeepSeek in Ollama or LM Studio, then select it in setup. For a compatible hosted endpoint, choose <strong>Own address</strong> and enter the provider’s API details in Counterphase. A hosted model can receive shared content. You can also choose <strong>Continue without AI</strong>.</p>
-        <p><strong>For OpenCode</strong>, run <code>pwd</code> in the kit folder. Replace <code>/full/path/Counterphase</code> below with its output and merge this into your <code>opencode.json</code>. Keep your existing servers.</p>
+        <p><strong>For OpenCode</strong>, use the installed executable. On macOS it’s <code>~/Library/Application Support/Counterphase Program/bin/counterphase</code>. On Linux or WSL it’s <code>~/.local/share/counterphase-program/bin/counterphase</code>. Replace the example path below with your full path (expand <code>~</code> to your home folder) and merge this into your <code>opencode.json</code>. Keep your existing servers.</p>
         <pre><code>{
   "mcp": {
     "counterphase": {
       "type": "local",
-      "command": ["sh", "/full/path/Counterphase/plugin/counterphase.sh", "mcp", "--agent", "OpenCode"],
+      "command": ["/full/path/to/counterphase", "mcp", "--agent", "OpenCode"],
       "enabled": true
     }
   }
@@ -131,7 +130,7 @@ sh ./plugin/counterphase.sh open</code></pre>
     </section>
     <section class="legacy-mac" id="mac-app" aria-labelledby="mac-app-heading">
       <h2 id="mac-app-heading">Already using Counterphase for Mac?</h2>
-      <p>The <a href="/legacy-mac">original Mac app ↗</a> is deprecated. You can keep using it on its own, without installing the new server or a plugin.</p>
+      <p>The <a href="https://counterphase.app/legacy-mac">original Mac app ↗</a> is deprecated. You can keep using it on its own, without installing the new server or a plugin.</p>
       <p>A new Mac companion app is coming soon. It will connect to the same local server as the browser version.</p>
     </section>
   </main>
@@ -139,12 +138,17 @@ sh ./plugin/counterphase.sh open</code></pre>
   <dialog aria-labelledby="setup">
     <button class="close" aria-label="Close">×</button>
     <h2 id="setup"></h2>
-    <p class="experimental" hidden>Antigravity CLI support is experimental.</p>
-    <p>Download the <a href="https://github.com/counterphase-app/counterphase/releases/latest/download/Counterphase.zip">browser beta kit ↗</a> and extract it. On Windows, use Ubuntu in WSL (experimental).</p>
+    <div class="mode" role="group" aria-label="Where to paste">
+      <button data-mode="agent">In your agent</button>
+      <button data-mode="terminal">In Terminal</button>
+    </div>
     <p class="instructions"></p>
     <textarea readonly aria-label="Terminal command" rows="7"></textarea>
-    <button class="copy">Copy command</button>
-    <a class="guide">Manual setup ↗</a>
+    <button class="copy" aria-live="polite">Copy prompt</button>
+    <p class="next"></p>
+    <a class="guide" href="#install">Manual installation</a>
+    <a class="inspect" href="install.sh" download>Inspect installer ↓</a>
+
   </dialog>
 </body>
 </html>

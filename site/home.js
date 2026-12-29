@@ -25,44 +25,59 @@ const dialog = document.querySelector('dialog')
 const promptField = dialog.querySelector('textarea')
 const copy = dialog.querySelector('.copy')
 const instructions = dialog.querySelector('.instructions')
-const kitInstall = {
-  'Claude Code': 'sh ./plugin/install.sh claude --marketplace "$PWD"',
-  Codex: 'sh ./plugin/install.sh codex --marketplace "$PWD"',
-  'Antigravity': 'agy plugin install ./plugin',
-  Terminal: 'sh ./plugin/counterphase.sh plan && sh ./plugin/counterphase.sh install && sh ./plugin/counterphase.sh open'
+const choices = { 'Claude Code': 'claude', Codex: 'codex', Antigravity: 'antigravity', Terminal: 'standalone' }
+const modes = dialog.querySelectorAll('[data-mode]')
+const guide = dialog.querySelector('.guide')
+let selectedHost
+function showMode(mode) {
+  const direct = selectedHost === 'Terminal'
+  const agent = mode === 'agent'
+  const name = direct ? 'your local agent' : selectedHost
+  const command = 'cp_setup=$(curl -fsSL https://counterphase.app/install.sh) && sh -c "$cp_setup" -- ' + choices[selectedHost]
+  for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === mode))
+  instructions.textContent = agent
+    ? 'Paste this into ' + name + ' on the computer where you want to run Counterphase. Review the requested permissions.'
+    : 'Paste this into Terminal on Mac or Linux, or Ubuntu on WSL. Review the installation before approving it.'
+  if (location.protocol === 'file:') instructions.textContent = 'Local preview. Commands will work after the website and release go live. ' + instructions.textContent
+  promptField.value = agent
+    ? 'Set up Counterphase' + (direct ? ' in standalone mode' : ' for ' + name) + '. Run this locally:\n' + command + ' agent\nIf it succeeds, read the guide at the path it prints and follow it here. Ask before installing the server or accessing my data.'
+    : command
+  promptField.rows = agent ? 8 : 3
+  promptField.setAttribute('aria-label', agent ? 'Agent prompt' : 'Terminal command')
+  copy.textContent = agent ? 'Copy prompt' : 'Copy command'
+  dialog.querySelector('.next').textContent = direct
+    ? 'Choose a local model, a provider or Continue without AI in your browser. OpenCode users can connect tools afterwards.'
+    : 'Finish in your browser. If tools don’t appear, start a new session and say “Set up Counterphase”.'
 }
+for (const button of modes) button.onclick = () => showMode(button.dataset.mode)
 for (const link of document.querySelectorAll('[data-host]')) {
   link.addEventListener('click', event => {
     if (!dialog.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    const host = link.dataset.host
-    const direct = host === 'Terminal'
-    dialog.querySelector('.experimental').hidden = host !== 'Antigravity'
-    dialog.querySelector('h2').textContent = direct ? 'Other agents and local models' : host
-    const guide = dialog.querySelector('.guide')
+    selectedHost = link.dataset.host
+    const direct = selectedHost === 'Terminal'
+    dialog.querySelector('h2').textContent = direct ? 'Other agents & local models' : 'Get for ' + selectedHost
     guide.href = direct ? '#other' : '#install'
-    guide.onclick = () => {
-      dialog.close()
-      document.querySelector(guide.hash).open = true
-    }
-    guide.textContent = direct ? 'Model and MCP setup ↗' : 'Setup guide ↗'
-    instructions.textContent = direct
-      ? 'From the unpacked beta kit folder, review the plan and confirm installation. Choose a local model, a provider or Continue without AI. For OpenCode and other MCP clients, follow the setup guide below.'
-      : 'In Terminal, run this from the unpacked beta kit folder. Review any permission requests. If setup doesn’t start, open a fresh ' + host + ' session and ask it to “Set up Counterphase”.'
-    promptField.value = kitInstall[host]
-    promptField.rows = 3
-    promptField.setAttribute('aria-label', 'Terminal command')
-    copy.textContent = 'Copy command'
+    guide.textContent = direct ? 'OpenCode & model setup' : 'Manual installation'
+    showMode(direct ? 'terminal' : 'agent')
     dialog.showModal()
   })
+}
+guide.onclick = () => {
+  dialog.close()
+  document.querySelector(guide.hash).open = true
 }
 dialog.querySelector('.close').onclick = () => dialog.close()
 copy.onclick = async () => {
   try {
-    await navigator.clipboard.writeText(promptField.value)
+    const value = promptField.value
+    await navigator.clipboard.writeText(value)
+    if (value !== promptField.value) return
     copy.textContent = 'Copied'
   } catch {
+    promptField.focus()
     promptField.select()
+    if (document.execCommand?.('copy')) { copy.textContent = 'Copied'; return }
     copy.textContent = 'Select and copy the text above'
   }
 }

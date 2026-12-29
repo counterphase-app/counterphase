@@ -12,6 +12,11 @@
 
 ## Get started
 
+<!-- website-install -->
+**[Choose your agent on counterphase.app](https://counterphase.app/)** and copy one prompt into Claude Code, Codex or Antigravity on your computer. Prefer the terminal? Choose **In Terminal**. For OpenCode, another agent or a local model, choose **Other agents and local models**. Review permissions and finish setup in your browser.
+
+### Manual download
+<!-- /website-install -->
 [Download the browser beta kit](https://github.com/counterphase-app/counterphase/releases/latest/download/Counterphase.zip), extract it and open a terminal in the folder containing `plugin`. Keep the folder for updates. On [Windows with WSL](web/README.md#windows-with-wsl), extract it under your Linux home folder and run the commands inside Ubuntu. Windows support is experimental.
 
 Choose **one** route. If you already have an agent, you can ask it to follow the matching steps below using the extracted kit. Review permissions before approving.

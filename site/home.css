@@ -112,3 +112,14 @@ dialog [hidden]{display:none}
 .manual code{font:14px/1.6 ui-monospace,monospace;color:#e3d6ff;overflow-wrap:anywhere}
 @media(max-width:620px){header{flex-wrap:wrap;gap:16px}nav{width:100%;justify-content:space-between;gap:8px}.manual{padding:32px 0}.manual p{font-size:16px}}
 .legacy-mac a{color:#d7baff;text-decoration:underline;text-underline-offset:4px}
+dialog{width:min(94%,530px);max-height:90dvh;overflow:auto}
+dialog .mode{display:flex;gap:4px;background:#0f0e14;padding:4px;border-radius:13px;margin-top:22px}
+.mode button{flex:1;background:transparent;box-shadow:none;font-size:15px;padding:11px 5px;color:#c4becc}
+.mode button[aria-pressed=true]{background:#393049;color:white;border-radius:10px}
+dialog textarea{margin-bottom:12px;font:14px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;resize:vertical}
+dialog .copy{width:100%;background:#d9c0ff;color:#211531}
+dialog .copy:hover{background:#e5d5ff}
+dialog .next,.inspect,.guide{font-size:14px}
+dialog .next{margin-bottom:12px}
+.guide,.inspect{display:inline-block;margin:6px 16px 0 0;text-decoration:underline;text-underline-offset:4px;color:#d7baff}
+@media(max-width:480px){dialog{padding:30px 18px 24px}dialog h2{font-size:25px}}

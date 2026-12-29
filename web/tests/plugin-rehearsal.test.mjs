@@ -46,14 +46,27 @@ function parseStagedModulePayload(source) {
   return JSON.parse(match[1]);
 }
 
+test("rehearsal: release marketplaces resolve the packaged setup skill for all hosts", { skip: REPO_ONLY_SKIP }, async () => {
+  const root = path.join(REPO_ROOT, "packaging", "plugin");
+  const version = (await fs.readFile(path.join(root, "..", "VERSION"), "utf8")).trim();
+  for (const host of ["claude", "codex", "antigravity"]) {
+    const manifest = JSON.parse(await fs.readFile(path.join(root, `.${host}-plugin`, "plugin.json"), "utf8"));
+    assert.equal(manifest.name, "counterphase");
+    assert.equal(manifest.version, version);
+  }
+  const guide = await fs.readFile(path.join(root, "skills", "counterphase-setup", "SKILL.md"), "utf8");
+  assert.match(guide, /^---\nname: counterphase-setup\n/);
+  assert.match(guide, /Set up Counterphase/);
+});
+
 test("rehearsal: Claude Code marketplace and manifest match the other hosts and find the skill", { skip: REPO_ONLY_SKIP }, async () => {
   const json = async (...parts) => JSON.parse(await fs.readFile(path.join(...parts), "utf8"));
   const marketplace = await json(REPO_ROOT, ".claude-plugin", "marketplace.json");
   const claude = await json(WEB_ROOT, ".claude-plugin", "plugin.json");
   const codex = await json(WEB_ROOT, ".codex-plugin", "plugin.json");
-  assert.equal(marketplace.name, "counterphase-local");
+  assert.equal(marketplace.name, "counterphase");
   assert.ok(marketplace.owner.name);
-  assert.deepEqual(marketplace.plugins.map(({ name, source }) => ({ name, source })), [{ name: claude.name, source: "./web" }]);
+  assert.deepEqual(marketplace.plugins.map(({ name, source }) => ({ name, source })), [{ name: "counterphase", source: "./packaging/plugin" }]);
   assert.deepEqual([claude.name, claude.version, claude.description], [codex.name, codex.version, codex.description]);
   // Claude Code scans skills/ by default, and only plugin.json belongs in .claude-plugin/.
   assert.ok((await fs.stat(path.join(WEB_ROOT, "skills", claude.name, "SKILL.md"))).isFile());
@@ -64,11 +77,11 @@ test("rehearsal: Codex marketplace, Codex manifest, Antigravity manifest, icon a
   const marketplace = JSON.parse(
     await fs.readFile(path.join(REPO_ROOT, ".agents", "plugins", "marketplace.json"), "utf8"),
   );
-  assert.equal(marketplace.name, "counterphase-local");
+  assert.equal(marketplace.name, "counterphase");
   assert.equal(marketplace.plugins.length, 1);
   const entry = marketplace.plugins[0];
-  assert.equal(entry.name, "counterphase-web");
-  assert.deepEqual(entry.source, { source: "local", path: "./web" });
+  assert.equal(entry.name, "counterphase");
+  assert.deepEqual(entry.source, { source: "local", path: "./packaging/plugin" });
   assert.equal(entry.policy.installation, "AVAILABLE");
   assert.equal(entry.policy.authentication, "ON_INSTALL");
 
@@ -78,13 +91,13 @@ test("rehearsal: Codex marketplace, Codex manifest, Antigravity manifest, icon a
   const agy = JSON.parse(
     await fs.readFile(path.join(WEB_ROOT, ".antigravity-plugin", "plugin.json"), "utf8"),
   );
-  assert.equal(codex.name, entry.name);
-  assert.equal(agy.name, entry.name);
+  assert.equal(codex.name, "counterphase-web");
+  assert.equal(agy.name, "counterphase-web");
   assert.equal(agy.version, codex.version);
   assert.equal(agy.description, codex.description);
 
   const gemini = JSON.parse(await fs.readFile(path.join(WEB_ROOT, "gemini-extension.json"), "utf8"));
-  assert.equal(gemini.name, entry.name);
+  assert.equal(gemini.name, "counterphase-web");
   assert.equal(gemini.version, codex.version);
   assert.deepEqual(gemini.mcpServers.counterphase, {
     command: "node", args: ["${extensionPath}/counterphase.mjs", "mcp", "--agent", "Gemini CLI"]

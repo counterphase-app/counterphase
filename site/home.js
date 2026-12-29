@@ -37,12 +37,14 @@ function showMode(mode) {
   for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === mode))
   instructions.textContent = agent
     ? 'Paste this into ' + name + ' on the computer where you want to run Counterphase. Review the requested permissions.'
-    : 'Paste this into Terminal on Mac or Linux, or Ubuntu on WSL. Review the installation before approving it.'
+    : 'Paste into Bash or Zsh on Mac, Linux or Ubuntu in WSL. Review the installation before approving it.'
   if (location.protocol === 'file:') instructions.textContent = 'Local preview. Commands will work after the website and release go live. ' + instructions.textContent
+  const permission = selectedHost === 'Codex' ? ' Request permission for network access and installation outside the workspace first.' : ''
+  const nextStep = direct ? 'follow the printed steps here' : 'read the guide at the path it prints and follow it here'
   promptField.value = agent
-    ? 'Set up Counterphase' + (direct ? ' in standalone mode' : ' for ' + name) + '. Run this locally:\n' + command + ' agent\nIf it succeeds, read the guide at the path it prints and follow it here. Ask before installing the server or accessing my data.'
+    ? 'Set up Counterphase' + (direct ? ' in standalone mode' : ' for ' + name) + '.' + permission + ' Run this locally:\n' + command + ' agent\nIf it succeeds, ' + nextStep + '. Ask before installing the server or accessing my data.'
     : command
-  promptField.rows = agent ? 8 : 3
+  promptField.rows = agent ? (permission ? 10 : 8) : 3
   promptField.setAttribute('aria-label', agent ? 'Agent prompt' : 'Terminal command')
   copy.textContent = agent ? 'Copy prompt' : 'Copy command'
   dialog.querySelector('.next').textContent = direct

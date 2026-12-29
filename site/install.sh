@@ -6,6 +6,10 @@ fail() { printf '%s\n' "$*" >&2; exit 1; }
 host=${1:-}
 mode=${2:-terminal}
 case "$mode" in terminal|agent) ;; *) fail 'Choose terminal or agent mode.' ;; esac
+# A command pasted into a tool runner must not launch another chat.
+if [ ! -t 0 ] || [ ! -t 1 ] || [ -n "${CLAUDECODE-}${CODEX_THREAD_ID-}${CODEX_SANDBOX-}" ]; then
+  mode=agent
+fi
 case "$host" in
   claude|codex) command -v "$host" >/dev/null || fail "Install $host first, or choose the standalone option." ;;
   antigravity) command -v agy >/dev/null || fail 'Install Antigravity CLI first, or choose standalone.' ;;
@@ -37,7 +41,7 @@ kit="$tmp/Counterphase"
 chmod +x "$kit"/plugin/*.sh "$kit"/plugin/skills/*/*.sh
 [ ! -L "$dir" ] || fail 'The kit location is a symbolic link. Nothing was replaced.'
 if [ -e "$dir" ]; then
-  diff -qr "$kit" "$dir" >/dev/null || fail "Existing kit differs at $dir. Keep it and follow the manual update instructions."
+  diff -qr "$kit" "$dir" >/dev/null || fail "Existing kit differs at $dir. Keep it. See https://counterphase.app/#updates for manual updates."
 else
   mv "$kit" "$dir"
 fi
@@ -49,6 +53,11 @@ case "$host" in
   antigravity) agy plugin install ./plugin ;;
 esac
 if [ "$mode" = agent ]; then
+  if [ "$host" = standalone ]; then
+    printf 'Run sh "%s/plugin/counterphase.sh" plan. Ask before installing. After approval run sh "%s/plugin/counterphase.sh" install --yes then sh "%s/plugin/counterphase.sh" open. Finish in the browser.\n' "$dir" "$dir" "$dir"
+    exit 0
+  fi
+  printf 'Plugin installed for %s. Start a fresh session after setup to load tools.\n' "$host"
   printf 'Continue setup using %s/plugin/skills/counterphase-setup/SKILL.md\n' "$dir"
   exit 0
 fi

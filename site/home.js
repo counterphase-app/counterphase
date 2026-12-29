@@ -36,13 +36,13 @@ function showMode(mode) {
   const command = 'cp_setup=$(curl -fsSL https://counterphase.app/install.sh) && sh -c "$cp_setup" -- ' + choices[selectedHost]
   for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === mode))
   instructions.textContent = agent
-    ? 'Paste this into ' + name + ' on the computer where you want to run Counterphase. Review the requested permissions.'
-    : 'Paste into Bash or Zsh on Mac, Linux or Ubuntu in WSL. Review the installation before approving it.'
+    ? 'Paste this into ' + name + '. Your agent will ask you to confirm the installation. Counterphase runs in the background on this computer and opens in your browser.'
+    : 'Paste into Bash or Zsh on Mac, Linux or Ubuntu in WSL. Confirm the download to run Counterphase locally and open it in your browser.'
   if (location.protocol === 'file:') instructions.textContent = 'Local preview. Commands will work after the website and release go live. ' + instructions.textContent
   const permission = selectedHost === 'Codex' ? ' Request permission for network access and installation outside the workspace first.' : ''
-  const nextStep = direct ? 'follow the printed steps here' : 'read the guide at the path it prints and follow it here'
+  const nextStep = direct ? 'follow the printed steps' : 'follow the setup guide at the path it prints'
   promptField.value = agent
-    ? 'Set up Counterphase' + (direct ? ' in standalone mode' : ' for ' + name) + '.' + permission + ' Run this locally:\n' + command + ' agent\nIf it succeeds, ' + nextStep + '. Ask before installing the server or accessing my data.'
+    ? 'Set up Counterphase' + (direct ? ' in standalone mode' : ' for ' + name) + '.' + permission + ' Run this locally:\n' + command + ' agent\nIf it succeeds, ' + nextStep + ' to install Counterphase on this computer and open it in my browser. Ask me before connecting any personal accounts or reading my data.'
     : command
   promptField.rows = agent ? (permission ? 10 : 8) : 3
   promptField.setAttribute('aria-label', agent ? 'Agent prompt' : 'Terminal command')

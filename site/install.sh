@@ -54,7 +54,7 @@ case "$host" in
 esac
 if [ "$mode" = agent ]; then
   if [ "$host" = standalone ]; then
-    printf 'Run sh "%s/plugin/counterphase.sh" plan. Ask before installing. After approval run sh "%s/plugin/counterphase.sh" install --yes then sh "%s/plugin/counterphase.sh" open. Finish in the browser.\n' "$dir" "$dir" "$dir"
+    printf 'Run sh "%s/plugin/counterphase.sh" plan. Show me the download size and ask me to confirm installation on this computer. Once I confirm, run sh "%s/plugin/counterphase.sh" install --yes then sh "%s/plugin/counterphase.sh" open. Finish in the browser.\n' "$dir" "$dir" "$dir"
     exit 0
   fi
   printf 'Plugin installed for %s. Start a fresh session after setup to load tools.\n' "$host"

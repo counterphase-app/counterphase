@@ -1,0 +1,309 @@
+/*
+ * One row and one card for Mail and Feed (design direction of 21 December 2026, section b).
+ *
+ * The row (.it.urow), List view:
+ *   padding 16 × 14, tile 40 (corners 12, people round), 14 between tile and text, selected is a filled shape with
+ *   corners 18 and no divider beside it, one hairline between rows that starts at the text.
+ *   .u1  line 1, 13: source or sender in ink 600, the kind's mark, account dot and name, the age at the right
+ *   .u2  line 2, the title or subject, 16 / 600, two lines at most, 4 below line 1
+ *   .u3  line 3, 14 muted, two lines at most, the AI mark first; or the publisher's own first line in quotes
+ *   .u4  line 4, 10 below, only when needed: a play pill, a deadline, a fact
+ * The card (.pc.ucard), Cards view:
+ *   a sheet with corners 22, a hairline, 18 × 20 padding, 14 between cards, no shadow; header with tile 32;
+ *   title 19 / 600 in three lines at most; summary in three; picture at the right 136 × 78 (a cover is 78 square).
+ * Markup: design/feed.js (renderSharedFeedRow, renderSharedFeedCard) and design/mail.js (the *MailContent rows).
+ * Don't miss cards and Mail's "Needs a reply" cards keep the handoff's design; they are the only ones with a shadow.
+ */
+.app.route-design {
+  --row-pad: 16px 14px;
+  --row-tile: 40px;
+  --row-gap: 14px;
+  --row-radius: 18px;
+  --card-pad: 18px 20px;
+  --card-radius: 22px;
+  --card-gap: 14px;
+}
+
+/* ----- The row */
+.app.route-design .it.urow { position: relative; margin: 0; padding: var(--row-pad); border: 0; border-radius: var(--row-radius); background: none; box-shadow: none; }
+.app.route-design .it.urow + .it.urow { margin-top: 0; }
+.app.route-design .it.urow:hover { background: color-mix(in srgb, var(--sel) 50%, transparent); }
+.app.route-design .it.urow.on,
+.app.route-design .it.urow.on:hover,
+.app.route-design .it.tyr.on,
+.app.route-design .it.tyr.on:hover,
+.app.route-design .it.lo.on,
+.app.route-design .it.lo.on:hover,
+.app.route-design .it.mty.on,
+.app.route-design .it.mty.on:hover {
+  background: color-mix(in srgb, var(--ai) 9%, var(--r));
+  box-shadow: inset 0 0 0 2px var(--ai);
+}
+.app.route-design .it.urow + .it.urow::before {
+  content: ''; position: absolute; inset-inline: calc(14px + var(--row-tile) + var(--row-gap)) 14px; top: 0; height: 1px;
+  background: var(--line); opacity: 1; pointer-events: none;
+}
+.app.route-design .it.urow:is(.on, :hover)::before,
+.app.route-design .it.urow:is(.on, :hover) + .it.urow::before { opacity: 0; }
+
+.app.route-design .urow .rr.u { display: block; position: static; }
+.app.route-design .urow .rr.u > .rx { display: block; }
+.app.route-design .urow .rr.u > .rx > .open,
+.app.route-design .urow > .open > .mrw { display: flex; align-items: flex-start; gap: var(--row-gap); width: 100%; text-align: left; }
+.app.route-design .urow .ub, .app.route-design .urow .mrw > .rx { display: block; flex: 1; min-width: 0; }
+
+/* Stretch the one real open button across the whole card or row (padding, picture, summary, blank footer),
+   keeping every interactive control, link, checkbox, summary, menu and nested row above it. */
+.app.route-design :is(.pc, .it.urow, .it.tyr, .it.lo) .open { position: static; }
+.app.route-design :is(.pc, .it.urow, .it.tyr, .it.lo) .open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+:where(.app.route-design :is(.pc, .it.urow, .it.tyr, .it.lo) :is(button:not(.open), a, summary, input, select, textarea, label, [role="checkbox"], [role="button"], [role="link"], [data-menu], [data-action]:not(.open), .story-copies, .also-in, .qrow, .plb, .ib, .b, .qs, .atc, .mc1, .sv2, .qa-row, .qa-menu, .tray, .dots, .row-more, .lkc, .mail-select-row, .feed-select-row)) {
+  position: relative;
+}
+.app.route-design :is(.pc, .it.urow, .it.tyr, .it.lo) :is(button:not(.open), a, summary, input, select, textarea, label, [role="checkbox"], [role="button"], [role="link"], [data-menu], [data-action]:not(.open), .story-copies, .also-in, .qrow, .plb, .ib, .b, .qs, .atc, .mc1, .sv2, .qa-row, .qa-menu, .tray, .dots, .row-more, .lkc, .mail-select-row, .feed-select-row) {
+  z-index: 2;
+}
+.app.route-design :is(.pc, .it.urow, .it.tyr, .it.lo):has(.open:focus-visible) {
+  outline: 2px solid var(--ai);
+  outline-offset: 2px;
+}
+.app.route-design :is(.pc, .it.urow, .it.tyr, .it.lo) .open:focus-visible { outline: none; }
+
+/* The tile */
+.app.route-design .urow .rr.u .open > .lgo,
+.app.route-design .urow .mlo,
+.app.route-design .urow .mlo > .lgo { width: var(--row-tile); height: var(--row-tile); flex: none; border-radius: 12px; }
+.app.route-design .urow .open > .lgo.round, .app.route-design .urow .mlo > .lgo.round { border-radius: 50%; }
+
+/* Line 1 */
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 {
+  display: flex; align-items: center; gap: 8px; height: 18px; min-width: 0; overflow: hidden;
+  font-size: 13px; line-height: 18px; font-weight: 400; color: var(--mute); white-space: nowrap;
+}
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 > * { flex: none; }
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 600; font-size: 13px; }
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 > .who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 > :is(.push, .acct) { margin-left: auto; }
+/* A long list of reposters shortens before the name of the author does. */
+.app.route-design :is(.urow, .ucard) .u1 > .repost-by { flex: 0 20 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 > .acct + .push { margin-left: 0; }
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 .ty1 { font-weight: 600; }
+.app.route-design :is(.urow, .ucard, .mail-row-card) .u1 .ty1 svg { width: 15px; height: 15px; }
+.app.route-design :is(.urow, .ucard) .u1 .fav { display: inline-grid; place-items: center; color: var(--ink); flex: none; margin-left: -2px; }
+.app.route-design :is(.urow, .ucard) .u1 .au { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.app.route-design :is(.urow, .ucard) .u1 .au .fav { margin-left: 0; }
+
+/* A short line 1 (a list column at 761 to 800 px) keeps the name: the handle gives way first, then the words that the
+   kind's icon already says. The time is never cut. */
+.app.route-design :is(.urow, .ucard):not(.mty) .u1 { container: line1 / inline-size; }
+/* The handle takes only the room that the name leaves. */
+.app.route-design :is(.urow, .ucard) .u1 > .who { flex: 1 1 0; max-width: max-content; }
+@container line1 (max-width: 339px) { .app.route-design :is(.urow, .ucard) .u1 > .net { display: none; } }
+@container line1 (max-width: 259px) {
+  .app.route-design :is(.urow, .ucard) .u1 > :is(.who, .nw-latest), .app.route-design :is(.urow, .ucard) .u1 > .age > .nw-latest { display: none; }
+  .app.route-design :is(.urow, .ucard) .u1 .ty1 > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Line 2: the title is always the strongest thing in a row */
+.app.route-design :is(.urow, .mail-row-card) .u2 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  margin: 4px 0 0; font: 600 16px/1.35 Geist, Inter, system-ui, sans-serif; letter-spacing: -.005em; color: var(--ink); text-wrap: pretty;
+}
+.app.route-design .urow.k-post .u2 { font-weight: 400; font-size: 15px; line-height: 1.5; -webkit-line-clamp: 3; line-clamp: 3; }
+
+/* Line 3: always quieter than the title */
+.app.route-design :is(.urow, .ucard, .mail-row-card) :is(.u3, .why) {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  margin: 5px 0 0; font: 400 14px/1.45 Geist, Inter, system-ui, sans-serif; color: var(--mute); text-wrap: pretty;
+}
+.app.route-design .it.mty .mr3 .fct {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  white-space: normal;
+}
+.app.route-design .item-quote::before { content: '“'; }
+.app.route-design .item-quote::after { content: '”'; }
+
+/* Line 4 */
+.app.route-design .urow .u4 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.app.route-design .urow .rr.u > .rx > .u4 { padding-left: calc(var(--row-tile) + var(--row-gap)); }
+.app.route-design .urow .u4 > .lsn { margin: 0; }
+.app.route-design .urow .u4.mr3 { font-size: 13px; line-height: 18px; }
+.app.route-design :is(.urow, .ucard) .plb { height: 30px; padding: 0 12px 0 9px; font-size: 13px; background: color-mix(in srgb, var(--podcast) 12%, transparent); }
+.app.route-design :is(.urow, .ucard).k-video .plb { color: var(--video); background: color-mix(in srgb, var(--video) 12%, transparent); }
+
+/* Actions come on hover or keyboard focus, at the right of line 1 in place of the age. A saved item keeps its mark. */
+.app.route-design .urow .rr.u > :is(.sv2, .qa-row, .qa-menu),
+.app.route-design .ucard > :is(.sv2, .qa-row, .qa-menu) { position: absolute; z-index: 2; top: 9px; bottom: auto; margin: 0; background: none; box-shadow: none; }
+.app.route-design .ucard > :is(.sv2, .qa-row, .qa-menu) { top: 12px; }
+.app.route-design .urow .rr.u > .qa-menu { inset-inline-end: 6px; }
+.app.route-design .urow .rr.u > .sv2 { inset-inline-end: 36px; }
+.app.route-design .urow .rr.u > .qa-row { inset-inline-end: 70px; }
+.app.route-design .ucard > .qa-menu { inset-inline-end: 12px; }
+.app.route-design .ucard > .sv2 { inset-inline-end: 42px; }
+.app.route-design .ucard > .qa-row { inset-inline-end: 76px; }
+.app.route-design .it.lo > .ib,
+.app.route-design .it.mty > :is(.tray, .dots),
+.app.route-design .pc.ml > .mc1 { position: absolute; z-index: 2; }
+.app.route-design :is(.urow, .ucard) :is(.sv2, .qa-menu) { display: inline-grid; place-items: center; width: 32px; height: 32px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .app.route-design :is(.urow, .ucard) .sv2:not(.on), .app.route-design .ucard:not(:hover, :focus-within) > .qa-menu:not(.on) { opacity: 0; }
+  .app.route-design :is(.urow, .ucard):is(:hover, :focus-within) .sv2 { opacity: 1; }
+  /* A list row's actions are no taller than its first line has room for, so the words under it stay clear. */
+  .app.route-design .urow .rr.u > :is(.sv2, .qa-row, .qa-menu) { top: 4px; }
+  .app.route-design .urow .rr.u > :is(.sv2, .qa-menu), .app.route-design .urow .rr.u > .qa-row .ib { height: 28px; }
+  /* The hover actions never cover line 1 (Marc's B3): the line gives up their room, the age goes, and the name shortens. */
+  .app.route-design .urow:is(:hover, :focus-within, :has(.qa-wish.on)) .u1 { padding-inline-end: 192px; }
+  .app.route-design .ucard:is(:hover, :focus-within, :has(.qa-wish.on)) .u1 { padding-inline-end: 146px; }
+  .app.route-design :is(.urow, .ucard):is(:hover, :focus-within, :has(.qa-wish.on)) .u1 > .age { display: none; }
+  .app.route-design :is(.urow, .ucard):not(:hover, :focus-within) .sv2.on { inset-inline-end: 6px; }
+  .app.route-design .ucard:not(:hover, :focus-within) > .sv2.on { inset-inline-end: 12px; }
+  .app.route-design :is(.urow, .ucard):not(:hover, :focus-within):has(.sv2.on) .u1 { padding-inline-end: 26px; }
+}
+
+/* A narrow row is like a narrow card: Done, More, Less and Save are in its "…", which covers no words. */
+.app.route-design .it.urow:not(.mty) { container: feed-row / inline-size; }
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  @container feed-row (max-width: 399px) {
+    .app.route-design .urow .rr.u > .qa-row,
+    .app.route-design .urow:is(:hover, :focus-within) .rr.u > .sv2 { display: none; }
+    .app.route-design .urow:is(:hover, :focus-within, :has(.qa-wish.on)) .u1 { padding-inline-end: 30px; }
+  }
+}
+
+/* Mail's own tray sits in the same place. Its room on line 1 follows how many buttons it has, 27px each (feed/quickActions.css). */
+.app.route-design .it.mty:has(> .tray > :nth-child(6)) { --tray-room: 176px; }
+.app.route-design .it.mty:has(> .tray > :nth-child(7)) { --tray-room: 203px; }
+.app.route-design .it.mty:has(> .tray > :nth-child(8)) { --tray-room: 230px; }
+.app.route-design .it.mty:is(.urow, .mail-row-card) > .tray { top: 9px; inset-inline-end: 8px; }
+.app.route-design .it.mty:is(.urow, .mail-row-card) > .dots { top: 9px; }
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .app.route-design .it.mty:is(.urow, .mail-row-card):is(:hover, :focus-within) .u1 { padding-inline-end: calc(var(--tray-room, 164px)); }
+  .app.route-design .it.mty:is(.urow, .mail-row-card):is(:hover, :focus-within) .u1 > :is(.push, .acct) { display: none; }
+}
+.app.route-design .it.mty:is(.urow, .mail-row-card) .bdg { inset: auto -4px -4px auto; }
+/* A newsletter shelf of rows is one column. */
+.app.route-design .mail-shelf .shf:has(> .urow) { display: block; padding: 0 !important; }
+
+/* ----- The card */
+.app.route-design .pc.ucard {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: start;
+  padding: var(--card-pad); border: 1px solid var(--line); border-radius: var(--card-radius); background: var(--r);
+  box-shadow: none; overflow: visible; transform: none; transition: border-color .14s ease-out;
+}
+.app.route-design .pc.ucard:hover { transform: none; box-shadow: none; border-color: color-mix(in srgb, var(--ink) 24%, var(--line)); }
+.app.route-design .pc.ucard.on,
+.app.route-design .pc.ucard.on:hover {
+  border-color: var(--ai);
+  background: color-mix(in srgb, var(--ai) 8%, var(--r));
+  box-shadow: 0 0 0 1px var(--ai), 0 8px 22px -14px rgba(10, 20, 30, .28);
+}
+/* Mail's plain cards (Test 7, B1): the open one is marked as an open Feed card is. */
+.app.route-design .pc.ml.it.mail-row-card.on,
+.app.route-design .pc.ml.it.mail-row-card.on:hover {
+  border-color: var(--ai);
+  background: color-mix(in srgb, var(--ai) 8%, var(--r));
+  box-shadow: 0 0 0 1px var(--ai), 0 8px 22px -14px rgba(10, 20, 30, .28);
+}
+.app.route-design .pcs > .ucard { grid-column: 1 / -1; }
+.app.route-design .pcs:has(> .ucard) { gap: var(--card-gap); padding: 0; }
+.app.route-design :is(.priority-list, .priority-lower, .priority-more, .priority-unsorted) > .ucard + .ucard { margin-top: var(--card-gap); }
+.app.route-design .ucard > .uch { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.app.route-design .ucard > .uch > .lgo { width: 32px; height: 32px; border-radius: 10px; font-size: 11px; flex: none; }
+.app.route-design .ucard > .uch > .lgo.round { border-radius: 50%; }
+.app.route-design .ucard > .uch > .u1 { flex: 1; }
+.app.route-design .ucard > .ucb { grid-column: 1; min-width: 0; }
+.app.route-design .ucard:not(:has(> .ucp)) > .ucb { grid-column: 1 / -1; }
+.app.route-design .ucard .open { display: block; width: 100%; text-align: left; }
+.app.route-design .ucard .u2 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+  margin: 0; font: 600 19px/1.28 Geist, Inter, system-ui, sans-serif; letter-spacing: -.02em; color: var(--ink); text-wrap: pretty;
+}
+.app.route-design .ucard.k-post .u2 { font-weight: 400; font-size: 16px; line-height: 1.5; letter-spacing: 0; -webkit-line-clamp: 6; line-clamp: 6; }
+.app.route-design .ucard :is(.u3, .why) { -webkit-line-clamp: 3; line-clamp: 3; margin-top: 6px; }
+.app.route-design .ucard > .ucp { grid-column: 2; position: relative; width: 136px; height: 78px; border-radius: 13px; overflow: hidden; background: var(--s); }
+.app.route-design .ucard > .ucp.sq { width: 78px; }
+.app.route-design .ucard > .ucp:has(.pi.has-none):not(:has(.pi > svg)) { display: none; }
+.app.route-design .ucard > .ucp .pi, .app.route-design .ucard > .ucp .pi > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.app.route-design .ucard > .ucp .pi:has(> svg) { display: grid; place-items: center; color: var(--mute); }
+.app.route-design .ucard > .ucp > .du {
+  position: absolute; right: 6px; bottom: 6px; height: auto; padding: 2px 6px; border-radius: 6px;
+  background: rgba(0, 0, 0, .72); color: #fff; font: 600 11px/1.4 Geist, Inter, system-ui, sans-serif;
+}
+.app.route-design .ucard > .u4 { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.app.route-design .ucard > .u4 > .lsn { margin: 0; }
+
+/* The play pill stays on one line. The bar beside it takes the room that is left; without room the pill says "37 min". */
+.app.route-design :is(.pc, .urow) .plb { flex: none; white-space: nowrap; }
+.app.route-design :is(.pc, .urow) .u4 > .lsn { flex: 1 1 180px; min-width: 0; container: play-line / inline-size; }
+.app.route-design :is(.pc, .urow) :is(.u4 > .lsn, .pca) > :is(.item-progress, .prg) { flex: 1 1 48px; width: auto; min-width: 0; margin: 0; }
+@container play-line (max-width: 179px) { .plb-left { display: none; } }
+@container podcast-card (max-width: 340px) { .pca .plb-left { display: none; } }
+
+/* On a narrow card the source keeps its name: Done, More, Less and Save are in the "…" menu there. */
+.app.route-design .pc.ucard { container: feed-card podcast-card / inline-size; }
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  @container feed-card (max-width: 479px) {
+    .app.route-design .ucard > .qa-row,
+    .app.route-design .ucard:is(:hover, :focus-within) > .sv2 { display: none; }
+    .app.route-design .ucard:is(:hover, :focus-within, :has(.qa-wish.on)) > .uch > .u1 { padding-inline-end: 30px; }
+  }
+}
+
+/* ----- Around the rows */
+/* All list titles use Geist; the serif face is for the body of an opened item. No double rule in cards. */
+.app.route-design .nlc .nlt { font-family: Geist, Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.3; letter-spacing: -.01em; }
+.app.route-design .nlc .nlm { border-bottom: 0; padding-bottom: 0; }
+.app.route-design .nlc { border-radius: 16px; box-shadow: 0 0 0 1px var(--line); }
+.app.route-design .nlc.on {
+  background: color-mix(in srgb, var(--ai) 8%, var(--r));
+  box-shadow: 0 0 0 2px var(--ai);
+}
+
+/* One bar for every folded group: quiet surface, three small tiles, name, count, Show. */
+.app.route-design summary.fold { min-height: 52px; padding: 0 16px; border-radius: 18px; margin-top: 14px; }
+
+/* Mail's header (04-mail.html): title, sort menu and Write; then the filter and Cards/List on one line. */
+.app.route-design .mail-design-head { display: grid; gap: 12px; }
+.app.route-design .mail-design-head > .row:first-child > .row { gap: 6px; }
+.app.route-design .mail-design-head .mail-filter-line { display: flex; align-items: center; gap: 10px; }
+.app.route-design .mail-design-head .mail-filter-line > .list-find { flex: 1 1 auto; min-width: 0; margin: 0; }
+.app.route-design .mail-design-head .mail-filter-line > .list-view-line { flex: none; margin: 0; }
+.app.route-design .mail-design-head .mail-sort {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.app.route-design .mail-design-head .mail-sort:hover { background: var(--s); }
+.app.route-design .mail-design-head .mail-sort .ic { color: var(--mute); }
+
+/* Listen & watch rows: the cover or the video still in the tile's place (direction (b)). */
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv) { display: grid; place-items: center; flex: none; overflow: hidden; background: var(--s); color: var(--mute); }
+.app.route-design .urow .rr.u .open > .lwc { width: 56px; height: 56px; border-radius: 12px; }
+.app.route-design .urow .rr.u .open > .lwv { width: 100px; height: 56px; border-radius: 10px; }
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv) > :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv) > svg { width: 22px; height: 22px; }
+/* Line 4 starts at the text, after the cover or still. */
+.app.route-design .urow:has(.open > .lwc) .rr.u > .rx > .u4 { padding-inline-start: calc(56px + var(--row-gap)); }
+.app.route-design .urow:has(.open > .lwv) .rr.u > .rx > .u4 { padding-inline-start: calc(100px + var(--row-gap)); }
+
+/* Selected lead cards and Brief rows: unmistakable 2px accent ring + subtle surface lift across every theme. */
+.app.route-design .pc.on:not(.ucard), .app.route-design .pc.it.on:not(.ucard) {
+  background: color-mix(in srgb, var(--ai) 8%, var(--r));
+  box-shadow: 0 0 0 2px var(--ai), 0 10px 26px -14px rgba(10, 20, 30, .35);
+}
+.app.route-design .bo, .app.route-design .br.on {
+  border-color: var(--ai);
+  background: color-mix(in srgb, var(--ai) 7%, var(--r));
+  box-shadow: 0 0 0 1px var(--ai), 0 8px 22px -14px rgba(10, 20, 30, .28);
+}
+/* Listen & watch, List: a cover or still that cannot be shown gives way to the source's tile, 56 square (Test 7). */
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv) { position: relative; }
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv) > .lw-tile { display: none; }
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv).has-none { width: 56px; border-radius: 12px; }
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv).has-none > .lw-tile { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+.app.route-design .urow .rr.u .open > :is(.lwc, .lwv).has-none:has(> .lw-tile) > svg { display: none; }
+.app.route-design .urow:has(.open > .lwv.has-none) .rr.u > .rx > .u4 { padding-inline-start: calc(56px + var(--row-gap)); }

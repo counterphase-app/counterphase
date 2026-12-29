@@ -1,0 +1,138 @@
+/* L6 local goals preview and versioned JSONC override controls in Settings → Your algorithm & you. */
+.alg-goals, .alg-overrides { display: grid; gap: 12px; }
+.alg-goal-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.alg-goal-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.alg-goal-input:focus-visible, .alg-override-editor:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.alg-goal-meta { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.alg-goal-meta b { display: block; }
+.alg-goal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.alg-goal-preview {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.alg-preview-kicker {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  font-weight: 640;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--voice);
+}
+.alg-goal-preview h4 { margin: 0 0 4px; color: var(--ink); font-size: 1rem; font-weight: 640; }
+.alg-preview-label { display: block; margin-bottom: 6px; color: var(--dim); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.alg-preview-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.alg-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.8125rem;
+}
+.alg-preview-chip b { color: var(--ink); font-weight: 600; }
+.alg-preview-chip em { color: var(--dim); font-style: normal; }
+
+.alg-preview-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.alg-preview-col {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.alg-preview-col h5 { margin: 0; color: var(--ink); font-size: 0.84375rem; font-weight: 640; }
+.alg-preview-list { display: grid; gap: 8px; }
+.alg-preview-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+}
+.alg-preview-row:first-child { padding-top: 0; border-top: 0; }
+.alg-preview-shift {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--card2);
+  color: var(--dim);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.alg-preview-item { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.alg-preview-item b { display: block; color: var(--ink); font-weight: 560; line-height: 1.35; }
+.alg-preview-item em { display: block; color: var(--dim); font-style: normal; font-size: 0.78rem; line-height: 1.35; }
+.alg-preview-tags { flex: none; display: inline-flex; gap: 4px; }
+.alg-preview-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card2);
+  color: var(--dim);
+  font-size: 0.72rem;
+  font-weight: 560;
+}
+.alg-preview-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+.alg-override-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.alg-override-form { display: grid; gap: 10px; }
+.alg-override-editor {
+  width: 100%;
+  min-height: 170px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.alg-override-history { margin-top: 2px; }
+.alg-override-proposal { display: grid; gap: 8px; }
+.alg-override-diff {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card2);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre;
+}
+.alg-diff-line { display: block; color: var(--dim); }
+.alg-diff-del { color: var(--overdue); }
+.alg-diff-add { color: var(--voice); font-weight: 560; }
+
+@media (max-width: 760px) {
+  .alg-preview-grid { grid-template-columns: 1fr; }
+  .alg-goal-form .btn, .alg-preview-foot .btn, .alg-goal-actions .btn { min-height: 40px; }
+}

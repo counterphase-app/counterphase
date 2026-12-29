@@ -1,0 +1,79 @@
+/* Local agent sessions in Brief, Projects and Settings. */
+.session-need .msg-controls { padding-left: 0; }
+.session-need .need-acts { margin-left: 0; align-items: center; }
+.session-open-btn { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; white-space: nowrap; }
+.session-need .session-dismiss-btn { margin-left: 0; font-size: var(--type-small); }
+.session-dismiss-btn:hover { background: var(--card2); color: var(--ink); }
+
+/* Brief → Projects session rows: plain link with icon; right-aligned on desktop, bottom-left at 390. */
+.work-row.agent-session-row { padding-right: 16px; }
+.work-text.session-work-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: baseline;
+}
+.session-work-text > * { grid-column: 1; }
+.session-work-text > .session-row-title { grid-column: 1; grid-row: 1; }
+.session-work-text > .session-row-acts { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+
+.session-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-size: var(--type-small);
+  font-weight: 560;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.session-open-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.session-waiting-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 0.84375rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+/* Projects page neutral pills (sunk fill, dim text, no amber) and dim speech-bubble icon. */
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--card2);
+  color: var(--dim);
+  font-size: 0.78125rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.agent-session-card { padding: 14px 16px; display: grid; gap: 8px; }
+.session-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.session-card-titles { min-width: 0; flex: 1 1 12rem; }
+.session-card-titles h3 { margin: 0; font-size: 0.96875rem; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.session-card-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.session-card-question { margin: 0; display: flex; align-items: flex-start; gap: 7px; color: var(--ink); font-size: 0.875rem; line-height: 1.48; white-space: pre-line; overflow-wrap: anywhere; }
+.session-card-question svg { flex: none; margin-top: 3px; color: var(--dim); }
+.session-card-last { margin: 0; color: var(--dim); font-size: 0.84375rem; line-height: 1.42; overflow-wrap: anywhere; }
+
+.session-source-list li { align-items: center; }
+.session-reminder-row { margin-top: 10px; }
+.session-how-details { margin-top: 6px; }
+.session-how-details summary { cursor: pointer; color: var(--dim); font-size: 0.8125rem; font-weight: 560; }
+.session-how-details summary:hover { color: var(--ink); }
+.session-how-details p { margin-top: 4px; }
+
+@media (max-width: 640px) {
+  .work-text.session-work-text { display: flex; flex-direction: column; align-items: flex-start; }
+  .session-work-text > .session-row-acts { margin-top: 6px; }
+  .session-card-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .session-card-titles { flex: 0 0 auto; }
+  .session-card-right { justify-content: flex-start; }
+}

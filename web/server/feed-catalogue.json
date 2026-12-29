@@ -1,0 +1,176 @@
+{
+  "format": "counterphase-feed-catalogue-1",
+  "note": "Public feeds matched to topics during setup. Edit freely. Every feed was fetched and parsed on 13 December 2026.",
+  "starter": ["world", "technology", "science", "business", "design"],
+  "topics": [
+    {
+      "id": "technology", "label": "Technology",
+      "aliases": ["tech", "gadgets", "startups", "hacker news"],
+      "feeds": [
+        { "title": "Ars Technica", "url": "https://feeds.arstechnica.com/arstechnica/index" },
+        { "title": "The Verge", "url": "https://www.theverge.com/rss/index.xml" },
+        { "title": "Hacker News front page", "url": "https://hnrss.org/frontpage" }
+      ]
+    },
+    {
+      "id": "ai", "label": "Artificial intelligence",
+      "aliases": ["machine learning", "llm", "llms", "generative ai"],
+      "feeds": [
+        { "title": "MIT Technology Review", "url": "https://www.technologyreview.com/feed/" },
+        { "title": "Simon Willison", "url": "https://simonwillison.net/atom/everything/" },
+        { "title": "Import AI", "url": "https://importai.substack.com/feed" }
+      ]
+    },
+    {
+      "id": "programming", "label": "Programming",
+      "aliases": ["software", "coding", "software engineering", "developer", "developers", "web development", "open source"],
+      "feeds": [
+        { "title": "Martin Fowler", "url": "https://martinfowler.com/feed.atom" },
+        { "title": "Lobsters", "url": "https://lobste.rs/rss" },
+        { "title": "Smashing Magazine", "url": "https://www.smashingmagazine.com/feed/" }
+      ]
+    },
+    {
+      "id": "design", "label": "Design",
+      "aliases": ["graphic design", "product design", "industrial design", "typography", "ux", "interiors"],
+      "feeds": [
+        { "title": "Dezeen", "url": "https://www.dezeen.com/feed/" },
+        { "title": "Design Week", "url": "https://www.designweek.co.uk/feed/" }
+      ]
+    },
+    {
+      "id": "architecture", "label": "Architecture",
+      "aliases": ["architects", "buildings", "urbanism", "urban planning", "cities"],
+      "feeds": [
+        { "title": "Dezeen Architecture", "url": "https://www.dezeen.com/architecture/feed/" },
+        { "title": "ArchDaily", "url": "https://feeds.feedburner.com/Archdaily" }
+      ]
+    },
+    {
+      "id": "art", "label": "Art",
+      "aliases": ["arts", "visual art", "illustration", "craft"],
+      "feeds": [
+        { "title": "Colossal", "url": "https://www.thisiscolossal.com/feed/" },
+        { "title": "The Public Domain Review", "url": "https://publicdomainreview.org/rss.xml" }
+      ]
+    },
+    {
+      "id": "photography", "label": "Photography",
+      "aliases": ["photo", "photos", "cameras"],
+      "feeds": [{ "title": "PetaPixel", "url": "https://petapixel.com/feed/" }]
+    },
+    {
+      "id": "science", "label": "Science",
+      "aliases": ["physics", "biology", "mathematics", "maths", "math", "research"],
+      "feeds": [
+        { "title": "Quanta Magazine", "url": "https://www.quantamagazine.org/feed/" },
+        { "title": "New Scientist", "url": "https://www.newscientist.com/feed/home/" },
+        { "title": "Nature", "url": "https://www.nature.com/nature.rss" }
+      ]
+    },
+    {
+      "id": "space", "label": "Space",
+      "aliases": ["astronomy", "nasa", "spaceflight", "cosmology"],
+      "feeds": [
+        { "title": "NASA", "url": "https://www.nasa.gov/feed/" },
+        { "title": "SpaceNews", "url": "https://spacenews.com/feed/" }
+      ]
+    },
+    {
+      "id": "climate", "label": "Climate and environment",
+      "aliases": ["environment", "climate change", "nature conservation", "sustainability", "energy"],
+      "feeds": [
+        { "title": "Carbon Brief", "url": "https://www.carbonbrief.org/feed/" },
+        { "title": "Grist", "url": "https://grist.org/feed/" },
+        { "title": "Yale Environment 360", "url": "https://e360.yale.edu/feed.xml" }
+      ]
+    },
+    {
+      "id": "world", "label": "World news",
+      "aliases": ["news", "international news", "current affairs", "politics", "geopolitics"],
+      "feeds": [
+        { "title": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+        { "title": "The Guardian World", "url": "https://www.theguardian.com/world/rss" },
+        { "title": "Deutsche Welle", "url": "https://rss.dw.com/rdf/rss-en-all" }
+      ]
+    },
+    {
+      "id": "business", "label": "Business and economics", "short": "Business",
+      "aliases": ["business", "economics", "economy", "finance", "markets"],
+      "feeds": [
+        { "title": "BBC Business", "url": "https://feeds.bbci.co.uk/news/business/rss.xml" },
+        { "title": "Marginal Revolution", "url": "https://marginalrevolution.com/feed" }
+      ]
+    },
+    {
+      "id": "books", "label": "Books",
+      "aliases": ["literature", "reading", "fiction", "writing", "poetry"],
+      "feeds": [
+        { "title": "Literary Hub", "url": "https://lithub.com/feed/" },
+        { "title": "The Guardian Books", "url": "https://www.theguardian.com/books/rss" }
+      ]
+    },
+    {
+      "id": "ideas", "label": "Ideas and long reads",
+      "aliases": ["ideas", "long reads", "longreads", "essays", "philosophy", "history", "psychology"],
+      "feeds": [
+        { "title": "Aeon", "url": "https://aeon.co/feed.rss" },
+        { "title": "Longreads", "url": "https://longreads.com/feed/" },
+        { "title": "The Marginalian", "url": "https://www.themarginalian.org/feed/" }
+      ]
+    },
+    {
+      "id": "film", "label": "Film and TV",
+      "aliases": ["film", "films", "movies", "cinema", "tv", "television"],
+      "feeds": [
+        { "title": "RogerEbert.com", "url": "https://www.rogerebert.com/feed" },
+        { "title": "The Guardian Film", "url": "https://www.theguardian.com/film/rss" }
+      ]
+    },
+    {
+      "id": "music", "label": "Music",
+      "aliases": ["albums", "concerts", "bands"],
+      "feeds": [
+        { "title": "Stereogum", "url": "https://www.stereogum.com/feed/" },
+        { "title": "Pitchfork News", "url": "https://pitchfork.com/feed/feed-news/rss" }
+      ]
+    },
+    {
+      "id": "food", "label": "Food",
+      "aliases": ["cooking", "recipes", "restaurants", "baking"],
+      "feeds": [{ "title": "The Guardian Food", "url": "https://www.theguardian.com/food/rss" }]
+    },
+    {
+      "id": "travel", "label": "Travel",
+      "aliases": ["places", "holidays"],
+      "feeds": [
+        { "title": "Atlas Obscura", "url": "https://www.atlasobscura.com/feeds/latest" },
+        { "title": "The Guardian Travel", "url": "https://www.theguardian.com/travel/rss" }
+      ]
+    },
+    {
+      "id": "health", "label": "Health",
+      "aliases": ["medicine", "wellbeing", "wellness", "fitness"],
+      "feeds": [
+        { "title": "STAT", "url": "https://www.statnews.com/feed/" },
+        { "title": "The Guardian Wellbeing", "url": "https://www.theguardian.com/lifeandstyle/health-and-wellbeing/rss" }
+      ]
+    },
+    {
+      "id": "sport", "label": "Sport",
+      "aliases": ["sports", "football", "soccer", "tennis", "cricket", "rugby"],
+      "feeds": [
+        { "title": "BBC Sport", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
+        { "title": "The Guardian Sport", "url": "https://www.theguardian.com/sport/rss" }
+      ]
+    },
+    {
+      "id": "games", "label": "Video games",
+      "aliases": ["games", "gaming", "video game"],
+      "feeds": [
+        { "title": "Eurogamer", "url": "https://www.eurogamer.net/feed" },
+        { "title": "Rock Paper Shotgun", "url": "https://www.rockpapershotgun.com/feed" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+/* Your algorithm → People: calm person-only list with linked identities, why-this and explicit controls. */
+.alg-people h4 { margin: 18px 0 6px; color: var(--dim); font-size: 0.8125rem; font-weight: 600; }
+.alg-people-list { border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+.alg-people-list > li + li { border-top: 1px solid var(--line); }
+.alg-people-list > .is-open { background: var(--voice-soft); }
+.alg-people-line { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 11px 14px; text-align: left; }
+.alg-people-line:hover { background: color-mix(in srgb, var(--sel) 55%, transparent); }
+.alg-people-line:focus-visible { outline-offset: -2px; border-radius: 14px; }
+.alg-people-line > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.alg-people-head-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.alg-people-line i { color: var(--dim); font-size: 0.8125rem; font-style: normal; }
+.alg-people-line em, .alg-people-suggestion em { display: block; margin-top: 2px; color: var(--text); font-size: 0.8125rem; line-height: 1.45; font-style: normal; }
+.alg-people-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; margin-top: 1px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.72rem; font-weight: 640; }
+.alg-people-avatar.is-up { border-color: color-mix(in srgb, var(--voice) 45%, var(--line)); background: var(--voice-soft); color: var(--voice); }
+.alg-people-chevron { flex: none; margin-top: 2px; color: var(--dim); transition: transform 0.15s; }
+.is-open .alg-people-chevron { transform: rotate(180deg); }
+
+.alg-people-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.alg-people-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 0.72rem; font-weight: 560; line-height: 1.4; color: var(--dim); background: var(--bg); }
+.alg-people-badge.is-family, .alg-people-badge.is-important { border-color: color-mix(in srgb, var(--voice) 40%, var(--line)); color: var(--voice); background: var(--voice-soft); }
+
+.alg-people-about { padding: 0 14px 14px 51px; }
+.alg-people-places { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; color: var(--dim); font-size: 0.8125rem; }
+.alg-people-identities { display: grid; gap: 6px; margin-bottom: 10px; }
+.alg-people-identities li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 0.8125rem; }
+.alg-people-id-kind { flex: none; font-size: 0.72rem; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: 0.03em; }
+.alg-people-id-value { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.alg-people-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 8px; }
+.alg-people-tools .btn.is-active { border-color: var(--voice); background: var(--voice-soft); color: var(--voice); font-weight: 600; }
+
+.alg-people-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 14px; }
+.alg-people-suggestion-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.alg-people-suggestion-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.alg-people-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.alg-people-mode-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.alg-people-access { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--dim); }
+.alg-people-status { margin-bottom: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 0.84375rem; }
+.alg-people-problem { color: var(--mail); font-size: 0.8125rem; }
+.alg-people-none { margin-top: 12px; color: var(--text); }
+
+.reader-why { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.why-people-link { font-size: 0.8125rem; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .alg-people-list :is(button, select) { scroll-margin-block: 9.5rem 5.5rem; }
+  .alg-people-about { padding-left: 14px; }
+  .alg-people-tools .btn, .alg-people-suggestion-actions .btn, .alg-people-mode-buttons .btn { min-height: 40px; }
+}

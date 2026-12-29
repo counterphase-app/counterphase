@@ -1,0 +1,67 @@
+/* Library: unified Saved, Notes & highlights, In progress, and History inside the designed shell. */
+.library-head .list-title { display: flex; align-items: center; gap: 8px; }
+.lib-tabs-wrap { margin-top: 12px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.lib-tabs-wrap::-webkit-scrollbar { display: none; }
+/* As wide as its tabs, so the last count is never cut off. A narrow list first makes the tabs smaller, then scrolls. */
+.lib-tabs { display: inline-flex; flex-wrap: nowrap; width: max-content; max-width: none; gap: 2px; padding: 3px; border-radius: 99px; background: var(--s, var(--card2)); }
+.lib-tabs button { flex: none; min-height: 34px; padding: 0 13px; border-radius: 99px; color: var(--mute, var(--dim)); font-size: 0.84375rem; font-weight: 560; white-space: nowrap; }
+.lib-tabs button:hover { color: var(--ink); }
+.lib-tabs button[aria-selected='true'] { background: var(--r, var(--card)); color: var(--ink); font-weight: 620; box-shadow: 0 0 0 1px var(--line); }
+.app.dark .lib-tabs button[aria-selected='true'],
+.app.harbour .lib-tabs button[aria-selected='true'] { background: var(--sel); }
+/* "Notes & highlights" reads "Notes" in a narrow window, and wherever the list is too narrow for the whole row. */
+@media (max-width: 899px) {
+  .lib-tabs .lib-more { display: none; }
+}
+@container feed-heading (max-width: 298px) {
+  .lib-tabs .lib-more { display: none; }
+}
+.tab-count { margin-left: 4px; color: var(--mute, var(--dim)); font-size: 0.75rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+@container feed-heading (max-width: 479px) {
+  .lib-tabs button { padding: 0 8px; font-size: 0.8125rem; }
+}
+@container feed-heading (max-width: 409px) {
+  .lib-tabs { gap: 0; }
+  .lib-tabs button { padding: 0 6px; font-size: 0.75rem; }
+  .tab-count { margin-left: 2px; font-size: 0.6875rem; }
+}
+
+.lib-kind-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.lib-kind-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--r, var(--card)); color: var(--mute, var(--dim)); font-size: 0.8125rem; font-weight: 540; white-space: nowrap; }
+.lib-kind-chip:hover { color: var(--ink); background: var(--s, var(--card2)); }
+.lib-kind-chip.on { border-color: color-mix(in srgb, var(--ink) 35%, var(--line)); background: var(--sel); color: var(--ink); font-weight: 620; }
+
+.lib-list { display: flex; flex-direction: column; }
+/* The words shorten; the buttons stand beside them in room of their own, so a long title never lies over them. */
+.app.route-design .lib-row.has-remove .rr.u { display: flex; align-items: flex-start; }
+.app.route-design .lib-row.has-remove .rr.u > .rx { flex: 1 1 0; min-width: 0; padding-inline-end: 6px; }
+.app.route-design .lib-row.has-remove .rr.u > :is(.qa-menu, .lib-remove) {
+  position: relative; z-index: 2; inset: auto; display: inline-grid; place-items: center; flex: none;
+  width: 32px; height: 32px; margin: -6px 0 0; color: var(--mute); background: none; box-shadow: none; opacity: 1;
+}
+.app.route-design .lib-row.has-remove .rr.u > .lib-remove { margin-inline-end: -6px; }
+.app.route-design .lib-row.has-remove .rr.u > :is(.qa-menu, .lib-remove):is(:hover, :focus-visible) { background: var(--sel); color: var(--ink); }
+.app.route-design .it.urow.lib-row.has-remove .u1 { padding-inline-end: 0; }
+.app.route-design .it.urow.lib-row.has-remove .u1 > .age { display: inline; }
+.lib-row .lib-row-status { color: var(--mute, var(--dim)); font-weight: 500; }
+.lib-saved-at { display: block; color: var(--mute, var(--dim)); font-size: 13px; line-height: 18px; }
+.lib-u4 { width: 100%; }
+.lib-progress-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
+.lib-prg { flex: 1 1 80px; max-width: 160px; min-width: 48px; }
+.lib-inline-act { height: 30px; padding: 0 10px; font-size: 0.8125rem; margin-left: auto; }
+.lib-history-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 0 4px; }
+.lib-day-group + .lib-day-group { margin-top: 16px; }
+.lib-day-group > h2 { margin: 0 0 6px; padding: 0 14px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.lib-new-note { margin: 0 0 12px; }
+.lib-own-notes { margin: 0 0 20px; }
+.lib-own-notes > h2 { margin: 0 0 6px; padding: 0 14px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.lib-empty { margin-top: 8vh; }
+
+.mail-design-head > .row { gap: 6px; }
+.mail-design-head > .row > .row { flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+/* Beside Sort, Group and Write the row can be too long: Write becomes its pencil first, then the buttons take a line of their own. */
+.mail-design-head > .row:first-child { flex-wrap: wrap; }
+@container mail-heading (max-width: 400px) {
+  .mail-design-head [data-action='mail-write'] > span { display: none; }
+}

@@ -1,0 +1,75 @@
+/* Reader actions use the design's buttons. The bar measures its own contents before folding actions. */
+.route-design [data-reader-toolbar] { min-width: 0; flex-wrap: nowrap; }
+.route-design [data-reader-toolbar] > * { flex-shrink: 0; }
+.route-design .vch > [data-reader-toolbar] { flex: 1 1 0; justify-content: flex-end; }
+.qa-wish.on, .qa-menu.on, [data-active-overflow], [data-menu="item"][data-felt] { background: var(--sel); box-shadow: inset 0 0 0 1px var(--ink); }
+
+@container feed-reader (max-width: 620px) {
+  .route-design .vch { flex-wrap: wrap; }
+  .route-design .vch > [data-reader-toolbar] { flex: 1 0 100%; justify-content: flex-start; margin-inline-start: 0; }
+  .route-design .vch > [data-reader-toolbar] > .push { margin-inline-start: auto; }
+}
+.route-design .pc .pch > div { min-width: 0; }
+.route-design .pc .pca { flex-wrap: wrap; }
+.route-design .pc .pca > .qa-row { flex-wrap: nowrap; }
+.route-design .pc .qa-row > .ib { width: 26px; height: 28px; }
+/* Keep Play, Save and More actions together on a narrow podcast card.
+   Container lives on the card itself so .open::after is never trapped inside .pcb. */
+.route-design .pc.k-podcast { container: podcast-card / inline-size; }
+@container podcast-card (max-width: 400px) {
+  .route-design .pc.k-podcast .pca > .qa-row { display: none; }
+}
+
+@media (max-width: 760px) {
+  .route-design [data-reader-toolbar] { gap: 4px; }
+  .route-design [data-reader-toolbar] :is(.qa-done, [data-action="save"]) { width: 40px; padding: 0; gap: 0; font-size: 0; }
+  .route-design [data-reader-toolbar] > .desk { display: inline-flex !important; }
+  .route-design .vch > [data-reader-toolbar] { flex: 1 0 100%; justify-content: flex-start; }
+}
+
+.route-design [data-reader-toolbar] > [data-overflowed] { display: none !important; }
+.route-design [data-reader-toolbar] > [data-toolbar-compact] > span { display: none; }
+
+.item-card > .qa-row, .it.lo > .qa-row { position: absolute; inset-inline-end: 4px; top: 4px; }
+.qa-row { display: flex; gap: 2px; align-items: center; }
+.qa-row .ib { width: 28px; height: 28px; }
+.qa-menu { display: inline-flex; gap: 2px; }
+.rr > .qa-menu, .it.lo > .qa-menu, .feed-type-row > .qa-menu {
+  position: absolute; inset-inline-end: 0; top: 0;
+}
+.route-design .it.lo:has(> .qa-menu) > .open { padding-inline-end: 48px; }
+.feed-type-row > .qa-menu { top: 4px; inset-inline-end: 4px; }
+.feed-type-row > .qa-row { inset-inline-end: 38px; }
+.route-design .rr > .qa-row { position: absolute; inset-inline-end: 0; bottom: 0; }
+.route-design .rr > .qa-row, .route-design .it.lo > .qa-row, .feed-type-row > .qa-row {
+  background: var(--card); border-radius: 9px; box-shadow: -8px 0 8px var(--card);
+}
+.route-design .it.lo > .qa-row { top: 50%; translate: 0 -50%; inset-inline-end: 72px; }
+.route-design .rr > .qa-menu { top: auto; bottom: 0; }
+
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .rr > .qa-menu, .it.lo > .qa-menu { opacity: 0; }
+  :is(.it, .pc):is(:hover, :focus-within) .qa-menu { opacity: 1; }
+  .route-design .rr > .qa-row { inset-inline-end: 38px; }
+  .route-design .it.lo > .qa-menu { top: 50%; translate: 0 -50%; inset-inline-end: 34px; }
+  .route-design .it.lo:has(> .qa-menu) > .open { padding-inline-end: 34px; }
+  .qa-row { opacity: 0; pointer-events: none; }
+  :is(.it, .pc, .feed-type-row, .feed-card):is(:hover, :focus-within) .qa-row,
+  .qa-row:has(.qa-wish.on) { opacity: 1; pointer-events: auto; }
+  .route-design .rr > .qa-row { padding-inline: 2px; }
+  .item-card:focus-within > .tray { opacity: 1; pointer-events: auto; }
+  .route-design .it.mty > .tray { top: 2px; padding: 0; }
+  .route-design .it.nlc > .tray { top: 4px; right: 6px; padding: 0; }
+  .route-design .it:is(.mty, .nlc) > .tray > .tray-btn { width: 26px; height: 24px; }
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 760px) {
+  .qa-row { display: none; }
+  .route-design .rr:has(> .qa-menu) > .rx { padding-inline-end: 46px; }
+  .route-design .pc .qa-menu, .route-design .rr .qa-menu, .route-design .it.lo .qa-menu, .feed-type-row .qa-menu { min-width: 44px; min-height: 44px; }
+  .route-design .rr.v > .qa-menu { bottom: 0; }
+}
+
+.route-design .tray-btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ink); border-radius: 7px; }
+
+.feed-card-actions .qa-menu, .editorial-lead-actions .qa-menu { min-width: 36px; min-height: 36px; }

@@ -1,0 +1,44 @@
+/* Pictures in lists and above a text. */
+.thumb, .reader-picture { position: relative; display: grid; flex: none; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--tone) 14%, var(--card2)); color: var(--tone); }
+.thumb > svg, .reader-picture > svg { opacity: 0.6; }
+.thumb { width: 84px; height: 56px; border-radius: 9px; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.thumb.is-youtube-thumb { width: 104px; height: auto; aspect-ratio: 16 / 9; }
+.is-youtube-thumb > svg { display: none; }
+.is-youtube-thumb::before {
+  content: '';
+  position: absolute;
+  width: 25px;
+  height: 18px;
+  border-radius: 6px;
+  background: rgb(15 17 22 / 78%);
+}
+.is-youtube-thumb::after { position: absolute; color: #fff; }
+.item-body { display: flex; align-items: flex-start; gap: 12px; margin-top: 7px; }
+.item-text { flex: 1; min-width: 0; }
+.item-body .item-title { margin-top: 0; }
+.reader-why + .reader-picture { margin-top: 18px; }
+.reader-picture { width: 100%; aspect-ratio: 16 / 8; margin-bottom: 20px; border-radius: 13px; }
+.reader-picture img { width: 100%; height: 100%; object-fit: cover; }
+.reader-picture.is-square { width: auto; max-width: max-content; aspect-ratio: auto; background: none; }
+.reader-picture.is-square img { width: auto; max-width: 100%; height: auto; max-height: 220px; border-radius: 13px; }
+.kind-reading .reader-picture { border-radius: 18px; }
+.kind-reading .reader-picture.is-shown { aspect-ratio: auto; background: none; }
+.kind-reading .reader-picture img { display: block; width: auto; max-width: 100%; height: auto; max-height: min(32vh, 320px); object-fit: contain; }
+.reader-picture.has-none { display: none; }
+/* The fade-in is in pictures.js, once per picture. As a CSS animation it ran again whenever a row moved. */
+@media (max-width: 760px) {
+  .item-body { gap: 10px; margin-top: 3px; }
+  .item-list .thumb { width: 66px; height: 50px; margin-top: 2px; border-radius: 8px; }
+  .item-list .is-youtube-thumb { width: clamp(64px, 21vw, 96px); height: auto; }
+}
+.video-poster { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.video-poster > svg { display: none; }
+.video-poster img { width: 100%; height: 100%; object-fit: cover; }
+/* The picture gets exactly the room of its frame and is cropped around its middle, not from the top. */
+:is(.thumb, .lwc, .lwv, .feed-card-picture)[data-picture] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* A picture of a video always fills a 16:9 frame. `pictures.js` gives a poor one a smaller frame (--picture-fit). */
+.thumb.is-video { width: 100px; height: auto; aspect-ratio: 16 / 9; }
+.route-design .k-video > .pim { aspect-ratio: 16 / 9; }
+:is(.k-video > .pim, .is-video-media) [data-picture] { max-width: var(--picture-fit, none); margin-inline: auto; }
+.kind-reading .article-text > figure:first-child .article-picture img { max-height: min(32vh, 320px); }

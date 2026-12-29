@@ -1,66 +1,113 @@
 # Counterphase
 
-Counterphase is a Mac app that works like noise cancellation for incoming information. It reads your mail, reminders, calendar, feeds, podcasts and messages from your AI agents, puts what needs you at the top, holds back what can wait, and helps you deal with things quickly using AI that can run entirely on your Mac.
+**Your agent is your algorithm.** Counterphase gives your personal agent a place to bring you the stories, episodes and messages worth your time. You choose the sources, the rules and the model. It runs on your computer and opens in your browser.
 
-I made it because it helps me. I don't know if anyone else is interested, but if you are and would like to help build it, contributions are welcome.
+**Beta for Mac and Linux.** Coming soon to iPhone and iPad.
 
-![Counterphase Brief: AT A GLANCE overview, agents waiting for you, today's agenda and the side panel](site/img/brief.webp)
+[Watch the 47-second film](site/tour.mp4) · [Features and setup](web/README.md) · [Security](SECURITY.md)
 
-## What it does
+![A pocket-sized AI lab in Counterphase](site/cover.jpg)
 
-- **Brief and Ask:** one calm page for today, with 1-click Archive and full keyboard navigation. Ask answers from what your items say, shows its sources, and offers Reply, New email, Add event and Add reminder.
-- **Mail:** iCloud, Gmail and Outlook, sorted on your Mac into what matters now, what is worth reading and what can wait.
-- **Feeds and podcasts:** RSS, newsletters, YouTube, Mastodon, Bluesky and X via Grok; a podcast player with transcripts (from the show, or made on your Mac if you choose) that you can summarise and ask about.
-- **Read later, Agents and Agenda:** a Reading list where each kind looks different; your coding and personal agents in one place; calendar and reminders together.
-- **It learns:** the What Counterphase learnt card shows, in plain words, what your actions have taught it.
+[Quick start and mail setup](https://counterphase.app/#quick-start) · [Privacy and agent access](https://counterphase.app/#security) · [Roadmap](https://counterphase.app/#roadmap)
 
-## Status
+## Get started
 
-Counterphase is an **early beta**. I use it every day, but it changes often, some parts are unfinished, and things will break. Please keep that in mind before you point it at an inbox you care about.
+[Download the browser beta kit](https://github.com/counterphase-app/counterphase/releases/latest/download/Counterphase.zip), extract it and open a terminal in the folder containing `plugin`. Keep the folder for updates. On [Windows with WSL](web/README.md#windows-with-wsl), extract it under your Linux home folder and run the commands inside Ubuntu. Windows support is experimental.
 
-Your data stays on your Mac. If you choose a cloud model, the text for each task goes to that provider under your own API key; you can use a local model instead, or switch AI off.
+Choose **one** route. If you already have an agent, you can ask it to follow the matching steps below using the extracted kit. Review permissions before approving.
 
-## Requirements
-
-- macOS 15 or later
-- A Mac with Apple silicon (M1 or later); Intel Macs are not supported
-- For building from source: Xcode 26 or later (Swift 6)
-
-## Install
-
-**Download:** get the latest `.dmg` from [counterphase.app/download](https://counterphase.app/download), open it and drag Counterphase to Applications.
-
-**Homebrew:**
+### Claude Code
 
 ```sh
-brew tap counterphase-app/tap
-brew install --cask counterphase
+sh ./plugin/install.sh claude --marketplace "$PWD"
 ```
 
-The cask lives in [counterphase-app/homebrew-tap](https://github.com/counterphase-app/homebrew-tap). Releases are signed with a Developer ID and notarised by Apple, and Counterphase updates itself (Settings → General, or Check for Updates… in the Counterphase menu). What changed in each version is in [CHANGELOG.md](CHANGELOG.md) and on [counterphase.app/changelog.html](https://counterphase.app/changelog.html).
-
-The on-device models (the GLiNER classifier and the built-in assistant model) are not part of the download. Counterphase offers to fetch them during setup, and you can skip them.
-
-## Build from source
+### Codex
 
 ```sh
-git clone https://github.com/counterphase-app/counterphase.git
-cd counterphase
-make counterphase       # Debug build into .build/xcode
-make counterphase-run   # build, install to ~/Applications and launch
-make test               # the package's unit tests (swift test)
+sh ./plugin/install.sh codex --marketplace "$PWD"
 ```
 
-The code lives in the Swift package `Packages/ToplineKit`; the Xcode project is a thin app shell around it. (Topline was the project's working name, and the package and project still carry it.) To build with your own signing team, change `DEVELOPMENT_TEAM` in the Counterphase target.
+### Antigravity
 
-## Contributing
+Use the Antigravity CLI. This integration is experimental.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues go through [SECURITY.md](SECURITY.md), not public issues.
+```sh
+agy plugin install ./plugin
+```
 
-## Disclaimer
+### Connect your agent
 
-Counterphase is a personal project, provided as is, without warranty (see [LICENSE](LICENSE)). Use it at your own risk. AI summaries and suggestions can be wrong; check anything important. You are responsible for what you send and to whom.
+Review the requested permissions. If setup doesn’t start, open a fresh agent session and ask it to **Set up Counterphase**. Choose your sources and mark private accounts in the browser. When the agent first requests access, check its name under **Settings → Privacy & agents → Connected agents**. Approve it there if you want to grant access, then repeat the request.
 
-## Licence
+### Run directly
 
-MIT. See [LICENSE](LICENSE).
+```sh
+sh ./plugin/counterphase.sh plan
+sh ./plugin/counterphase.sh install
+sh ./plugin/counterphase.sh open
+```
+
+Review the plan before confirming installation. Open the app on macOS with `"$HOME/Library/Application Support/Counterphase Program/bin/counterphase" open`. On Linux or WSL use `~/.local/share/counterphase-program/bin/counterphase open`.
+
+Choose a loaded local model in llama.cpp, Ollama or LM Studio, a supported cloud provider, or an OpenAI-compatible server under **Own address**. **Continue without AI** keeps feeds and mail available with a Brief that lists new items without AI summaries.
+
+### OpenCode and other MCP clients
+
+For a local MCP client, use the absolute path to the installed executable above as its command and pass `["mcp", "--agent", "My agent"]` as arguments. Use a distinct name and approve the first request in the browser. This gives the agent tools over standard input and output. The model that prepares the Brief is chosen separately.
+
+For [OpenCode](https://opencode.ai/docs/mcp-servers/), run the direct setup first. Merge this example into your existing configuration. Replace the first command entry with the full installed path, including your home directory. Restart OpenCode and ask it to list Counterphase tools. The local MCP connection was checked on Linux.
+
+```json
+{
+  "mcp": {
+    "counterphase": {
+      "type": "local",
+      "command": ["/absolute/path/to/counterphase", "mcp", "--agent", "OpenCode"],
+      "enabled": true
+    }
+  }
+}
+```
+
+## Updates
+
+Installed copies check for signed server releases every six hours by default while running. You can change the interval or disable checks in Settings. When an update appears, ask your agent to **check for Counterphase updates and ask before installing**. Or run these commands from the kit folder and review the prompt.
+
+```sh
+sh ./plugin/counterphase.sh update --check
+sh ./plugin/counterphase.sh update
+```
+
+The server update leaves the agent plugin separate. If the release notes call for a new plugin, download the new kit and follow the instructions for your agent. Follow [Releases](https://github.com/counterphase-app/counterphase/releases) for announcements.
+
+## What to try
+
+- Follow RSS feeds, podcasts, YouTube channels, Bluesky and Mastodon accounts. X uses the Grok API and requires an xAI key.
+- Check the Brief for a message that needs a reply or a story worth reading. Use More and Less to change what comes up next.
+- Bring in mail, calendars and reminders. Open [Ask](web/README.md#ask) to explore a topic or get help drafting a reply.
+- Choose a supported signed-in Claude Code or Codex session, a provider API key, or a local model through Ollama or LM Studio. Plugin installation and model choice are separate. Provider limits and charges may apply.
+
+## Privacy
+
+The server runs locally. A cloud model receives the content it needs for tasks you enable, including automatic summaries. Mark a mail or calendar account **private** during setup to keep its contents out of Counterphase's agent requests. Enter credentials in Counterphase, never in agent chat. [Read about account access](web/README.md#learning-and-privacy) and [report security issues privately](SECURITY.md).
+
+## Report a bug
+
+[Search existing issues](https://github.com/counterphase-app/counterphase/issues) first. If the problem is new, [open a bug report](https://github.com/counterphase-app/counterphase/issues/new?template=bug_report.yml) or email hello@counterphase.app. GitHub issues are public. You can ask your agent for help with this prompt.
+
+> Draft a Counterphase bug report using only what I describe. Include the version, OS, browser, agent, steps, expected result and actual result. Ask for missing details. Use invented examples. Omit personal details, mail, calendar entries, tokens, private links, logs and screenshots. Show me the draft and wait for my approval before posting to counterphase-app/counterphase.
+
+[Report security issues privately](SECURITY.md).
+
+## Talk to us
+
+[Email hello@counterphase.app](mailto:hello@counterphase.app) for general enquiries. [Report security issues privately](SECURITY.md).
+
+[Ask a question](https://github.com/counterphase-app/counterphase/discussions/categories/q-a), [suggest an idea](https://github.com/counterphase-app/counterphase/discussions/categories/ideas) or [share your setup](https://github.com/counterphase-app/counterphase/discussions/categories/show-and-tell). For a reproducible problem, [file a bug](https://github.com/counterphase-app/counterphase/issues/new?template=bug_report.yml). Remove personal details from screenshots and logs.
+
+## Make it yours
+
+Counterphase is a starting point. Fork it, change the layout, or tune the [ranking rules](web/server/standard/algorithm.jsonc). [Feature requests](https://github.com/counterphase-app/counterphase/issues/new?template=feature_idea.yml) and [pull requests](CONTRIBUTING.md) are welcome. Free under the [MIT licence](LICENSE).
+
+The browser is the current interface. Native iPhone, iPad and Mac clients are planned. The earlier [Mac beta](https://github.com/counterphase-app/counterphase/releases/tag/v0.1.2) remains available separately.

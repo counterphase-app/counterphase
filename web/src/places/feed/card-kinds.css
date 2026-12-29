@@ -1,0 +1,117 @@
+/*
+ * Feed cards by kind (owner's request, 22 December 2026). Articles and newsletters are the neutral card of design/rows.css.
+ * The others differ by shape first and tint second, so that the difference stays in dark themes and without colour.
+ *   .fk          a row or card of the Feed list (not of the Brief or Library): the shapes below
+ *   .n-x …       the network of a post: its hue for the small mark, everywhere
+ *   .is-tinted   Settings › Appearance › "Tint cards by kind": the surface, its border and the bar in List
+ * Hues and strengths are tokens per theme in design/reference.css. The selected card (.on) keeps its own surface and ring.
+ */
+.app.route-design .k-video { --k: var(--video); --k-tint: var(--tint-media); }
+.app.route-design .k-podcast { --k: var(--podcast); --k-tint: var(--tint-media); }
+.app.route-design .n-bluesky { --k: var(--bluesky); --k-tint: var(--tint-net); --k-logo: url('../../../assets/bluesky.svg'); }
+.app.route-design .n-mastodon { --k: var(--mastodon); --k-tint: var(--tint-net); --k-logo: url('../../../assets/mastodon.svg'); }
+.app.route-design .n-x { --k: var(--x); --k-logo: url('../../../assets/x.svg'); }
+
+/* ----- The network's mark: its own small sign instead of the speech bubble, and its name, in its hue */
+.app.route-design .k-post:is(.n-x, .n-bluesky, .n-mastodon) .ty1.c-post { color: var(--k); }
+.app.route-design .k-post:is(.n-x, .n-bluesky, .n-mastodon) .ty1.c-post > svg { display: none; }
+.app.route-design .k-post:is(.n-x, .n-bluesky, .n-mastodon) .ty1.c-post::before {
+  content: ''; flex: none; width: 13px; height: 13px; background: currentColor; mask: var(--k-logo) center / contain no-repeat;
+}
+.app.route-design .so:is(.n-x, .n-bluesky, .n-mastodon) .so-net { color: var(--k); }
+@media (forced-colors: active) {
+  .app.route-design .k-post .ty1.c-post::before { forced-color-adjust: none; background: CanvasText; }
+}
+
+/* ----- Tint */
+.app.route-design .is-tinted {
+  --k-bg: color-mix(in srgb, var(--k) var(--k-tint), var(--r));
+  --k-line: color-mix(in srgb, var(--k) 24%, var(--line));
+}
+.app.route-design .is-tinted.n-x { --k-bg: var(--x-card); --k-line: var(--x-line); }
+.app.route-design .pc.is-tinted:not(.on) { background: var(--k-bg); }
+.app.route-design .pc.ucard.is-tinted:not(.on) { border-color: var(--k-line); }
+.app.route-design .pc.ucard.is-tinted:not(.on):hover { border-color: color-mix(in srgb, var(--k) 50%, var(--line)); }
+.app.route-design .pc.is-tinted:not(.on, .ucard) { box-shadow: 0 0 0 1px var(--k-line), 0 10px 26px -14px rgba(10, 20, 30, .35); }
+
+/* List: the tint at half strength and a 3px bar at the start. */
+.app.route-design .it.urow.is-tinted:not(.on) { background: color-mix(in srgb, var(--k-bg) 50%, var(--bg)); }
+.app.route-design .it.urow.is-tinted:not(.on):hover { background: color-mix(in srgb, var(--k-bg) 50%, var(--sel)); }
+.app.route-design .it.urow.is-tinted:not(.on) > .rr.u::before {
+  content: ''; position: absolute; inset-block: 14px; inset-inline-start: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--k); pointer-events: none;
+}
+
+/* ----- Video: a wide picture on top at the card's full width, 21:9 and never over 188px, its room kept while it loads */
+.app.route-design .ucard.fk.k-video > .ucp {
+  order: -1; grid-column: 1 / -1; justify-self: stretch; width: auto; height: auto; aspect-ratio: 21 / 9; max-height: 188px; margin: -18px -20px 8px; border-radius: 21px 21px 0 0;
+}
+.app.route-design .ucard.fk.k-video > .ucb { grid-column: 1 / -1; }
+.app.route-design .ucard.fk:is(.k-video, .k-podcast) .u2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.app.route-design .ucard.fk:is(.k-video, .k-podcast) :is(.u3, .why) { -webkit-line-clamp: 2; line-clamp: 2; }
+.app.route-design .ucard.fk.k-video :is(.u3, .why) { -webkit-line-clamp: 1; line-clamp: 1; }
+.app.route-design .ucard.fk > .ucp > .uplay {
+  position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  background: rgba(0, 0, 0, .66); color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22);
+}
+.app.route-design .ucard.fk > .ucp > .uplay > svg { fill: currentColor; translate: 1px 0; }
+.app.route-design .ucard.fk.k-video > .ucp > .du { right: 10px; bottom: 10px; font-size: 12px; padding: 3px 7px; }
+/* The buttons that come on hover stay on line 1, which is under the picture here. 100cqi is the card without its padding. */
+.app.route-design .ucard.fk.k-video > :is(.sv2, .qa-row, .qa-menu) { top: calc(min((100cqi + 40px) * 3 / 7, 188px) + 14px); }
+
+/* ----- Podcast: square artwork at the start, the words and the play line beside it */
+.app.route-design .ucard.fk.k-podcast { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 16px; }
+.app.route-design .ucard.fk.k-podcast > .ucp { grid-column: 1; grid-row: 1 / span 3; width: 96px; height: 96px; border-radius: 14px; }
+.app.route-design .ucard.fk.k-podcast > :is(.uch, .ucb, .u4) { grid-column: 2; }
+.app.route-design .ucard.fk.k-podcast > .uch > .lgo { display: none; }
+.app.route-design .ucard.fk.k-podcast > .u4 { gap: 8px 14px; }
+.app.route-design .ucard.fk.k-podcast > .u4 > .lsn { flex: 0 1 auto; container-type: normal; display: flex; align-items: center; gap: 10px; }
+.app.route-design .ucard.fk.k-podcast > .u4 > .lsn:has(> :is(.item-progress, .prg)) { flex: 1 1 180px; container: play-line / inline-size; }
+
+/* The empty frame takes the hue too, a step stronger than the card, or it would be a grey slab. */
+.app.route-design .ucard.is-tinted:is(.k-video, .k-podcast) > .ucp { background: color-mix(in srgb, var(--k) 10%, var(--r)); }
+/* No picture, or none that loads: the initials fill the same place. While one loads they wait unseen. */
+.app.route-design .ucard.fk:is(.k-video, .k-podcast) > .ucp:has(.pi):has(.pi) { display: block; }
+.app.route-design .ucard.fk .pi > .pi-tile { display: grid; place-items: center; width: 100%; height: 100%; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.app.route-design .ucard.fk.k-video .pi > .pi-tile { align-items: start; padding-top: 4%; }
+.app.route-design .ucard.fk .pi:not(.has-none) > .pi-tile { visibility: hidden; }
+
+/* ----- Post: short and dense, its own words at reading size under the name */
+.app.route-design .ucard.fk.k-post { padding: 12px 16px; gap: 2px 14px; }
+.app.route-design .ucard.fk.k-post > .uch > .lgo { width: 28px; height: 28px; font-size: 10px; }
+.app.route-design .ucard.fk.k-post > :is(.ucb, .u4) { padding-inline-start: 38px; }
+.app.route-design .ucard.fk.k-post .u2 { font-size: 15px; line-height: 1.45; -webkit-line-clamp: 4; line-clamp: 4; }
+.app.route-design .ucard.fk.k-post > .ucp { width: 64px; height: 64px; border-radius: 10px; }
+.app.route-design .ucard.fk.k-post > :is(.sv2, .qa-row, .qa-menu) { top: 10px; }
+.app.route-design .urow.fk.k-post .u2 { -webkit-line-clamp: 2; line-clamp: 2; }
+
+/* ----- Why it is here: one quiet line, the same on every card of the Feed. The whole reason is its tooltip. */
+.app.route-design .pc[data-feed-type][data-feed-type] .why {
+  display: block; min-width: 0; font: 400 13px/1.45 Geist, Inter, system-ui, sans-serif; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.app.route-design .pc[data-feed-type] .why > .ai-mark { font-size: inherit; line-height: inherit; font-weight: 500; letter-spacing: 0; color: inherit; }
+.app.route-design .pc[data-feed-type] .why > .ai-mark > .ai-bars { color: var(--ai); }
+.app.route-design .pc[data-feed-type] .why > .ai-mark > .ai-more { font-weight: inherit; white-space: pre; }
+/* A Don't miss post orders its parts itself (design/reference.css, .pcb is display: contents), so what stands between its
+   words and its buttons needs a place and the card's padding: under the words and the picture, along the words. */
+.app.route-design .pc.k-post:not(.ucard) > .pcb > :is(.why, .story-copies, .nw-newer) { order: 3; margin: 0 16px 10px calc(16px + var(--lead-mark, 40px) + 12px); }
+.app.route-design .pc.k-post:not(.ucard) > .pcb > .nw-newer { align-self: flex-start; }
+.app.route-design .pc.k-post.half { --lead-mark: 32px; }
+.app.route-design .pc.k-post:not(.ucard) > .pim + .pcb > .why { margin-top: 10px; }
+
+/* On a phone Save and "…" are always there: line 1 leaves them their room. */
+@media (max-width: 760px), (hover: none) {
+  .app.route-design .ucard.fk:is(.k-video, .k-podcast, .k-post) > .uch > .u1 { padding-inline-end: 62px; }
+}
+@container feed-card (max-width: 399px) {
+  /* The network's sign says that it is a post, so the word gives its room to the name. */
+  .app.route-design .ucard.fk:is(.n-x, .n-bluesky, .n-mastodon) .ty1.c-post > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* The show keeps its name: line 1 takes the whole width, above the artwork. */
+  .app.route-design .ucard.fk.k-podcast > .uch { grid-column: 1 / -1; grid-row: 1; }
+  .app.route-design .ucard.fk.k-podcast > .ucp { grid-row: 2 / span 2; width: 72px; height: 72px; border-radius: 12px; }
+  .app.route-design .ucard.fk.k-post > :is(.ucb, .u4) { padding-inline-start: 0; }
+}
+@container feed-card (max-width: 299px) {
+  .app.route-design .ucard.fk.k-podcast > .ucp { grid-row: 2; }
+  .app.route-design .ucard.fk.k-podcast > .u4 { grid-column: 1 / -1; }
+  .app.route-design .ucard.fk.k-podcast .plb-verb { display: none; }
+}

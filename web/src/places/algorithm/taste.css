@@ -1,0 +1,36 @@
+/* What Counterphase has learnt: calm lines that open to show from what, and what the person can do about it. */
+.setting-custom h4 { margin: 20px 0 6px; color: var(--dim); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; }
+.taste-list { border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+.taste-list > li + li { border-top: 1px solid var(--line); }
+.taste-list > .is-open { background: var(--voice-soft); }
+.taste-line { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 11px 14px; text-align: left; }
+.taste-line:hover { background: color-mix(in srgb, var(--sel) 55%, transparent); }
+.taste-line:focus-visible { outline-offset: -2px; border-radius: 14px; }
+.taste-line > span:nth-child(2), .taste-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.taste-mark { flex: none; margin-top: 2px; color: var(--dim); }
+.taste-mark.is-up { color: var(--voice); }
+.taste-open { flex: none; margin-top: 2px; color: var(--dim); transition: transform 0.15s; }
+.is-open .taste-open { transform: rotate(180deg); }
+.taste-list i { margin-left: 6px; color: var(--dim); font-size: 0.8125rem; font-style: normal; }
+.taste-list em { display: block; color: var(--text); font-size: 0.8125rem; line-height: 1.45; }
+.taste-about { padding: 0 14px 14px 40px; }
+.taste-about li { padding: 6px 0; }
+.taste-about li em, .taste-about p { color: var(--dim); font-size: 0.8125rem; }
+.taste-about > p { margin-top: 6px; }
+.taste-tools, .taste-same { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 11px; }
+.taste-same label { color: var(--dim); font-size: 0.8125rem; }
+.taste-same select { max-width: 100%; min-width: 0; }
+.taste-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 14px; }
+.taste-row > div { flex: 1 1 14rem; }
+.taste-all { margin-top: 8px; }
+.taste-none { margin-top: 12px; color: var(--text); }
+.taste-problem { color: var(--mail); font-size: 0.8125rem; }
+.taste-paused { margin-bottom: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); font-size: 0.84375rem; }
+#setting-you\.learning .setting-buttons { margin-top: 16px; }
+@media (max-width: 760px) {
+  /* The head of Settings and the bar at the bottom lie over the page, also for someone who goes through it with the keyboard. */
+  .taste-list :is(button, select) { scroll-margin-block: 9.5rem 5.5rem; }
+  .taste-about { padding-left: 14px; }
+  .taste-tools .btn, .taste-row .btn, .taste-same .btn { min-height: 40px; }
+  .taste-about .rule-item { min-height: 32px; }
+}

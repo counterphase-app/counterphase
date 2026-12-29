@@ -1,0 +1,17 @@
+{
+  "name": "counterphase-web",
+  "version": "0.3.0",
+  "description": "Set up Counterphase in your browser. Read your favourite feeds, organise your inbox and calendar, or try a demo with sample content. Beta.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Counterphase",
+    "logo": "./assets/icon.svg",
+    "shortDescription": "Your feeds, mail and calendar, locally",
+    "defaultPrompt": [
+      "Set up Counterphase",
+      "Open Counterphase",
+      "Try a morning feed with sample content."
+    ]
+  },
+  "mcpServers": "./codex-mcp.json"
+}

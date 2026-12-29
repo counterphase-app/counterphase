@@ -1,0 +1,39 @@
+/* Trending at the top of the Feed (trendingStrip.js): one row, one height, scrolls sideways when the list is narrow. */
+.route-design .tts { margin-block: 4px 8px; }
+.route-design .tts > header { display: flex; align-items: center; gap: 14px; height: 34px; padding-inline: 4px; }
+.route-design .tts h2 { margin: 0 auto 0 0; font-size: 15px; font-weight: 600; letter-spacing: -.005em; color: var(--ink); }
+.route-design .tts :is(header, p) button { min-height: 24px; font-size: 13px; color: var(--mute); }
+.route-design .tts :is(header, p) button:hover { color: var(--ink); }
+.route-design .tts.is-folded p { display: flex; align-items: center; gap: .35em; height: 34px; margin: 0; padding-inline: 4px; font-size: 13px; color: var(--mute); }
+.route-design .tts.is-folded button { font-weight: 600; color: var(--ink); }
+/* The padding leaves room for the cards' edge and focus ring inside the scrolling box. */
+.route-design .tts-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(248px, 300px); gap: 10px; margin: 0 -3px; padding: 3px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.route-design .tts-row::-webkit-scrollbar { display: none; }
+.route-design .tts-row > li { min-width: 0; }
+.route-design .tt { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; width: 100%; height: 86px; padding: 11px 12px; border-radius: 16px; background: var(--r); box-shadow: 0 0 0 1px var(--line); text-align: left; font-size: 13px; line-height: 18px; color: var(--mute); }
+.route-design .tt:hover { background: var(--s); }
+.route-design .tt > b { font-size: 14px; line-height: 19px; font-weight: 600; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+/* What a press opens or closes here grows downward: the browser may not hold the rows under it still instead. */
+.route-design .lst:has(.tts:focus-within) { overflow-anchor: none; }
+/* The open card and, under the row, what is behind it. */
+.route-design .tt[aria-expanded="true"] { background: var(--sel); box-shadow: 0 0 0 1px var(--mute); }
+.route-design .tt .tr-meta > svg { flex: none; margin-left: auto; }
+.route-design .tts > .tm { margin-top: 8px; padding: 14px 16px; border-radius: 16px; background: var(--r); box-shadow: 0 0 0 1px var(--line); }
+/* "More": the next topics wrap under the row, without a card's ground until the pointer is there. */
+.route-design .tts-rest { margin-top: 10px; }
+.route-design .tts .tts-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); grid-auto-flow: row dense; gap: 8px 10px; margin: 0; padding: 0; list-style: none; }
+.route-design .tts-rows > li { min-width: 0; }
+.route-design .tts-rows .tt { height: 60px; padding: 9px 12px; background: none; }
+.route-design .tts-rows .tt:hover { background: var(--r); }
+.route-design .tts-rows .tt[aria-expanded="true"] { background: var(--sel); }
+.route-design .tts-rows .tt > b { display: block; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.route-design .tts-rows > .tts-under { grid-column: 1 / -1; }
+.route-design .tts-under > .tm { padding: 14px 16px; border-radius: 16px; background: var(--r); box-shadow: 0 0 0 1px var(--line); }
+.route-design .tts-rest > p { margin: 0; padding-inline: 4px; font-size: 13px; color: var(--mute); }
+.route-design .tts-ask { min-height: 32px; margin-top: 6px; padding-inline: 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.route-design .tts-ask:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The chip of an open topic: a line of its own in the filter bar, where its title has room. */
+.route-design .priority-filter:has(> .topic-chip) { grid-template-columns: minmax(0, 1fr) auto; }
+.route-design .priority-filter .sf.chip.topic-chip { grid-column: 1 / -1; justify-self: start; max-width: 100%; box-sizing: border-box; padding-left: 13px; gap: 7px; }
+.route-design .priority-filter .sf.chip.topic-chip .sf-name { display: block; min-width: 0; line-height: 1.4; }

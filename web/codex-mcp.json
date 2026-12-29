@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "counterphase": {
+      "command": "node",
+      "cwd": ".",
+      "args": ["counterphase.mjs", "mcp", "--agent", "codex"]
+    }
+  }
+}

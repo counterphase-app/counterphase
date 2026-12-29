@@ -1,0 +1,46 @@
+/* What an agent does on the page, and the small bar to talk to it. */
+.agent-touch { position: fixed; z-index: 57; top: 0; left: 0; border: 2px solid var(--voice); border-radius: 12px; pointer-events: none; animation: agent-touch 1.1s ease-out forwards; }
+@keyframes agent-touch { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+.agent-bar { position: fixed; z-index: 58; right: var(--player-mic-right, 60px); bottom: var(--player-mic-bottom, 16px); display: flex; justify-content: flex-end; max-width: calc(100% - 76px); pointer-events: none; }
+body:has(#app[data-panel='open']) .agent-bar { right: var(--player-mic-right, 348px); bottom: var(--player-mic-bottom, 16px); max-width: calc(100% - 368px); }
+.agent-bar > * { pointer-events: auto; }
+.agent-box { width: min(380px, 100vw - 80px); padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--raised); box-shadow: var(--pop); color: var(--text); font-size: 0.875rem; line-height: 1.45; animation: rise 0.13s ease-out; }
+.agent-bar[data-kind='outside'] .agent-box { width: auto; }
+.agent-bar [hidden] { display: none; }
+.agent-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.agent-row > .field { flex: 1; min-width: 0; }
+.agent-row .btn { flex: none; min-height: 32px; }
+.agent-row > .ic { flex: none; color: var(--green); }
+.agent-heard { flex: 1; margin-bottom: 4px; color: var(--ink); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.agent-row .agent-heard { margin: 0; max-height: 6em; overflow-y: auto; }
+.agent-heard.is-empty, .agent-note { color: var(--dim); }
+.agent-note { margin-top: 6px; font-size: 0.8125rem; }
+.agent-says { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.agent-says.is-problem { color: var(--overdue); }
+.agent-spin { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--voice); animation: agent-spin 1s ease-in-out infinite alternate; }
+@keyframes agent-spin { from { opacity: 0.25; } to { opacity: 1; } }
+.agent-card { display: grid; gap: 8px; margin-bottom: 10px; }
+.agent-card b { color: var(--ink); font-weight: 620; overflow-wrap: anywhere; }
+
+@media (max-width: 1400px) {
+  body:has(#app[data-panel='open']) .agent-bar { right: var(--player-mic-right, 340px); bottom: var(--player-mic-bottom, 16px); max-width: calc(100% - 360px); }
+}
+@media (max-width: 760px) {
+  .agent-bar { right: var(--player-mic-right, 12px); bottom: var(--player-mic-bottom, calc(76px + env(safe-area-inset-bottom))); max-width: calc(100% - 24px); }
+  body:has(#app[data-panel='open']) .agent-bar { display: none; }
+  .agent-box { width: calc(100vw - 24px); }
+  .agent-row .btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-touch, .agent-box, .agent-spin { animation: none; }
+}
+.agent-row .agent-text-btn { flex: none; min-height: 32px; padding: 0 6px; }
+/* Room at the end of what is read, while the bar shows (set in bar.js). No shift: only the end of the scroll grows. */
+.detail-col::after, .feed-col::after { content: ''; display: block; flex: none; height: var(--agent-room, 0px); }
+
+/* Room kept under the reading text while the agent bar shows; set from src/agent/bar.js. */
+:root { --agent-room: 0px; }
+
+/* Keep reply controls clear while the agent bar is visible. */
+body:has(#app :is(.compose-foot, .route-reply .dc > .bar)) .agent-bar:has(.agent-box:not([hidden])) { top: 64px; bottom: auto; }

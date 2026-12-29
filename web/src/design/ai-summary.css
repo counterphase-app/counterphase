@@ -1,0 +1,128 @@
+/*
+ * How Counterphase's own words are marked (design direction, 21 December 2026, sections e and f):
+ *   the mark      three violet bars and "AI", 11 / 700, at the start of a row or card summary
+ *   the block     an opened item's summary on the violet wash, corners 16, 14 × 18 padding,
+ *                 header "AI summary", writer and time muted, "Longer" at the right, text 16 / 1.5
+ * Violet is the mark and the wash, never whole lines of text.
+ */
+/* --ai and --aiw are set with the other palette tokens: design/reference.css (.app) and shared/monochrome.css (page). */
+
+/* Paper and the three other themes: the mark as drawn in the mock-ups (01-palette.html, .ai). */
+.ai-mark { display: inline-flex; align-items: center; gap: 3px; color: var(--ai, #6336C6); font: 700 11px/1 Geist, Inter, system-ui, sans-serif; letter-spacing: .03em; vertical-align: baseline; margin-right: 6px; white-space: nowrap; }
+.ai-bars { fill: currentColor; flex: none; align-self: center; }
+.item-overview > .ai-mark { margin-right: 6px; }
+.ai-more { font-weight: 700; }
+/* The words "Why this" belong to the Don't miss card; a row and a card show the mark alone. */
+:is(.urow, .ucard, .it.lo) .ai-more { display: none; }
+.app .why { display: block; }
+.app .why > span:not(.ai-mark) { display: inline; }
+.app .pc:not(.ucard, [data-feed-type]) .why { font-size: 15px; line-height: 1.5; color: var(--ink); }
+
+.ai-sum { background: var(--aiw, #F0ECFA); border-radius: 16px; padding: 14px 18px 16px; margin: 18px 0 22px; color: var(--ink, inherit); }
+.ai-sum-head { display: flex; align-items: center; gap: 8px; min-height: 20px; margin-bottom: 6px; }
+.ai-sum .ai-sum-title, .app .ai-sum .ai-sum-title { display: inline-flex; align-items: center; margin: 0; padding: 0; font: 700 12px/1.2 Geist, Inter, system-ui, sans-serif; letter-spacing: .03em; color: var(--ai, #6336C6); }
+.ai-sum .ai-sum-title > span { font: inherit; letter-spacing: inherit; color: inherit; }
+.ai-sum .ai-sum-title .ai-mark { font: inherit; letter-spacing: inherit; color: inherit; margin-right: .3em; }
+.ai-sum .ai-sum-text { font-family: Geist, Inter, system-ui, sans-serif; }
+.ai-sum-by { font-size: 13px; color: var(--mute, #5D5D5D); }
+/* "Longer" and "Shorter" are ink: violet is the mark and the wash, never a control. */
+.ai-sum-more { margin-left: auto; min-height: 28px; padding: 2px 8px; margin-right: -8px; border-radius: 999px; border: 0; color: var(--ink, inherit); background: transparent; font: 600 13px/1.2 Geist, Inter, system-ui, sans-serif; cursor: pointer; }
+.ai-sum-more:hover { background: color-mix(in srgb, var(--ink, #0D0D0D) 8%, transparent); }
+.ai-sum-text { margin: 0; font-size: 16px; line-height: 1.5; }
+.ai-sum-points { margin: 10px 0 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.5; }
+.ai-sum-points li + li { margin-top: 4px; }
+.ai-sum-note { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; color: var(--mute, #5D5D5D); }
+/* "Writing…" and what replaces it take the same room, so the text below stays where it is. */
+.ai-sum:is(.is-writing, .is-quiet, .is-asked) > .ai-sum-head { min-height: 28px; }
+.ai-sum:is(.is-writing, .is-quiet, .is-asked) > .ai-sum-note { min-height: 2.8em; line-height: 1.4; }
+.ai-sum.is-private { background: var(--s, #F4F4F4); }
+.ai-sum.is-private .ai-sum-note { margin: 0; }
+.ai-pulse { display: inline-flex; color: var(--ai, #6336C6); }
+.ai-pulse .ai-bars rect { animation: ai-pulse 1.1s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.ai-pulse .ai-bars rect:nth-child(2) { animation-delay: .15s; }
+.ai-pulse .ai-bars rect:nth-child(3) { animation-delay: .3s; }
+@keyframes ai-pulse { 50% { transform: scaleY(.45); opacity: .6; } }
+/* Still with reduced motion: the bars stay, "Writing…" says it. */
+@media (prefers-reduced-motion: reduce) { .ai-pulse .ai-bars rect { animation: none; } }
+.ai-sum-empty { margin: 14px 0 18px; }
+.ai-sum-write { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line, #E3E3E3); background: transparent; color: var(--ink, inherit); font: 600 14px/1.2 Geist, Inter, system-ui, sans-serif; cursor: pointer; }
+.ai-sum-write .ai-bars { color: var(--ai, #6336C6); }
+.ai-sum-more:focus-visible, .ai-sum-write:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A newsletter's summary sits above the publisher's sheet, in our margin. */
+.rd.m-news > .reader-in > .ai-sum { max-width: 680px; margin-left: auto; margin-right: auto; }
+
+/* Context: the mark in AI headings, and one line at the foot saying who wrote the marked lines (direction (e)). */
+.cx h3 > .ai-mark { margin-right: 6px; vertical-align: 1px; }
+.cx .context-ai-note { display: flex; gap: 6px; align-items: baseline; margin: 24px 0 0; color: var(--mute); font-size: 12.5px; line-height: 1.45; }
+.cx .context-ai-note > .ai-mark { flex: none; }
+/* The reader's "In short" box for episodes and videos carries the same mark. */
+.voice-box h2 > .ai-mark, .voice-box p > .ai-mark { margin-right: 6px; }
+
+/* Minimised, above and under an opened item: one line and a small button, so the content has the room. */
+.ai-sum-acts { margin-left: auto; margin-right: -8px; display: inline-flex; align-items: center; gap: 2px; }
+.ai-sum-acts > .ai-sum-more { margin: 0; }
+.ai-sum-fold { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--mute, #5D5D5D); cursor: pointer; }
+.ai-sum-fold:hover { background: color-mix(in srgb, var(--ink, #0D0D0D) 8%, transparent); }
+.ai-sum.is-min { display: flex; align-items: center; gap: 6px; height: 32px; margin: 10px 0 12px; padding: 0; border-radius: 8px; background: none; font-size: 14px; }
+.ai-sum-row { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--mute, #5D5D5D); font: 400 14px/1.3 Geist, Inter, system-ui, sans-serif; text-align: start; }
+button.ai-sum-row { cursor: pointer; }
+button.ai-sum-row:hover > .ai-sum-first { color: var(--ink, inherit); }
+.ai-sum-row > :is(.ai-sum-title, svg) { flex: none; }
+.ai-sum-row > .ai-sum-first { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-sum.is-min:has(> .ai-sum-more) > .ai-sum-row { flex: 0 1 auto; }
+.ai-sum.is-min > .ai-sum-more { margin: 0; }
+.ai-sum-fold:focus-visible, .ai-sum-row:focus-visible, .ask-pill button:focus-visible { outline: 2px solid var(--ink, #0D0D0D); outline-offset: 2px; }
+.ask-pill { display: flex; width: max-content; margin: 0 auto; border-radius: 999px; background: var(--r, var(--card)); color: var(--ink, inherit); box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px -14px rgba(0, 0, 0, .45); pointer-events: auto; }
+.ask-pill button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 36px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: 600 14px/1 Geist, Inter, system-ui, sans-serif; cursor: pointer; }
+.ask-pill .ask-pill-mic { padding: 0 10px; }
+.ask-pill .ask-pill-open:not(:last-child) { padding-right: 8px; }
+.ask-pill button:hover { background: color-mix(in srgb, var(--ink, #0D0D0D) 8%, transparent); }
+html:not([data-dictation]) .ask-pill .ask-pill-mic { display: none; }
+html:not([data-dictation]) .ask-pill .ask-pill-open { padding-right: 14px; }
+/* No band behind the button: what is beside it can be read and pressed. */
+.app.route-design.detail-col .rd > .qr:has(> .ask-pill):not(:has(> .qrow)),
+.detail-col .reply-dock:has(.ask-pill) { padding-block: 0 12px; border: 0; background: none; pointer-events: none; }
+.route-design .rd:has(> .qr > .ask-pill),
+.route-design.route-feed-reader:has(> .rd > .qr > .ask-pill) { scroll-padding-bottom: 60px; }
+.route-design .rd:has(> .qr > .ask-pill) > .bx { padding-bottom: 12px; }
+@media (max-width: 760px) {
+  .ai-sum.is-min { height: 40px; }
+  .ask-pill button { height: 44px; min-width: 44px; }
+}
+.ai-sum-text + .ai-sum-text { margin-top: 10px; }
+.ai-sum-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.ai-sum-foot > .ai-sum-more { margin: 0; padding: 2px 12px; border: 1px solid var(--line, #E3E3E3); }
+@media (max-width: 760px) { .ai-sum-foot > .ai-sum-more { min-height: 40px; padding-inline: 16px; } }
+
+/* The arrow after Summarise belongs to it. */
+.summarise-more { min-width: 0; margin-inline-start: -6px; padding-inline: 4px; }
+
+/* A detailed note has a window of its own: a reading column, then what can be done with it. */
+.note-view { width: min(760px, 100%); max-height: min(88vh, 900px); }
+.note-head { flex: 1; min-width: 0; }
+.note-head h2 { overflow-wrap: anywhere; }
+.note-head p { margin: 3px 0 0; }
+.note-head a { color: inherit; text-decoration: underline; }
+.note-body { padding: 20px 26px 24px; }
+.note-text { max-width: 66ch; font-size: 1rem; line-height: 1.6; overflow-wrap: anywhere; }
+.note-text > * { margin: 0; }
+.note-text > * + * { margin-top: 12px; }
+.note-text > :is(h3, h4) { font-size: 1.0625rem; font-weight: 650; line-height: 1.35; }
+.note-text > * + :is(h3, h4) { margin-top: 24px; }
+.note-text > :is(h3, h4) + * { margin-top: 7px; }
+.note-text :is(ul, ol) { padding-left: 22px; }
+.note-text ul { list-style: disc; }
+.note-text ol { list-style: decimal; }
+.note-text li + li { margin-top: 5px; }
+.note-text blockquote { padding-left: 14px; border-left: 3px solid var(--line); }
+.note-about { display: block; margin: 24px 0 0; color: var(--dim); font-size: 0.8125rem; line-height: 1.5; }
+.note-state { margin: 0; padding: 18px 0; color: var(--dim); }
+#note-text { box-sizing: border-box; width: 100%; min-height: min(56vh, 560px); padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; line-height: 1.55; resize: vertical; }
+.note-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 26px 18px; border-top: 1px solid var(--line); }
+.note-kept { flex-basis: 100%; margin: 0; color: var(--dim); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.note-kept.is-problem { color: var(--overdue); }
+@media (max-width: 720px) {
+  .note-view { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .note-body { padding: 16px 18px 20px; }
+  .note-foot { padding: 12px 18px max(16px, env(safe-area-inset-bottom)); }
+}

@@ -1,0 +1,64 @@
+/* The microphone beside a text field, and the small window while someone speaks. */
+.mic { display: none; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--dim); }
+:root[data-dictation] .mic { display: grid; }
+.mic:hover { background: var(--sel); color: var(--ink); }
+.mic[aria-pressed='true'] { background: var(--voice); color: var(--on); }
+.field.is-long .mic { align-self: flex-end; margin-bottom: 4px; }
+.find-head .mic { width: 32px; height: 32px; }
+
+.mic-field { position: relative; display: block; min-width: 0; }
+.mic-field .mic { position: absolute; right: 5px; bottom: 5px; }
+/* A menu makes its buttons as wide as itself. */
+.pop .mic.mic { width: 28px; min-height: 28px; padding: 0; }
+.pop .mic .ic { color: inherit; }
+:root[data-dictation] .mic-field.mic-field :is(input, textarea, mail-body-editor) { padding-right: 38px !important; }
+.cal-field .mic-field, .interests-form .mic-field { flex: 1; min-width: 0; }
+.mic-field > :is(input, textarea, mail-body-editor) { display: block; width: 100%; }
+/* The wrapper takes the room that the field had in its row, and the field fills it. */
+:root .mic-field.mic-field.mic-field > :is(input, textarea) { width: 100%; min-width: 0; max-width: none; margin: 0; }
+.mic-field:has(> input) { display: flex; align-items: stretch; flex: 1 1 0%; }
+.reply-assist .mic-field { flex-basis: 14rem; }
+.reply-instruction .mic-field { flex-basis: 12rem; }
+.alg-goal-form .mic-field { flex-basis: 16rem; }
+.x-add .mic-field { flex-basis: min(100%, 10rem); }
+.transcript-head .mic-field { flex: 0 1 210px; max-width: 60%; }
+.pr-archive-search .mic-field { max-width: 22rem; }
+/* One line: in the middle, and never higher than the field itself. */
+.mic-field:has(> input) > .mic { top: 0; bottom: 0; max-height: 100%; min-height: 0; margin-block: auto; }
+
+.dictation { position: fixed; z-index: 950; top: 0; left: 0; width: min(340px, calc(100% - 20px)); padding: 13px 14px; border: 1px solid var(--voice-line); border-radius: 14px; background: var(--raised); box-shadow: var(--pop); color: var(--text); font-size: 0.84375rem; line-height: 1.45; animation: rise 0.13s ease-out; }
+.dictation[data-kind='added'], .dictation[data-kind='copied'] { width: auto; max-width: min(340px, calc(100% - 20px)); padding: 6px 8px 6px 12px; border-color: var(--line); }
+.dictation h3 { margin-bottom: 4px; font-size: 0.9375rem; letter-spacing: -0.01em; }
+.dictation p + p { margin-top: 7px; }
+.dictation > p { color: var(--dim); }
+.dictation .dictation-model { font-size: 0.78125rem; color: var(--dim); opacity: 0.85; }
+.dictation-top { display: flex; align-items: center; gap: 9px; min-height: 28px; }
+.dictation-top b { flex: 1; color: var(--ink); font-weight: 620; }
+.dictation-top > .ic { color: var(--green); }
+.dictation-time { color: var(--dim); }
+.dictation[data-kind='added'] .btn { min-height: 30px; padding: 0 10px; border-color: transparent; background: none; color: var(--voice); }
+.dictation[data-kind='added'] .btn:hover { background: var(--sel); }
+.dictation[data-kind='added'] > p { padding: 0 4px 4px 0; }
+.dictation[data-kind='copied'] { padding-right: 16px; }
+.dictation-meter { display: flex; align-items: center; gap: 2.5px; height: 20px; color: var(--voice); }
+.dictation-meter i { width: 3px; height: 20px; border-radius: 2px; background: currentColor; transform: scaleY(0.16); transition: transform 0.1s linear; }
+.dictation .dictation-words { max-height: 7.5em; margin-top: 6px; overflow-y: auto; color: var(--ink); font-size: 0.9375rem; line-height: 1.5; overflow-wrap: anywhere; scrollbar-width: none; }
+.dictation .dictation-words.is-empty { color: var(--dim); font-size: 0.84375rem; line-height: 1.45; }
+.dictation .dictation-words.is-kept { max-height: 11em; padding: 8px 11px; border-radius: 10px; background: var(--card2); scrollbar-width: auto; user-select: text; }
+.dictation .dictation-problem, .dictation-problem { color: var(--overdue); }
+.dictation-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dictation-buttons .btn kbd { opacity: 0.75; color: inherit; }
+.dictation-bar { display: block; width: 100%; height: 6px; margin: 10px 0 8px; border-radius: 3px; overflow: hidden; fill: var(--voice); }
+.dictation-bar .is-rest { fill: var(--sel); }
+.speech-model { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 6px; }
+
+@media (max-width: 760px) {
+  .mic, .find-head .mic { width: 36px; height: 36px; }
+  .pop .mic.mic { width: 36px; min-height: 36px; }
+  .mic-field .mic { right: 2px; bottom: 2px; }
+  :root[data-dictation] .mic-field.mic-field :is(input, textarea, mail-body-editor) { padding-right: 42px !important; }
+  .dictation { width: calc(100% - 20px); max-width: 460px; }
+  .dictation-buttons .btn { flex: 1; min-height: 44px; }
+  .dictation-buttons kbd { display: none; }
+  .dictation[data-kind='added'] .btn { min-height: 40px; }
+}

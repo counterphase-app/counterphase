@@ -1,0 +1,140 @@
+// How Counterphase orders your items. This is the standard that comes with Counterphase.
+// One point is worth one hour of age: an item with 10 points more stands where an item of 10 hours less would.
+// Nothing here can hide an item. What you ask for yourself (more, less, forget) always wins over what was learnt.
+{
+  // Version of this file.
+  "counterphase": 1,
+
+  // What you did with an item, from weak to strong. Only the strongest counts, once per item.
+  "evidence": {
+    "moreLikeThis": 6,   // Explicit feedback on the most specific available label combination.
+    "lessLikeThis": -6,  // Explicit feedback lowers the same combination, or the sender in Mail.
+    "mattered": 3,      // You said that it mattered, for something that was not on your page. This counts from the first item.
+    "pinned": 3,        // You pinned it to the Brief. Strong deliberate choice, like pressing a button.
+    "addedToBrief": 2.5,// You added it to today's Brief. Strong deliberate choice for today.
+    "opened": 0,        // Opening an item in the pane earns nothing on its own.
+    "read": 1.5,        // You read or played a good part of it.
+    "finished": 2,      // You read or played nearly all of it.
+    "saved": 2,         // You saved it, or wrote a note with it.
+    "later": 1,         // You kept it for later.
+    "unpinned": -0.3,   // You unpinned it later. Light negative signal, never a strong one.
+    "left": -0.3,       // You opened it and left at once.
+    "passed": -0.5,     // It was on your front page, you saw it, and then asked for the next page.
+    "dismissed": -1     // You marked it as done without reading it, opened or not.
+  },
+
+  // What a visit to an item means. Time counts only while you look at it and use the page.
+  "visit": {
+    "wordsPerMinute": 230,          // Reading speed. The expected time of an article is its words divided by this.
+    "readShare": 0.3,               // From this share of the expected time, or of an episode, it is "read".
+    "finishedShare": 0.8,           // From this share it is "finished". An article must also be read to its end.
+    "endShare": 0.95,               // The end of an article counts as reached when this share of its text was in view.
+    "glanceSeconds": 1,             // Shorter than this says nothing, for example while you move down a list.
+    "leftSeconds": 5,               // Shorter than this is "left at once".
+    "fullTextWords": 150,           // A feed that sends fewer words has only the start of an article. Then time alone counts:
+    "teaserReadSeconds": 30,        //   from this many seconds it is "read",
+    "teaserFinishedSeconds": 120,   //   and from this many "finished".
+    "idleSeconds": 60,              // Without a key, pointer or scroll for this long, time stops.
+    "seenShare": 0.5,               // An item on the front page was seen when this share of it was in view
+    "seenSeconds": 1                //   for this many seconds.
+  },
+
+  // How single items become a habit for a source or a topic.
+  "habits": {
+    "sourcePoints": 40,     // The most that a source can gain or lose.
+    "topicPoints": 20,      // The most that a topic can gain or lose.
+    "togetherPoints": 50,   // The most for both together.
+    "halfLifeDays": 30,     // After this many days something counts half.
+    "leastItems": 3,        // Below this number of items nothing is learnt.
+    "doubt": 4,             // How many items without an opinion are added, so that a few clicks count for little.
+    "itemsPerDay": 5,       // One day counts as at most this many items of a source or topic. One evening is not a habit.
+    "skippedPerDay": 4,     // What was left, passed or dismissed in one day counts by its share, as if the source had sent this many
+                            //   items. So a source that sends a lot is not disliked for it.
+    "reasonPoints": 8,      // From this many points an item says why it stands higher.
+    "listPoints": 0.5,      // From this many points a habit is in the list under "AI and learning".
+    "tellAiPoints": 4       // From this many points a public source, a topic, or a kind of story with a topic is named to the sorting AI
+                            //   as something you often or seldom finish. Subjects, people and private sources stay on this computer.
+  },
+
+  // Parts of a source, and subjects. A part counts only for the difference from the rest of its source: when you finish
+  // everything from a source, its creators add nothing. Together with the habits above never more than "togetherPoints".
+  "links": {
+    "creatorPoints": 20,        // The most for one author, presenter or channel within a source. From "leastItems" items.
+    "sourceTopicPoints": 15,    // The most for a topic within one source, such as sport in one newspaper.
+    "lowerStrength": 0.5,       // What speaks against a part counts this much of what speaks for one. Taste changes, and it is easily missed.
+    "subjectPoints": 5,         // The most for all subjects of an item together,
+    "subjectItems": 5,          //   and only after this many items about a subject,
+    "subjectDays": 3,           //   on this many days. From 3 items on, a subject orders what stands in the same group of the Feed.
+    "subjectReasonPoints": 1,   // From this many points an item says that it is about a subject you often read.
+    "aboutItems": 5,            // A source is mostly about a topic when an AI found it in this many items,
+    "aboutShare": 0.7,          //   and in this share of all that it read there.
+    "aboutStrength": 0.5        // An item that no AI has read counts this much for the topic that its source is mostly about.
+                                // A kind of story with a topic (rumours about a phone maker) counts like "sourceTopicPoints", and with a
+                                // subject within "subjectPoints", each only for its difference from the topic or subject.
+  },
+
+  // The order of all items: this score, plus what was learnt, minus the age in hours.
+  "order": {
+    "morePoints": 24,       // Extra for what you asked more of with "More like this". Never more than a topic you follow.
+    "neutralScore": 40,     // For an item that no AI has read. An AI gives 0 to 100.
+    "liftedScore": 70,      // From this score an item that an AI has read gets a mark in the list,
+    "liftedItems": 5,       //   at most this many,
+    "liftedDays": 2,        //   and not when it is older than this.
+    "learntShare": 0.5,     // Share of what was learnt (habits and people together) added to an item that an AI has read,
+    "learntMost": 25        //   at most this many points up or down. Never lowers family, a friend or a strong reason, never raises advertising.
+  },
+
+  // How long a front page stays once you have opened or finished something on it. New items wait until then.
+  "edition": {
+    "hours": 12,            // After this many hours your next visit brings a new page,
+    "dayStartsHour": 4,     //   and so does the first visit after this hour of the morning, by the clock of your browser.
+    "awayMinutes": 30       // You are still reading until you have been away for this many minutes. Until then neither happens.
+  },
+
+  // The short front page of Today.
+  "page": {
+    "items": 15,            // Length of the page.
+    "top": 5,               // At most this many items at the top,
+    "leastTop": 3,          //   and at least this many.
+    "mattersScore": 70,     // From this score an item belongs at the top.
+    "wantedPoints": 60,     // Extra for a topic you asked for. More than anything learnt can take away.
+    "wantedPlaces": 4,      // Places kept for those topics, also when their newest items are older.
+    "eventPoints": 60,      // Instead of a score, for an appointment that starts now. It loses a point for every hour until then.
+    "mailPoints": 15,       // Extra for mail.
+    "publisherPoints": 10,  // Extra for every other publisher with the same story,
+    "publisherMost": 20,    //   at most this.
+    "rarePoints": 12,       // Extra for a source that rarely publishes:
+    "rareItems": 2,         //   at most this many items
+    "rareHours": 48,        //   in this many hours.
+    "leastPerSource": 2,    // A source can always have this many places. With few sources it is their equal share of the page.
+    "leastPerTopic": 4,     // The same for a topic.
+    "mostPerCreator": 4,    // One creator gets no more places than this while there is something else,
+    "mostPerSubject": 4,    //   and one subject neither,
+    "mostPerLikedSubject": 7, //   unless you often read about it or asked for it. Then this many, still less than half the page.
+    "newPlaces": 2,         // Places kept for what learning says nothing about yet, chosen as if nothing was learnt:
+    "newPoints": 1          //   at most this many points were learnt, higher or lower.
+  },
+
+  // Local people record: starting values apply immediately; behavioural evidence decays and caps at 20.
+  "people": {
+    "contactPoints": 2,       // An address book contact in Mail.
+    "followPoints": 1,        // A followed account in Feed.
+    "favouritePoints": 15,    // A favourite or VIP where selected.
+    "familyPoints": 12,       // Person-confirmed family in Mail.
+    "startedThreadPoints": 2, // Starting a direct mail conversation.
+    "repliedPoints": 3,       // Answering direct mail.
+    "fastReplyBonus": 0.5,    // Extra for beating your usual median reply time
+    "fastReplyMinReplies": 10,//   once there are at least this many comparable replies.
+    "readPostPoints": 1,      // A deliberate read of a social or feed post.
+    "repliedPostPoints": 2,   // A verified reply to a post.
+    "pinnedPoints": 3,        // Pinning an item from this person to the Brief.
+    "addedToBriefPoints": 2.5,// Adding an item from this person to today's Brief.
+    "unpinnedPoints": -0.3,   // Unpinning an item from this person later (light negative).
+    "minItems": 3,            // Minimum behavioural items before decayed points apply
+    "minDays": 2,             //   across at least this many calendar days.
+    "maxPerDay": 5,           // At most this many items per person per day count.
+    "halfLifeDays": 30,       // Evidence halves after this many days.
+    "maxPoints": 20,          // Highest starting value plus decayed points, capped here.
+    "togetherPoints": 50      // Combined feed adjustment for people, sources, topics and subjects.
+  }
+}

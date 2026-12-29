@@ -1,0 +1,29 @@
+{
+  "description": "When a conversation starts: what the person changed in Counterphase, their tasks for today and their projects. Sends minimal SessionStart, Stop and Notification metadata to local Counterphase. Silent when Counterphase does not run or this is switched off.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/counterphase.mjs\" session-start 2>/dev/null || true", "timeout": 5 },
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/counterphase.mjs\" agent-event --event session_start 2>/dev/null || true", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/counterphase.mjs\" agent-event --event stop 2>/dev/null || true", "timeout": 5 },
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/counterphase.mjs\" session-stop 2>/dev/null || true", "timeout": 5 }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/counterphase.mjs\" agent-event --event notification 2>/dev/null || true", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}

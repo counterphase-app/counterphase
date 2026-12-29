@@ -1,0 +1,895 @@
+/* Parcel Tracking panel & Brief delivery rows.
+   Neutral, except the stage of a parcel, which takes the palette's own colour pairs (design/reference.css, --id, --tb and --tf). */
+
+.tracking-tab-count {
+  margin-left: 5px;
+  font-size: var(--type-tiny);
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.tracking-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 100%;
+  padding-bottom: var(--space-3);
+}
+
+.tracking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tracking-head-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tracking-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dim);
+}
+
+.tracking-head-title h2 {
+  font-size: var(--type-body);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tracking-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tracking-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+  padding: 28px var(--space-4);
+  border-radius: var(--r-card);
+  background: var(--card);
+  border: 1px dashed var(--line);
+}
+
+.tracking-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-pill);
+  color: var(--dim);
+  background: var(--card2);
+}
+
+.tracking-empty-title {
+  font-size: var(--type-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tracking-empty-body {
+  font-size: var(--type-small);
+  color: var(--dim);
+}
+
+.tracking-checking {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: var(--space-1);
+  font-size: var(--type-tiny);
+  color: var(--dim);
+}
+
+.tracking-checking .ic {
+  color: var(--dim);
+}
+
+.tracking-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tracking-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+.tracking-group-label,
+.tracking-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-tiny);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tracking-group.is-delivered .tracking-group-title {
+  color: var(--dim);
+}
+
+.tracking-group-count {
+  font-size: var(--type-tiny);
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.tracking-group-chevron {
+  display: inline-flex;
+  color: var(--faint);
+}
+
+.tracking-clear {
+  font-size: var(--type-tiny);
+  font-weight: 500;
+  color: var(--dim);
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  transition: background var(--quick), color var(--quick);
+}
+
+.tracking-clear:hover {
+  background: var(--card2);
+  color: var(--ink);
+}
+
+.tracking-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tracking-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-group);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  transition: border-color var(--quick), background var(--quick);
+}
+
+.tracking-card:hover {
+  border-color: color-mix(in srgb, var(--ink) 22%, var(--line));
+}
+
+.tracking-card.is-delivered {
+  opacity: 0.78;
+}
+
+.tracking-card.is-selected {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--halo);
+}
+
+.tracking-card-top {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.tracking-card-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 0;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 10px 4px 4px 10px;
+  text-align: left;
+}
+
+.tracking-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-icon);
+  font-size: var(--type-small);
+  font-weight: 600;
+  color: var(--dim);
+  background: var(--card2);
+}
+
+.tracking-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tracking-card-title {
+  font-size: var(--type-body);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.tracking-card.is-delivered .tracking-card-title {
+  color: var(--dim);
+}
+
+.tracking-card-sub {
+  font-size: var(--type-tiny);
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tracking-card-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 12px 10px 50px;
+  text-align: left;
+}
+
+.tracking-timeline {
+  display: inline-flex;
+  align-items: center;
+}
+
+.tracking-line {
+  width: 12px;
+  height: 2px;
+  background: var(--line);
+}
+
+.tracking-line.is-reached {
+  background: color-mix(in srgb, var(--ink) 45%, var(--line));
+}
+
+.tracking-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--line);
+  background: transparent;
+}
+
+.tracking-dot.is-reached {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.tracking-dot.is-done {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  background: var(--ink);
+  color: var(--on);
+}
+
+.tracking-status-dim {
+  font-size: var(--type-tiny);
+  font-weight: 450;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.tracking-eta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--type-tiny);
+  white-space: nowrap;
+}
+
+.tracking-eta.is-emphasis {
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.tracking-eta .ic {
+  color: var(--dim);
+}
+
+.tracking-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 0 4px;
+}
+
+.tracking-track-link {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--type-tiny);
+  font-weight: 500;
+  color: var(--dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tracking-track-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tracking-act-btn {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--r-pill);
+  color: var(--dim);
+  background: transparent;
+  transition: background var(--quick), color var(--quick);
+}
+
+.tracking-act-btn:hover {
+  color: var(--ink);
+  background: var(--card2);
+}
+
+.tracking-late-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.tracking-late-ask {
+  font-size: var(--type-tiny);
+  color: var(--dim);
+}
+
+.tracking-late-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.tracking-mark-delivered {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: var(--type-tiny);
+  font-weight: 550;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, var(--line));
+}
+
+.tracking-mark-delivered:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 28%, var(--line));
+}
+
+.tracking-late-hide {
+  font-size: var(--type-tiny);
+  font-weight: 500;
+  color: var(--dim);
+  padding: 3px 6px;
+}
+
+.tracking-late-hide:hover {
+  color: var(--ink);
+}
+
+.tracking-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.tracking-rename-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: var(--r-icon);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--type-small);
+}
+
+.tracking-undo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-pill);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
+}
+
+.tracking-undo-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--type-small);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tracking-undo-btn {
+  flex: none;
+  font-size: var(--type-small);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tracking-undo-close {
+  display: inline-flex;
+  color: var(--faint);
+}
+
+.tracking-keyhints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: var(--type-tiny);
+  color: var(--faint);
+}
+
+/* ---- Brief deliveries due today (matches standard .day-rows / .part-head look) -------------- */
+
+.part-icon-dim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--dim);
+}
+
+.brief-delivery-row + .brief-delivery-row {
+  border-top: 1px solid var(--line);
+}
+
+.brief-delivery-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 46px;
+  padding: 10px var(--space-4);
+  text-align: left;
+  transition: background var(--quick);
+}
+
+.brief-delivery-open:hover {
+  background: var(--card2);
+}
+
+.brief-delivery-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.brief-delivery-title {
+  font-size: var(--type-body);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brief-delivery-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.brief-delivery-sub,
+.brief-delivery-sep {
+  font-size: var(--type-tiny);
+  color: var(--dim);
+}
+
+.brief-delivery-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--dim);
+}
+
+/* ---- Decision 6: Designed Tracking panel (Today, On the way, Bookings, Receipts, Returns, Delivered) ---- */
+
+.route-design-glance.app .ah .seg:has(> button:nth-child(4)) button {
+  padding: 0 8px;
+  font-size: 13px;
+  gap: 4px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@container panel-head (max-width: 340px) {
+  .route-design-glance.app .ah .seg:has(> button:nth-child(4)) button {
+    padding: 0 6px;
+    font-size: 12px;
+    gap: 3px;
+  }
+}
+
+.route-design-tracking .seg button i {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--s);
+  color: var(--ink);
+  border-radius: 99px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+}
+
+.tracking-panel.pnb {
+  gap: 0;
+  padding: 0 0 14px;
+}
+
+.tracking-panel.pnb .tracking-list {
+  gap: 0;
+}
+
+.tracking-panel.pnb .tracking-group {
+  gap: 0;
+}
+
+.tracking-panel .tr-grp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 12px 6px 6px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.tracking-panel .tr-grp .tr-grp-count {
+  font-weight: 400;
+  color: var(--mute, var(--dim));
+}
+
+.tracking-panel .tr-grp .b.t.sm {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mute, var(--dim));
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 99px;
+}
+
+.tracking-panel .tr-grp .b.t.sm:hover {
+  color: var(--ink);
+  background: var(--s, var(--card2));
+}
+
+.tracking-panel .tcard {
+  background: var(--r, var(--card));
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 18px;
+  padding: 4px 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tracking-panel .tr1-wrap {
+  min-width: 0;
+}
+
+.tracking-panel .tr1-wrap + .tr1-wrap {
+  border-top: 1px solid var(--line);
+}
+
+.tracking-panel .tr1-wrap.is-delivered .tr1-body b {
+  color: var(--mute, var(--dim));
+}
+
+.tracking-panel .tr1-wrap.is-selected {
+  background: var(--sel, var(--card2));
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: 12px;
+}
+
+.tracking-panel .tr1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tracking-panel .tr1-open {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.tracking-panel .tr1-open .ti {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--s, var(--card2));
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ink);
+}
+
+.tracking-panel .tr1-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+.tracking-panel .tr1-body b {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tracking-panel .tr1-body > span:not(.tr1-lines),
+.tracking-panel .tr1-sub {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--mute, var(--dim));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tracking-panel .tr1-body b:hover {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  text-underline-offset: 3px;
+}
+
+/* The stage: --st colours the word, --stb is the quiet ground of the pill, --stf fills the icon and the steps. */
+.tracking-panel :is(.ti, .tr1-lines) { --st: var(--mute, var(--dim)); --stb: var(--s, var(--card2)); --stf: var(--st); }
+.tracking-panel .is-shipped { --st: var(--t1f, var(--blue)); --stb: var(--t1b, var(--card2)); --stf: var(--id1, var(--blue)); }
+.tracking-panel :is(.is-arriving, .is-arrived) { --st: var(--t2f, var(--green)); --stb: var(--t2b, var(--card2)); --stf: var(--id2, var(--green)); }
+.tracking-panel .is-van { --st: var(--t3f, var(--amber)); --stb: var(--t3b, var(--card2)); --stf: var(--id3, var(--amber)); }
+.tracking-panel .is-problem { --st: var(--t4f, var(--ink)); --stb: var(--t4b, var(--card2)); --stf: var(--id4, var(--ink)); }
+.tracking-panel .ti:is(.is-ordered, .is-shipped, .is-arriving, .is-van, .is-problem, .is-arrived) {
+  color: var(--stf);
+  background: color-mix(in srgb, var(--stf) 12%, var(--r, var(--card)));
+}
+.tracking-panel .tr1-body.is-parcel {
+  container: parcel-row / inline-size;
+}
+.tracking-panel .tr1-lines {
+  display: grid;
+  grid-template: 'title state' auto 'sub sub' auto 'steps steps' auto / minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+}
+.tracking-panel .tr1-lines b { grid-area: title; }
+.tracking-panel .tr1-sub { grid-area: sub; }
+.tracking-panel .tr1-sub:empty { display: none; }
+.tracking-panel .tr1-state {
+  grid-area: state;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tracking-panel .tr1-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--st);
+  background: var(--stb);
+}
+.tracking-panel .is-arrived .tr1-pill { padding: 0; background: none; }
+.tracking-panel .tr1-day {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tracking-panel .tr1-steps {
+  grid-area: steps;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+  height: 5px;
+  margin-top: 3px;
+}
+.tracking-panel .tr1-steps i { height: 3px; border-radius: 2px; background: var(--line); }
+.tracking-panel .tr1-steps i[data-done] { background: var(--stf); }
+.tracking-panel .tr1-steps i[data-now] { height: 5px; border-radius: 3px; background: var(--stf); }
+/* No room beside the title: the status goes under it, in front of the seller, so the row does not grow. */
+@container parcel-row (max-width: 250px) {
+  .tracking-panel .tr1-lines { grid-template: 'title title' auto 'state sub' auto 'steps steps' auto / auto minmax(0, 1fr); }
+}
+.tracking-panel .pc1 {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  background: var(--s, var(--card2));
+  border-radius: 10px;
+  padding: 0 2px 0 9px;
+  height: 32px;
+}
+
+.tracking-panel .pc1 em {
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tracking-panel .pc1 button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--mute, var(--dim));
+}
+
+.tracking-panel .pc1 button:hover {
+  color: var(--ink);
+}
+
+.tracking-panel .tr1-more {
+  display: block;
+  width: 100%;
+  padding: 9px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mute, var(--dim));
+  text-align: center;
+}
+
+.tracking-panel .tr1-more:hover {
+  color: var(--ink);
+}
+
+.tracking-panel .tracking-track-row {
+  padding: 0 0 8px 42px;
+}
+
+.tracking-panel .tracking-track-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mute, var(--dim));
+  text-decoration: none;
+  max-width: 100%;
+}
+
+.tracking-panel .tracking-track-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracking-panel .tracking-track-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tracking-panel .tn {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mute, var(--dim));
+  padding: 12px 6px 0;
+  margin: 0;
+}
+
+/* Mobile 390px adjustments */
+@media (max-width: 640px) {
+  .brief-delivery-open {
+    padding: 10px 14px;
+  }
+
+  .tracking-actions {
+    gap: 8px;
+  }
+}

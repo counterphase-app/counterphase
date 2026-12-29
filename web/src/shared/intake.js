@@ -1,0 +1,6 @@
+export const INITIAL_FEED_DAYS = 3;
+export const MIN_INITIAL_FEED_ENTRIES = 3;
+export const INITIAL_MAIL_DAYS = 14;
+export const OLDER_MAIL_DAYS = 90;
+export const INTAKE_TRANCHE_SIZE = 30;
+export const MAIL_RANGE_CHOICES = [INITIAL_MAIL_DAYS, 30, OLDER_MAIL_DAYS, 365];

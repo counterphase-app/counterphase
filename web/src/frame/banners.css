@@ -1,0 +1,58 @@
+.page-banner { display: grid; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.snapshot-banner, .snapshot-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 9px 18px; background: color-mix(in srgb, var(--today) 9%, var(--card)); font-size: 0.8125rem; }
+.live-banner { background: color-mix(in srgb, var(--world) 9%, var(--card)); }
+.snapshot-banner-copy { flex: 1 1 260px; min-width: 0; }
+.snapshot-banner-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; }
+.snapshot-dot, .live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--today); }
+.live-dot { background: var(--world); }
+.snapshot-meta { color: var(--dim); font-size: 0.75rem; font-weight: 400; overflow-wrap: anywhere; }
+.snapshot-banner-sub { color: var(--dim); font-size: 0.78125rem; line-height: 1.4; }
+.snapshot-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.snapshot-error { background: color-mix(in srgb, var(--overdue) 10%, var(--card)); color: var(--ink); }
+.snapshot-error-text { flex: 1; min-width: 0; }
+
+.update-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 7px 18px; background: var(--card2); color: var(--ink); font-size: 0.8125rem; }
+.update-banner-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex: 1 1 220px; min-width: 0; }
+.update-banner-text { color: var(--ink); font-weight: 560; }
+.update-banner-link { color: var(--dim); text-decoration: underline; text-underline-offset: 2px; }
+.update-banner-link:hover { color: var(--ink); }
+.update-banner-cmd { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--dim); }
+.update-banner-cmd code { padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font-size: 0.78125rem; }
+.update-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.update-banner .text-btn { color: var(--dim); }
+.update-banner .text-btn:hover { color: var(--ink); }
+
+.upd-wrap { position: relative; display: inline-flex; align-items: center; flex: none; }
+.upd-pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--dim); font: inherit; font-size: 0.78125rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.upd-pill:hover, .upd-pill.is-open { background: var(--card2); color: var(--ink); }
+.upd-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); flex: none; }
+.upd-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: min(360px, calc(100vw - 24px)); padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; font-size: 0.8125rem; text-align: left; white-space: normal; }
+.upd-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.upd-pop-title { font-weight: 600; color: var(--ink); }
+.upd-pop-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.upd-pop-label { font-size: 0.75rem; font-weight: 600; color: var(--dim); }
+.upd-pop-notes { margin: 0; color: var(--ink); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.upd-pop-cmd { display: flex; align-items: center; gap: 8px; }
+.upd-pop-cmd code { flex: 1 1 auto; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.upd-pop-cmd button { flex: none; }
+.upd-pop-foot { margin: 0; font-size: 0.75rem; color: var(--dim); }
+
+.health-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 7px 18px; background: var(--card2); color: var(--ink); font-size: 0.8125rem; line-height: 1.4; }
+.health-banner.is-auth { flex-wrap: nowrap; }
+.health-banner.is-auth .health-banner-copy { flex: 1 1 auto; }
+.health-banner.is-auth .health-banner-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.health-banner-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; flex: 1 1 220px; min-width: 0; }
+.health-banner-text { color: var(--text); overflow-wrap: anywhere; }
+.health-banner-text strong { color: var(--ink); font-weight: 600; }
+.health-banner-meta { color: var(--dim); font-size: 0.78125rem; }
+.health-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; }
+.health-banner .text-btn { color: var(--ink); font-weight: 560; }
+
+.live-disconnected-card { display: grid; gap: 14px; max-width: 620px; margin: 12vh auto 0; padding: 22px 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: var(--shadow); }
+.live-disconnected-head { display: flex; align-items: flex-start; gap: 12px; }
+.live-disconnected-ic { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: color-mix(in srgb, var(--overdue) 12%, transparent); color: var(--overdue); }
+.live-disconnected-head h2 { font-size: 1.125rem; }
+.live-disconnected-badge, .live-disconnected-next p { color: var(--dim); font-size: 0.8125rem; }
+.live-disconnected-next { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sub-kicker { color: var(--dim); font-size: 0.75rem; font-weight: 600; }
+.live-cmd { margin: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); overflow-x: auto; }

@@ -1,0 +1,17 @@
+/* Seasonal touches: a line on the Brief, and small marks and rows in the calendar. */
+.season-mark { font-size: 0.875rem; line-height: 1; font-style: normal; }
+.season-row { display: flex; gap: var(--space-2); align-items: baseline; margin: 0; padding: 4px 0; color: var(--dim); font-size: var(--type-small); }
+.season-line { margin: 0; font-size: 1rem; font-weight: 600; white-space: normal; }
+.season-line.is-quiet { color: var(--dim); font-size: var(--type-small); font-weight: 450; }
+.route-design .bh-day > .season-line { flex: 1 0 100%; line-height: 1.25; }
+.route-design .bh-day:has(.season-line) { flex-wrap: wrap; row-gap: 0; }
+.route-design .bh-day:has(.season-line) .bh-date, .route-design .bh-day:has(.season-line) .bh-time { font-size: 32px; }
+
+.cal-month-day { position: relative; }
+.cal-month-day > .season-mark { position: absolute; top: 8px; right: 7px; }
+.cal-grid-head .season-mark, .cal-next-head .season-mark, .cal-sliver > .season-mark, .cal-strip .season-mark { margin-inline-start: 3px; }
+.cal-grid-any .season-row { padding: 0; }
+.box.month .season-mark { margin-inline-start: 1px; font-size: 0.625rem; vertical-align: top; }
+@media (max-width: 700px) {
+  .cal-month-day > .season-mark { top: 0; right: 0; font-size: 0.625rem; }
+}

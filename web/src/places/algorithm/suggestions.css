@@ -1,0 +1,32 @@
+/* What the person's agent suggested. Grouped quietly on the Brief; nothing happens before they say yes. */
+.suggestions { margin-bottom: var(--space-4); }
+.suggestions-head { display: flex; align-items: baseline; margin-bottom: 8px; }
+.suggestions-head h2 { display: inline-flex; align-items: baseline; gap: 5px; margin: 0; color: var(--dim); font-size: var(--type-tiny); font-weight: 600; letter-spacing: 0.01em; line-height: 1.35; }
+.suggestions-sep { color: var(--faint); font-weight: 450; }
+.suggestions-count { color: var(--faint); font-size: var(--type-tiny); font-weight: 560; font-variant-numeric: tabular-nums; }
+.suggestions-list { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.suggestion { display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; min-width: 0; padding: 12px var(--space-4); font-size: 0.84375rem; }
+.suggestion + .suggestion { border-top: 1px solid var(--line); }
+.suggestion-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.suggestion-head { margin: 0; color: var(--ink); line-height: 1.35; }
+.suggestion-head strong { color: var(--ink); font-weight: 620; }
+.suggestion-by { margin-left: 6px; color: var(--dim); font-size: 0.78125rem; font-weight: 450; }
+.suggestion-change { margin: 0; color: var(--text); font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.suggestion-from { color: var(--dim); }
+.suggestion-val { color: var(--ink); font-weight: 560; }
+.suggestion-arrow { margin: 0 4px; color: var(--dim); }
+.suggestion-note { margin: 2px 0 0; color: var(--dim); font-size: 0.78125rem; line-height: 1.4; }
+.suggestion-note b { color: var(--text); font-weight: 600; }
+.suggestion-lock { display: flex; align-items: flex-start; gap: 6px; margin: 3px 0 0; color: var(--dim); font-size: 0.78125rem; line-height: 1.4; }
+.suggestion-lock .ic { flex: none; margin-top: 2px; color: var(--dim); }
+.suggestion-lock-tag { color: var(--dim); font-weight: 560; }
+.suggestion-address { margin: 2px 0 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; user-select: all; }
+.suggestion-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.suggestion-btn { min-height: 32px; background: var(--card); border-color: var(--line); color: var(--text); }
+.suggestion-btn:hover { border-color: color-mix(in srgb, var(--ink) 28%, var(--line)); color: var(--ink); }
+
+@media (max-width: 760px) {
+  .suggestion { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
+  .suggestion-actions { justify-content: flex-start; }
+  .suggestion-btn { min-height: 36px; }
+}

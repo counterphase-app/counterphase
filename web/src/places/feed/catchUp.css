@@ -1,0 +1,114 @@
+/* Catch up: the filter in the Feed's row, the list by source and what it adds to the reading pane. */
+
+.cu-count { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 9px; background: var(--fill); color: var(--onf); font-size: 11.5px; line-height: 18px; text-align: center; }
+
+.cu-list { display: flex; flex-direction: column; padding-bottom: 16px; }
+.cu-status { margin: 2px 0 12px; font-size: 13px; color: var(--mute); }
+.cu-status p { margin: 0 0 8px; }
+.cu-status b { color: var(--ink); font-weight: 600; }
+.cu-progress { display: block; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.cu-progress i { display: block; height: 100%; background: var(--newsletter); }
+
+.app .cu-mark { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border-radius: 7px; font-size: 9.5px; font-weight: 700; letter-spacing: .02em; }
+.app .cu-mark.is-round { border-radius: 50%; }
+.app .cu-mark.tone-1 { background: var(--t1b); color: var(--t1f); }
+.app .cu-mark.tone-2 { background: var(--t2b); color: var(--t2f); }
+.app .cu-mark.tone-3 { background: var(--t3b); color: var(--t3f); }
+.app .cu-mark.tone-4 { background: var(--t4b); color: var(--t4f); }
+.app .cu-mark.tone-5 { background: var(--t5b); color: var(--t5f); }
+.app .cu-mark.tone-6 { background: var(--t6b); color: var(--t6f); }
+
+.cu-group { display: flex; flex-direction: column; flex: none; }
+.cu-group + .cu-group { margin-top: 6px; }
+.cu-src { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; color: var(--ink); }
+.cu-src b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .cu-fold { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: 13px; text-align: left; }
+.cu-chevron { display: inline-flex; flex: none; color: var(--mute); transition: transform .12s ease; }
+.cu-fold[aria-expanded="false"] .cu-chevron { transform: rotate(-90deg); }
+.cu-folds { display: flex; justify-content: flex-end; gap: 14px; margin: -4px 0 4px; }
+.cu-star { display: inline-flex; color: var(--mute); }
+.cu-mute { color: var(--mute); white-space: nowrap; }
+.app .cu-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; min-height: 26px; border: 0; background: none; color: var(--mute); font-size: 12.5px; white-space: nowrap; }
+.app .cu-link:hover { color: var(--ink); }
+.app .cu-src .cu-link { margin-inline-start: auto; }
+
+/* What a favourite has been saying this week, under its name. */
+.cu-week { margin: 0 10px 8px 30px; font-size: 13px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
+.cu-week p { margin: 0; }
+.cu-week p > .ai-mark { display: inline-flex; margin-inline-end: 6px; color: var(--ai); vertical-align: -1px; }
+.cu-week small { display: block; margin-top: 2px; font-size: 12px; color: var(--mute); }
+.cu-why { font-size: 12.5px; line-height: 1.4; color: var(--ai); overflow-wrap: anywhere; }
+
+.cu-row { position: relative; border-top: 1px solid var(--line); border-radius: 12px; }
+.app .cu-row.on { border-color: transparent; background: color-mix(in srgb, var(--ai) 8%, var(--r)); box-shadow: inset 0 0 0 2px var(--ai); }
+.app .cu-main { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; padding: 4px 10px 7px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; }
+/* The actions lie on the first line, so the words of the row can use its whole width. */
+.cu-meta { display: flex; align-items: center; gap: 8px; min-height: 26px; padding-inline-end: 124px; overflow: hidden; font-size: 12.5px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cu-kind { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+.cu-kind b { font-weight: 600; }
+.cu-private { display: inline-flex; align-items: center; gap: 3px; }
+.cu-basis { overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+.cu-title { font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.cu-gist, .cu-post { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.42; overflow-wrap: anywhere; }
+.cu-gist { font-size: 13px; color: var(--mute); }
+.cu-gist.is-long { -webkit-line-clamp: 8; }
+.cu-gist > .ai-mark, .cu-say h3 > .ai-mark { display: inline-flex; margin-inline-end: 6px; color: var(--ai); vertical-align: -1px; }
+.cu-post { -webkit-line-clamp: 4; font-size: 13.5px; }
+
+.cu-acts { position: absolute; top: 4px; right: 6px; display: inline-flex; gap: 2px; }
+.app .cu-ib { width: 28px; height: 26px; min-height: 26px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--mute); }
+.app .cu-ib:hover, .app .cu-row.on .cu-ib { background: var(--s); color: var(--ink); }
+
+.app .cu-next { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 10px; border: 0; border-top: 1px solid var(--line); border-radius: 8px; background: none; color: var(--ink); font-size: 13px; text-align: left; }
+.app .cu-next.on { box-shadow: inset 0 0 0 2px var(--ai); }
+.cu-next .cu-kind b { display: none; }
+.cu-next > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cu-next time { flex: none; font-size: 12px; color: var(--mute); }
+.app .cu-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 10px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--mute); font-size: 12.5px; }
+
+.cu-failed { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 12.5px; color: var(--mute); }
+.cu-failed svg { flex: none; }
+.cu-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--mute); }
+.cu-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; font-size: 12px; color: var(--mute); }
+.cu-keys span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.app .cu-keys kbd { min-width: 18px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; font-size: 11px; font-weight: 500; text-align: center; color: var(--mute); }
+
+.app .cu-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.app .cu-pill:hover { background: var(--sel); }
+.app .cu-pill.is-primary { border-color: var(--fill); background: var(--fill); color: var(--onf); }
+
+.cu-end { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 20px 0; text-align: center; }
+.cu-tick { width: 48px; height: 48px; display: inline-grid; place-items: center; border: 2px solid var(--newsletter); border-radius: 50%; color: var(--newsletter); }
+.cu-end h2 { margin: 6px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.cu-end p { margin: 0; font-size: 14px; line-height: 1.6; }
+.cu-end p.cu-mute { font-size: 13px; white-space: normal; }
+.cu-end-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+
+/* The reading pane. */
+.cu-kept { width: 100%; max-width: 520px; margin: 0 auto; padding: 40px 24px; }
+.cu-kept h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.cu-sub { margin: 22px 0 8px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.cu-queue { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app .cu-queued { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--ink); text-align: left; }
+.cu-queued > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.cu-queued b { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.cu-queued small { font-size: 12.5px; color: var(--mute); }
+.app .cu-kept .cu-pill { margin-top: 22px; min-height: 40px; }
+
+.cu-say h3 { display: flex; align-items: center; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.cu-say ul { margin: 0; padding-inline-start: 18px; list-style: disc; font-size: 16px; line-height: 1.6; }
+.cu-note { display: flex; gap: 10px; margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--s); font-size: 13px; line-height: 1.45; color: var(--mute); }
+.cu-note svg { flex: none; margin-top: 2px; }
+.cu-chapters { margin: 0; padding: 0; list-style: none; }
+.cu-chapters li { display: flex; align-items: center; gap: 12px; min-height: 32px; border-top: 1px solid var(--line); font-size: 14px; }
+.cu-chapters li > span:nth-child(2) { flex: 1; min-width: 0; }
+.cu-at { width: 48px; flex: none; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+/* The chapters stand once, here. */
+.has-catch-up-chapters .pod-chapters { display: none; }
+
+@media (max-width: 760px) {
+  .app .cu-ib { width: 36px; height: 34px; min-height: 34px; }
+  .cu-meta { min-height: 34px; padding-inline-end: 156px; }
+  .app .cu-more, .app .cu-next, .app .cu-src .cu-link, .app .cu-fold, .app .cu-folds .cu-link { min-height: 36px; }
+  .cu-keys { display: none; }
+}

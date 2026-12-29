@@ -1,0 +1,187 @@
+/*
+ * Top slim lines of the Mail inbox (Decisions 6 & 7): Just in strip, fresh sign-in code line, and Due today line.
+ * Values match test8-decisions/source/css.mjs (.tops, .ji, .cs, .tb, .jip, .jr).
+ */
+.tops { display: flex; flex-direction: column; gap: 6px; position: relative; flex: none; margin: 2px 0 6px; }
+
+/* ----- Just in strip */
+.ji {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 12px 0 14px;
+  border: 0; border-radius: 14px; background: var(--s, #EDEAE4); color: var(--ink, #0D0D0D);
+  font: 400 13.5px/1 Geist, Inter, system-ui, sans-serif; text-align: left; white-space: nowrap; cursor: pointer;
+}
+.ji:hover, .ji.on, .ji[aria-expanded='true'] { background: var(--sel, #E7E3DB); }
+.ji b { font-weight: 600; flex: none; }
+.ji .jn {
+  flex: none; font-size: 12px; font-weight: 600; background: var(--fill, #0D0D0D); color: var(--onf, #fff);
+  border-radius: 99px; padding: 0 8px; line-height: 19px;
+}
+.ji .jl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--mute, #5A5750); }
+.ji .jl time { font-variant-numeric: tabular-nums; margin-right: 6px; color: var(--ink, #0D0D0D); font-weight: 500; }
+.ji svg { color: var(--mute, #5A5750); flex: none; }
+
+/* ----- Just in popover */
+.design-popover.ji-popover { width: min(480px, calc(100vw - 20px)); }
+.route-design-justin.app { position: static; height: auto; background: none; overflow: visible; }
+.route-design-justin.app .pop.jip {
+  position: static; width: 100%; max-width: none; max-height: min(var(--ji-room, 640px), calc(100dvh - 20px));
+  display: flex; flex-direction: column; border: 0; animation: none;
+  background: var(--r, #fff); box-shadow: var(--sh); border-radius: 16px; padding: 8px;
+}
+.route-design-justin.app .ph { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px 8px; flex: none; }
+.route-design-justin.app .ph b { font-size: 15px; font-weight: 600; color: var(--ink); flex: none; }
+.route-design-justin.app .ph span { font-size: 13px; color: var(--mute); flex: 1 1 auto; }
+.route-design-justin.app .ph .cl {
+  margin-left: auto; align-self: center; width: 28px; min-height: 28px; height: 28px; padding: 0; border: 0; border-radius: 99px;
+  display: grid; place-items: center; background: none; color: var(--mute); cursor: pointer; flex: none;
+}
+.route-design-justin.app .ph .cl:hover { background: var(--sel); color: var(--ink); }
+.route-design-justin.app .ji-rows { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+.route-design-justin.app .jr { position: relative; flex: none; border-radius: 12px; }
+/* The last column always has room for the two actions, which take the place of the label. */
+.route-design-justin.app .jr-open {
+  display: grid; grid-template-columns: 74px minmax(0, 1fr) minmax(66px, auto); gap: 0 10px; align-items: center;
+  width: 100%; min-height: 46px; padding: 7px 10px; border: 0; border-radius: 12px;
+  background: none; color: var(--ink); text-align: left; cursor: pointer;
+}
+.route-design-justin.app .jr:hover { background: color-mix(in srgb, var(--sel) 55%, transparent); }
+.route-design-justin.app .jr.on { background: var(--sel); }
+.route-design-justin.app .jr-open:is(:hover, :focus-visible) { background: none; outline-offset: -2px; }
+.route-design-justin.app .jr-acts {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: flex; gap: 2px; opacity: 0;
+}
+.route-design-justin.app .jr-act {
+  display: grid; place-items: center; width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; border-radius: 99px;
+  background: none; color: var(--mute); cursor: pointer;
+}
+.route-design-justin.app .jr-act:is(:hover, :focus-visible) { background: var(--r); color: var(--ink); }
+.route-design-justin.app .jr-act .ic { color: inherit; }
+.route-design-justin.app .jr:is(:hover, .on, :focus-within) > .jr-acts { opacity: 1; }
+.route-design-justin.app .jr:is(:hover, .on, :focus-within):has(> .jr-acts) em { opacity: 0; }
+/* A finger does not hover: the actions always show, and the label stands under the subject. */
+@media (hover: none) {
+  .route-design-justin.app .jr:has(> .jr-acts) > .jr-open { grid-template-columns: 74px minmax(0, 1fr) 78px; }
+  .route-design-justin.app .jr:has(> .jr-acts) > .jr-acts { opacity: 1; }
+  .route-design-justin.app .jr:has(> .jr-acts) .jr-act { width: 38px; height: 38px; min-height: 38px; }
+  .route-design-justin.app .jr.jr:has(> .jr-acts) em { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 2px; opacity: 1; }
+}
+.route-design-justin.app .ji-empty { margin: 0; padding: 22px 10px; font-size: 14px; color: var(--mute); text-align: center; }
+.route-design-justin.app .ji-notice { flex: none; padding: 6px 2px 0; }
+.route-design-justin.app .ji-notice .toast { position: static; transform: none; width: auto; max-width: none; box-shadow: none; }
+.route-design-justin.app .ji-notice .toast button {
+  display: inline-block; width: auto; min-height: 0; border: 0; background: none; font-size: 13px; cursor: pointer;
+}
+/* The notice stands in the sheet, not also under it. */
+body:has(> .ji-popover[data-has-notice]) [data-part='notice'] > .toast { display: none; }
+.route-design-justin.app .jr time { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-design-justin.app .jr .jr-body { min-width: 0; }
+.route-design-justin.app .jr b {
+  font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--ink);
+}
+.route-design-justin.app .jr b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-design-justin.app .jr .jr-body > span {
+  display: block; font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.route-design-justin.app .jr em {
+  font-style: normal; font-size: 12px; color: var(--mute); background: var(--s);
+  border-radius: 6px; padding: 1px 7px; white-space: nowrap; justify-self: end;
+}
+.route-design-justin.app .nd { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); display: block; flex: none; }
+.route-design-justin.app .pf {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; border-top: 1px solid var(--line);
+  margin-top: 6px; padding: 6px 2px 0 10px; font-size: 12.5px; color: var(--mute); flex: none;
+  white-space: nowrap;
+}
+.route-design-justin.app .pf > span {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.route-design-justin.app .pf .b {
+  margin-left: auto; width: auto; min-height: 32px; height: 32px; padding: 0 10px; border: 0; border-radius: 99px; flex: none;
+  background: transparent; box-shadow: none; color: var(--ink); font-size: 13px; font-weight: 600;
+  white-space: nowrap; cursor: pointer;
+}
+.route-design-justin.app .pf .b + .b { margin-left: 0; }
+.route-design-justin.app .pf .b:hover { background: var(--sel); }
+
+/* ----- Code line & Due today line */
+.mail-codes { display: flex; flex-direction: column; gap: 6px; }
+.ti {
+  width: 32px; height: 32px; border-radius: 10px; background: var(--s, #EDEAE4);
+  display: grid; place-items: center; flex: none; color: var(--ink, #0D0D0D);
+}
+.cs, .tb {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 8px;
+  border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line, #DDD9D0);
+  background: var(--r, #fff); color: var(--ink, #0D0D0D); text-align: left;
+}
+.tb { cursor: pointer; }
+.tb:hover { background: color-mix(in srgb, var(--sel, #E7E3DB) 45%, var(--r, #fff)); }
+.cs > .code-from, .tb > div {
+  flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: inherit; text-align: left; cursor: pointer;
+}
+.cs .code-meta, .tb span {
+  display: block; font-size: 12.5px; color: var(--mute, #5A5750); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cs .code-value {
+  display: block; font: 600 19px/1.15 Geist, Inter, system-ui, sans-serif; letter-spacing: .06em;
+  font-variant-numeric: tabular-nums; color: var(--ink, #0D0D0D); user-select: all;
+}
+.tb b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink, #0D0D0D); }
+.tb > svg { color: var(--mute, #5A5750); margin-right: 4px; flex: none; }
+.cs .code-copy {
+  height: 32px; min-height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; border-radius: 99px;
+  display: inline-flex; align-items: center; font-weight: 600; flex: none;
+}
+.cs .code-copy.on { color: var(--newsletter, #0A6557); }
+
+.cs .link-value { display: block; font-size: 14px; font-weight: 600; color: var(--ink, #0D0D0D); }
+a.code-copy { text-decoration: none; color: var(--ink, #0D0D0D); box-shadow: inset 0 0 0 1px var(--line, #DDD9D0); }
+
+/* ----- What rules recognised in a mail: the chip under its row, in the list and in Just in */
+.mail-instant { display: flex; padding: 0 12px 8px 64px; }
+.ichip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 30px; max-width: 100%; padding: 0 12px; border-radius: 99px;
+  background: var(--warnbg); color: var(--warn); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+/* Only as wide as its words, whatever the row around it does with spans. */
+.mail-instant > .ichip { flex: 0 0 auto; width: max-content; }
+.route-design-justin.app .jr > .mail-instant { padding-left: 96px; }
+.ichip b { font-size: 15px; letter-spacing: .06em; font-variant-numeric: tabular-nums; user-select: all; }
+.ichip:has(.ichip-act) { padding-right: 3px; }
+.ichip.is-link { padding-left: 3px; }
+.ichip .ichip-act {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; min-height: 24px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: var(--r, #fff); color: var(--ink, #0D0D0D); font: inherit; text-decoration: none; cursor: pointer;
+}
+.ichip.is-old { background: none; color: var(--mute, #5A5750); font-weight: 500; padding: 0; }
+.ichip.is-ticket, .ichip.is-parcel { background: var(--s, #EDEAE4); color: var(--ink, #0D0D0D); }
+.ji > .ichip { flex: none; min-height: 24px; }
+
+/* Orders and receipts footer fold row in Mail Priority */
+button.fold.tr {
+  width: 100%; border: 0; text-align: left; cursor: pointer;
+  white-space: nowrap; display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 0 14px; border-radius: 14px;
+  font-weight: 600; font-size: 14px; margin-top: 8px;
+  background: var(--s, #EDEAE4); color: var(--ink, #0D0D0D);
+}
+button.fold.tr .lgs { display: flex; align-items: center; }
+button.fold.tr .lgs > :is(.avatar, .lgo, .fav, .idt) {
+  width: 22px; height: 22px; border-radius: 7px; font-size: 9px;
+  filter: none; opacity: 1; box-shadow: 0 0 0 2px var(--s, #EDEAE4); margin-inline-start: -6px;
+}
+button.fold.tr .lgs > :first-child { margin-inline-start: 0; }
+button.fold.tr:hover { background: var(--sel, #E7E3DB); }
+button.fold.tr em {
+  margin-left: auto; font-style: normal; font-weight: 500;
+  color: var(--mute, #5A5750); display: inline-flex; align-items: center; gap: 3px; font-size: 13.5px;
+}
+button.fold.tr:focus-visible { outline: 2px solid var(--ai, #6336C6); outline-offset: 2px; }
+
+/* Header badge for new arrivals */
+.mail-new-count { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--ink, #0D0D0D); color: var(--onf, #fff); }
+.ji:focus-visible, .code-from:focus-visible, .code-copy:focus-visible, .tb:focus-visible { outline: 2px solid var(--ai, #6336C6); outline-offset: 2px; }
+
+/* The count of Just in on the phone's Mail tab. */
+.tab button[data-section="mail"] { position: relative; }
+.mail-new-dot { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; background: var(--ink, #0D0D0D); color: var(--onf, #fff); }

@@ -1,0 +1,40 @@
+/*
+ * One frame for the keyboard (owner's test, 22 December 2026). Loaded last.
+ *   - The selected card or row shows where the keyboard is by its selection ring; it has no outline as well.
+ *   - Anything else with the focus has a 2px ring in the theme's accent (--focus is --ai), on the rounded element itself.
+ * Only the button that opens the selected card gives up its ring: a button inside the card (Save, More) keeps its own.
+ */
+
+/* A control with no shape of its own is never framed by a square. */
+:where(button, a, summary, [role='button'], [role='checkbox'], [tabindex]):where(:focus-visible) { border-radius: 8px; }
+
+/* A card whose opening button fills it is framed as a card. */
+.app.route-design .nlc:has(> .open:focus-visible) { outline: 2px solid var(--ai); outline-offset: 2px; }
+.app.route-design .nlc > .open:focus-visible { outline: none; }
+
+/* The selection ring where a list had only a tint or a grey line. */
+.app-root .tr1-wrap.is-selected,
+.app-root .in-progress-row.is-selected,
+.app-root .mail-highlights .mail-highlight.is-selected {
+  background: color-mix(in srgb, var(--ai) 9%, var(--card));
+  box-shadow: inset 0 0 0 2px var(--ai);
+}
+.app-root .tracking-card.is-selected { border-color: var(--ai); box-shadow: 0 0 0 1px var(--ai); }
+.app-root .feed-card.is-selected { border-color: var(--ai); box-shadow: 0 0 0 1px var(--ai), var(--lift); }
+.app-root.app-root .item-card.is-selected:not(.feed-card) > .item {
+  border-color: var(--ai);
+  background: color-mix(in srgb, var(--ai) 8%, var(--card));
+  box-shadow: inset 0 0 0 2px var(--ai);
+}
+
+/* Forced colours draw no shadows, so there the outline stays. */
+@media (forced-colors: none) {
+  .app-root.app-root.app-root :is(.it, .pc, .nlc, .br, .item-card, .feed-card).on:has(:is(.open, .item, .bo-open):focus-visible),
+  .app-root.app-root.app-root :is(.item-card, .feed-card).is-selected:has(> .item:focus-visible),
+  .app-root.app-root.app-root :is(.it, .pc, .nlc, .br).on :is(.open, .bo-open):focus-visible,
+  .app-root.app-root.app-root :is(.item-card, .feed-card).is-selected > .item:focus-visible,
+  .app-root.app-root.app-root :is(.in-progress-row, .mail-highlight).is-selected [data-action='select-item']:focus-visible,
+  .app-root.app-root.app-root :is(.tr1-wrap, .tracking-card).is-selected .tracking-card-main:focus-visible,
+  .app-root.app-root.app-root .cal-row.is-picked > .cal-row-open:focus-visible,
+  .app-root.app-root.app-root .cal-chip.is-picked:focus-visible { outline: none; }
+}

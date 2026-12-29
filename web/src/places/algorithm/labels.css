@@ -1,0 +1,19 @@
+/* Local labels controls in Settings → Your algorithm & you. */
+.labels-section { display: grid; gap: 10px; }
+.labels-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.labels-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.labels-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 0.8125rem; }
+.labels-pill b { color: var(--ink); font-weight: 600; }
+.labels-pill em { color: var(--dim); font-style: normal; font-variant-numeric: tabular-nums; }
+.labels-rule-list { margin-bottom: 2px; }
+.labels-rule-meta { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.labels-rule-meta b { display: block; }
+.labels-rule-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 0; }
+.labels-rule-input { flex: 1 1 13rem; min-width: 0; min-height: 36px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 0.84375rem; }
+.labels-rule-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .labels-summary .btn, .labels-rule-list .btn, .labels-rule-form .btn { min-height: 40px; }
+  .labels-rule-input { flex: 1 0 100%; min-height: 40px; }
+  .labels-rule-form select { flex: 1 1 7rem; min-height: 40px; }
+}

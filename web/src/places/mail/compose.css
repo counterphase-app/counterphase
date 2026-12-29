@@ -1,0 +1,402 @@
+/* Writing a mail. */
+.list-title .icon-btn.is-write { color: var(--ink); }
+.item-draft { flex: none; color: var(--voice); font-size: var(--type-tiny); font-weight: 600; }
+.answer { margin: 22px 0 4px; }
+.compose { margin: 22px 0 8px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow); scroll-margin-top: 120px; scroll-margin-bottom: 170px; }
+.is-writing .compose { margin-top: 14px; }
+.compose:focus-within { border-color: color-mix(in srgb, var(--ink) 32%, var(--line)); }
+.compose-about { color: var(--dim); font-size: 0.875rem; overflow-wrap: anywhere; }
+.compose-line { position: relative; display: flex; align-items: center; gap: 10px; min-height: 35px; padding: 0 12px 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--line) 68%, transparent); flex-wrap: wrap; }
+.compose-line :is(label, .compose-label) { flex: none; min-width: 2.1em; color: var(--dim); font-size: 0.875rem; }
+.compose-line input { flex: 1; min-width: 0; min-height: 35px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 0.9375rem; text-overflow: ellipsis; }
+.compose-line select { max-width: 100%; min-height: 32px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 0.9375rem; }
+.compose-line:focus-within { box-shadow: inset 0 -1px 0 var(--ink); }
+:is(.compose-value, .compose-account) { min-width: 0; padding: 10px 0; color: var(--ink); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.compose-hint { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; margin: 0; padding: 8px 18px; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.compose-hint > .ic { flex: none; align-self: flex-start; margin-top: 2px; color: var(--mail); }
+.compose-hint > span { flex: 1; min-width: 10em; }
+.compose-hint .text-btn { flex: none; padding: 0; }
+.compose .mic-field { display: flex; align-items: flex-start; padding: 0 10px 0 0; }
+.compose .mic-field:has(> input) { align-items: stretch; padding: 0; }
+/* The short reply has no frame inside its box, so only the microphone is added. */
+.rb-text { position: relative; min-width: 0; }
+.rb-text > .mic { position: absolute; right: 0; bottom: 0; }
+:root[data-dictation] .rb-text > mail-body-editor { padding-right: 34px; }
+@media (max-width: 760px) { :root[data-dictation] .rb-text > mail-body-editor { padding-right: 40px; } }
+.compose-line textarea { flex: 1; min-width: 0; padding: 11px 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 0.9375rem; line-height: 1.4; resize: none; field-sizing: content; overflow-wrap: anywhere; }
+.compose .mic-field mail-body-editor { flex: 1; width: 100%; min-width: 0; min-height: 7.5em; padding: 15px 8px 12px 18px; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; line-height: 1.55; resize: none;  }
+.compose-quote { display: flex; align-items: flex-start; gap: 10px; padding: 0 14px 4px 18px; }
+.compose-quote .mail-quote { flex: 1; min-width: 0; margin: 5px 0 8px; }
+.compose-quote blockquote { max-height: 40vh; margin: 0; padding: 2px 0 2px 14px; overflow-y: auto; border-left: 3px solid var(--line); color: var(--dim); font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.compose-quote .text-btn { flex: none; min-height: 28px; padding: 0 2px; font-size: 0.78125rem; }
+.compose > .compose-hint:has(+ .compose-foot) { border: 0; }
+.compose-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 10px 12px 14px; scroll-margin-bottom: 170px; }
+.compose-save { flex: 1 1 8em; min-width: 0; color: var(--dim); font-size: 0.8125rem; text-align: right; overflow-wrap: anywhere; }
+.compose-save.is-problem { color: var(--mail); font-weight: 570; }
+.compose-text { margin: 0; padding: 14px 18px 18px; color: var(--ink); font-size: 1rem; line-height: 1.55; overflow-wrap: anywhere; }
+
+.compose-people { position: absolute; z-index: 5; top: calc(100% + 2px); right: 8px; left: 8px; margin: 0; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--pop); list-style: none; }
+.compose-people[hidden] { display: none; }
+.compose-people li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; min-height: 36px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.compose-people li:is(:hover, [aria-selected='true']) { background: var(--sel); }
+.compose-people b { min-width: 0; color: var(--ink); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
+.compose-people span { min-width: 0; color: var(--dim); font-size: 0.8125rem; overflow-wrap: anywhere; }
+
+.compose-state { padding: 13px 18px 14px; border-bottom: 1px solid var(--line); border-radius: 15px 15px 0 0; background: var(--card2); }
+.compose-state.is-problem { background: color-mix(in srgb, var(--mail) 9%, var(--card)); }
+.compose-state b { color: var(--ink); font-size: 0.9375rem; font-weight: 640; overflow-wrap: anywhere; }
+.compose-state p { margin: 3px 0 0; color: var(--text); font-size: 0.875rem; line-height: 1.45; overflow-wrap: anywhere; }
+/* On its way: the words on the left, the one thing to do on the right, and the line that drains in place of the rule. */
+.compose-state.is-going { position: relative; padding: 12px 12px 12px 16px; background: none; }
+.compose-going { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.compose-going > div { min-width: 0; }
+.compose-going b { font-variant-numeric: tabular-nums; }
+.compose-going p { margin-top: 1px; color: var(--dim); font-size: 0.8125rem; }
+.compose-going .btn { flex: none; }
+.compose-drain { position: absolute; right: 0; bottom: -1px; left: 0; display: block; width: 100%; height: 2px; fill: var(--ink); }
+.compose-drain rect { transition: width 0.6s linear; }
+@media (prefers-reduced-motion: reduce) { .compose-drain rect { transition: none; } }
+/* What goes out, with the edges and the type of the composer. */
+.compose-readonly .recipient-chip { padding-inline: 9px; min-height: 26px; }
+.compose-readonly .compose-value { padding-block: 7px; font-weight: 550; }
+.compose-readonly .compose-text { padding: 15px 16px 18px 18px; line-height: 1.6; }
+.compose-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+
+@media (max-width: 760px) {
+  .reader-in:has(.compose) { padding-bottom: 240px; }
+  .compose { margin-inline: -6px; scroll-margin-top: 140px; scroll-margin-bottom: 220px; }
+  .compose .mic-field mail-body-editor { scroll-margin-top: 140px; }
+  .compose-foot { scroll-margin-bottom: 220px; }
+  .compose-line { min-height: 37px; padding-left: 14px; }
+  .compose-line input { min-height: 36px; font-size: 1rem; }
+  .compose .mic-field mail-body-editor { padding-left: 14px; }
+  .compose-line textarea { font-size: 1rem; }
+  .compose-line .text-btn { justify-content: flex-end; min-width: 35px; min-height: 35px; padding-right: 2px; text-align: right; }
+  .compose-foot .btn { min-height: 44px; padding: 0 18px; border-radius: 22px; }
+  .compose-foot .icon-btn { width: 44px; height: 44px; }
+  .compose-people li { min-height: 44px; align-items: center; }
+  .compose-quote, .compose-hint { padding-left: 14px; }
+}
+
+.compose.is-drop { outline: 2px dashed var(--mail); outline-offset: -4px; }
+.compose-files { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; padding: 0 14px; list-style: none; }
+.compose-file { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 0 6px 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); color: var(--ink); font-size: 0.8125rem; }
+.compose-file.is-agent { border-color: var(--mail); }
+.compose-file .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.compose-file .file-size { color: var(--dim); font-variant-numeric: tabular-nums; }
+.compose-file-agent { padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--mail) 16%, transparent); color: var(--mail); font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+.compose-file .icon-btn { width: 26px; height: 26px; }
+
+.signature-idea { margin: 0; padding: 4px 16px; color: var(--dim); font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.signature-idea .text-btn { padding: 0; }
+.reply-box > .signature-idea, .mail-signature > .signature-idea { padding-inline: 0; }
+/* The full pane keeps its height for the text: there the line stands in the row of Send. */
+.compose-foot > .signature-idea { flex: 1 1 12em; padding: 0 4px; }
+/* So the bin never stands alone on a line of its own. */
+@media (min-width: 761px) { .compose-foot > .signature-idea ~ .compose-save { flex: 0 1 auto; } }
+.mail-signatures { display: grid; gap: 18px; }
+.mail-signature { display: grid; gap: 7px; }
+.mail-signature-on { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.attach-folders { display: flex; flex-direction: column; gap: 8px; }
+.attach-folders-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.attach-folders-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); font-size: 0.84rem; }
+.attach-folders-list code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach-folders-add { display: flex; gap: 8px; align-items: center; }
+.attach-folders-add input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font-size: 0.875rem; }
+.attach-folders-err { margin: 0; color: var(--mail); font-size: 0.8125rem; }
+
+.compose-format { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; gap: 2px; padding: 5px 12px; border-bottom: 1px solid var(--line); }
+.compose-format > [data-overflowed] { display: none; }
+.compose-format > .format-more { margin-inline-start: auto; flex: none; }
+.compose-format .icon-btn { width: 32px; height: 32px; font-size: 1rem; }
+.compose-format [aria-pressed="true"] { background: var(--sel); color: var(--ink); }
+.compose .mic-field mail-body-editor { display: block; white-space: pre-wrap; overflow-y: auto; }
+.compose .mic-field mail-body-editor:focus-visible { outline: none; box-shadow: none; }
+.app .compose .compose-line :is(input, textarea):focus-visible { outline: none; }
+.compose-text a, .compose mail-body-editor a { color: var(--mail); text-decoration: underline; }
+.compose-link { width: min(24rem, calc(100% - 2rem)); padding: 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); color: var(--ink); }
+.compose-link::backdrop { background: rgb(0 0 0 / 36%); }
+.compose-link h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.compose-link label { display: grid; gap: 4px; }
+.compose-link input { width: 100%; min-height: 36px; padding-inline: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; }
+.compose-link p { margin: 8px 0; }
+.compose-link p:empty { display: none; }
+.compose-link form > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.compose-link button[hidden] { display: none; }
+@media (max-width: 760px) {
+  .compose-format .icon-btn { width: 44px; height: 44px; }
+}
+
+.compose-card { min-width: 0; }
+.compose-card.dc { flex: 1; min-block-size: 0; gap: 0; padding: 0; overflow: clip; box-shadow: none; }
+.compose-card.dc .compose-foot { position: static; flex: none; border-top: 0; }
+.route-mail-reader .compose.route-reply { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.route-mail-reader .compose.route-reply:is(.is-draft, .is-refused) { overflow: clip; }
+.compose-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding-inline: 16px 8px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.compose-heading-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.compose-heading b { font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.compose-heading-title .compose-about { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compose-heading-acts { display: flex; align-items: center; gap: 2px; flex: none; }
+.compose-expand, .compose-collapse { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 9px; font-size: 0.8125rem; color: var(--dim); border-radius: 8px; }
+.compose-expand:hover, .compose-collapse:hover { color: var(--ink); background: var(--sel); }
+.compose-recipients { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0; padding-block: 4px; }
+.compose-recipients textarea { flex: 1 1 5ch; padding-block: 6px; }
+.recipient-chip { display: inline-flex; align-items: center; max-width: 100%; padding-inline: 8px 2px; border: 1px solid var(--line); border-radius: 100px; background: var(--card2); color: var(--ink); font-size: 0.8125rem; }
+.recipient-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recipient-chip .icon-btn { flex: none; width: 25px; height: 25px; }
+.app .compose-card select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='m1 1 4 4 4-4' fill='none' stroke='%23777' stroke-width='1.4'/%3E%3C/svg%3E"); background-position: right 6px center; background-repeat: no-repeat; }
+.compose-card .compose-foot { position: sticky; bottom: 0; z-index: 2; background: var(--card); }
+.compose-assist { padding: 0 16px 4px; color: var(--dim); font-size: 0.8125rem; }
+.compose-assist .text-btn { color: var(--dim); }
+.compose-assist p { margin: 4px 0; }
+.compose-assist button:disabled { display: none; }
+/* Reply suggestions: quiet, one line that wraps, in the short reply and in a new mail. */
+.reply-assist { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--dim); }
+.compose > .reply-assist, .compose-card > .reply-assist { padding: 6px 16px; }
+.reply-assist .ra-say { flex: 1 1 14rem; min-width: 0; font: inherit; padding: 4px 8px; border: 1px solid var(--line, #ddd); border-radius: 6px; background: transparent; color: var(--ink, inherit); }
+.reply-assist .ra-intent { font: inherit; padding: 3px 10px; border: 1px solid var(--line, #ddd); border-radius: 999px; background: transparent; color: var(--ink, inherit); cursor: pointer; text-align: left; }
+.reply-assist .ra-intent:hover, .reply-assist .ra-intent:focus-visible { background: var(--sel, rgba(0, 0, 0, 0.05)); }
+.reply-assist .ra-styles { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.reply-assist .ra-busy { margin: 0; display: inline-flex; align-items: center; gap: 6px; }
+.reply-assist .ra-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: ra-pulse 1.2s ease-in-out infinite; }
+.reply-assist .ra-note { flex-basis: 100%; margin: 0; }
+.reply-assist.is-off { margin: 0; gap: 4px; }
+@keyframes ra-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .reply-assist .ra-dot { animation: none; } }
+.compose mail-body-editor { overflow-wrap: anywhere; }
+.compose mail-body-editor img { display: block; max-width: min(100%, 420px); max-height: 320px; object-fit: contain; }
+.compose mail-body-editor blockquote, .compose-text blockquote { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--line); }
+.compose mail-body-editor :is(ul, ol), .compose-text :is(ul, ol) { margin-block: 0; padding-inline-start: 23px; }
+.compose mail-body-editor ul, .compose-text ul { list-style: disc; }
+.compose mail-body-editor ol, .compose-text ol { list-style: decimal; }
+@media (max-width: 760px) {
+  .compose-recipients .icon-btn { width: 34px; height: 32px; }
+  .compose-heading .icon-btn { width: 44px; height: 44px; }
+  .compose-foot { gap: 6px; padding-inline: 10px; }
+  .compose-foot .btn { min-height: 40px; padding-inline: 10px; }
+  .compose-card .compose-format { gap: 3px; padding-inline: 10px; }
+  .compose-card .compose-format .icon-btn { width: 38px; height: 40px; }
+}
+
+.app .compose .compose-line :is(input, textarea) { width: auto; border: 0; border-radius: 0; background: transparent; }
+.app .compose .compose-line textarea { min-height: 27px; padding: 3px 0; }
+.app .compose .compose-line input { padding-inline: 0; }
+.app .compose .compose-line select { width: auto; min-width: min(7em, 100%); min-height: 32px; border-radius: 8px; padding: 4px 23px 4px 8px; }
+.compose-file { scroll-margin-block: 6px; }
+@media (max-width: 760px) {
+  .compose-foot .compose-save { order: 1; flex-basis: 100%; margin: 0; text-align: right; }
+  .compose-foot [data-action="draft-bin"] { margin-inline-start: auto; }
+  .compose .mic-field mail-body-editor { min-height: 6em; }
+}
+
+/* Keep the same strip and menu as the reader column narrows. */
+.route-mail-reader [data-mail-toolbar] { flex-wrap: nowrap; gap: 7px; padding-block: 18px 6px; margin-block: -18px -6px; }
+.route-mail-reader [data-mail-toolbar] > button { flex: none; }
+.route-mail-reader [data-mail-toolbar] > .reply-options { width: 32px; padding-inline: 0; justify-content: center; }
+.route-mail-reader [data-mail-toolbar]:has(.reply-options:not([data-overflowed])) > [data-action="mail-answer"] { border-radius: 22px 0 0 22px; }
+.route-mail-reader [data-mail-toolbar] > .reply-options:not([data-overflowed]) { border-radius: 0 22px 22px 0; margin-inline-start: -7px; border-inline-start: 1px solid color-mix(in srgb, var(--onf) 30%, transparent); }
+
+.compose { container-type: inline-size; position: relative; }
+.compose-card .compose-format > button { flex: none; }
+.compose-format .format-choice { gap: 4px; min-height: 32px; padding-inline: 8px; font-size: .75rem; white-space: nowrap; }
+.compose-format .format-colour > span, .compose-palette button span { width: 16px; height: 16px; border-radius: 50%; background: var(--text-swatch, var(--ink)); border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent); }
+.compose-palette { display: flex; gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--pop); }
+.compose-palette button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; }
+.compose-palette button:is(:hover, :focus-visible, [aria-checked="true"]) { background: var(--sel); }
+.compose-address-note { display: flex; gap: 4px; align-items: center; padding: 0 0 4px; color: var(--dim); font-size: .75rem; flex: 0 1 auto; margin-inline-start: auto; white-space: nowrap; }
+.compose-address-note .ic { color: var(--mail); }
+.compose [for="draft-subject"] + input { font-weight: 550; }
+.compose-foot .compose-save { margin-inline-start: auto; }
+.compose-drop-target { display: none; }
+.compose.is-drop .compose-drop-target { display: grid; grid-auto-flow: column; place-content: center; align-items: center; gap: 8px; position: absolute; z-index: 5; inset: 5px; border: 2px dashed var(--mail); border-radius: inherit; background: color-mix(in srgb, var(--card) 94%, transparent); color: var(--ink); pointer-events: none; }
+.compose.is-drop { outline: none; }
+
+/* Let the end of the message and the start of its draft share the reader's scroll area. */
+.route-mail-reader .rd > .qr:has(.route-reply) { position: relative; background: transparent; padding-block-start: 0; }
+.route-mail-reader .rd:has(.route-reply) > .reader-in { padding-block-end: 18px; }
+
+/* Inline reply under a message: about four lines when empty, as tall as its text up to 60% of the window or what leaves
+   Send in view, then it scrolls inside itself. composerFit.js lets it rise over the mail when it reaches the pane's end. */
+.compose.is-inline > .compose-card { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.compose.is-inline .compose-top { flex: none; }
+.compose.is-inline .compose-body { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 130px; overflow: hidden; }
+.compose.is-inline .compose-body .mic-field { display: flex; align-items: stretch; flex: 0 1 auto; min-height: 130px; }
+.compose.is-inline .compose-body .mic-field mail-body-editor { flex: 1 1 auto; min-height: 130px; max-height: 60dvh; font-size: 1rem; line-height: 1.6; overflow-y: auto; overscroll-behavior: contain; }
+.compose.is-inline .compose-extras { flex: none; border-top: 1px solid var(--line); background: var(--r, var(--card)); }
+.compose.is-inline .compose-extras:empty { display: none; }
+.compose.is-inline .compose-extras .compose-files { max-height: 96px; overflow-y: auto; }
+.compose.is-inline .compose-extras .reply-assist { padding: 6px 14px 2px; }
+.compose.is-inline > .compose-card > .compose-foot { position: static; flex: none; padding: 6px 12px 16px 16px; background: var(--r, var(--card)); }
+.compose.is-inline .compose-body + .compose-foot { border-top: 1px solid var(--line); }
+.route-mail-reader .compose.route-reply.is-inline { max-block-size: calc(100dvh - 132px); }
+.route-mail-reader .short-reply .reply-box { max-height: none; overflow: visible; }
+.route-mail-reader .short-reply .reply-box mail-body-editor { min-height: 130px; max-height: max(130px, min(60dvh, 100dvh - 320px)); font-size: 1rem; line-height: 1.6; overflow-y: auto; overscroll-behavior: contain; }
+[data-reply-over] .route-mail-reader :is(.short-reply, .compose.route-reply.is-inline) { position: relative; z-index: 3; top: calc(-1 * var(--reply-over)); }
+[data-reply-over] .route-mail-reader .short-reply { background: var(--r); }
+/* It is in view already: nothing has to scroll to show it. */
+[data-reply-over] .route-mail-reader :is(.compose, .compose-foot) { scroll-margin-bottom: 0; }
+
+/* Full-pane composer (new message, drafts, expanded reply): fills the centre pane, 820px centred column, no card box. */
+.detail-col.is-writing,
+.detail-col.is-writing.route-design {
+  display: flex;
+  flex-direction: column;
+  /* As tall as its place in the page less its own margins. With 100% it ran past the end of the window. */
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--r, var(--card));
+}
+.detail-col.is-writing > .reader-back { flex: none; }
+.detail-col.is-writing .reader-in.compose-pane-in {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.compose.is-fullpane,
+.is-writing .compose.route-reply.is-fullpane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  max-block-size: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--r, var(--card));
+}
+.compose.is-fullpane:focus-within { border-color: transparent; }
+.compose.is-fullpane > .compose-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--r, var(--card));
+  overflow: hidden;
+}
+.compose.is-fullpane .compose-top,
+.compose.is-fullpane .compose-body,
+.compose.is-fullpane .compose-extras,
+.compose.is-fullpane > .compose-card > .reply-assist,
+.compose.is-fullpane > .compose-card > .compose-foot,
+.compose.is-fullpane .compose-readonly,
+.compose.is-fullpane > .compose-state {
+  /* The room at the sides is outside, so that every rule is as wide as the fields and the text. */
+  width: calc(100% - 56px);
+  max-width: 764px;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+.compose.is-fullpane > .compose-card > .reply-assist { flex: none; padding-block: 5px 2px; border-top: 1px solid var(--line); }
+.compose.is-fullpane > .compose-state { flex: none; }
+.compose.is-fullpane > .compose-state.is-going { padding: 16px 0 14px; border-radius: 0; }
+.compose.is-fullpane > .compose-state.is-problem { margin-top: 14px; padding: 12px 16px 14px; border: 0; border-radius: 14px; }
+.compose.is-fullpane .compose-readonly { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-block: 4px 24px; }
+.compose.is-fullpane .compose-readonly .compose-text { padding: 18px 0 16px; }
+.compose.is-fullpane .compose-readonly :is(.compose-files, .compose-quote) { padding-inline: 0; }
+.compose.is-fullpane .compose-top { flex: none; padding-top: 2px; }
+.compose.is-fullpane .compose-heading { padding-inline: 0; min-height: 34px; }
+.compose.is-fullpane .compose-line { padding-inline: 0; min-height: 31px; }
+.compose.is-fullpane .compose-hint { padding-inline: 0; }
+.compose.is-fullpane .compose-format { padding: 3px 0; }
+.compose.is-fullpane .compose-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 72px;
+  overflow: hidden;
+}
+/* Many people in To do not take the room of the text. */
+.compose.is-fullpane .compose-recipients { max-height: 104px; overflow-y: auto; }
+.compose.is-fullpane .compose-body .mic-field {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0;
+}
+.compose.is-fullpane .compose-body .mic-field mail-body-editor {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  padding: 18px 0 16px;
+  scroll-padding-block: 12px;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* In the corner of the text, clear of the rule under it. */
+.compose .compose-body .mic-field > .mic { right: 5px; bottom: 12px; }
+/* In a low window the text gives way first, then an opened original, never the rows below them. */
+.compose.is-fullpane .compose-extras {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  background: var(--r, var(--card));
+  padding-top: 4px;
+}
+.compose.is-fullpane .compose-extras:empty { display: none; }
+.compose.is-fullpane .compose-extras .compose-quote { padding: 4px 0 2px; }
+.compose.is-fullpane .compose-extras .compose-quote blockquote { max-height: 26vh; }
+.compose.is-fullpane .compose-extras .compose-files { max-height: 108px; overflow-y: auto; padding: 0; margin: 6px 0 4px; }
+.compose.is-fullpane .compose-extras .compose-assist { padding: 4px 0 2px; }
+.compose.is-fullpane .compose-extras .reply-assist { padding: 6px 0 4px; }
+.compose.is-fullpane > .compose-card > .compose-foot {
+  position: static;
+  flex: none;
+  padding-top: 6px;
+  padding-bottom: 20px;
+  background: var(--r, var(--card));
+}
+.compose.is-fullpane .compose-body + .compose-foot { border-top: 1px solid var(--line); padding-top: 10px; }
+
+[data-place="mail"] .route-design .pc.ml { container-type: inline-size; }
+@container (max-width: 340px) {
+  .pc.ml:has(> .tray) > .open { padding-bottom: 34px; }
+  .route-design .pc.ml:has(.mail-card-replies) > .tray { top: auto; bottom: 7px; right: 11px; }
+}
+@container (max-width: 560px) {
+  .compose.is-fullpane .compose-top,
+  .compose.is-fullpane .compose-body,
+  .compose.is-fullpane .compose-extras,
+  .compose.is-fullpane > .compose-card > .compose-foot,
+  .compose.is-fullpane .compose-readonly,
+  .compose.is-fullpane > .compose-state { width: calc(100% - 28px); }
+}
+@container (max-width: 460px) {
+  .compose-recipients:has(.recipient-chip) textarea { flex-basis: 2ch; }
+  .compose-address-note { flex-basis: 100%; padding-inline-start: 39px; }
+  .compose-attach span { display: none; }
+  .compose-foot .compose-attach { padding-inline: 10px; }
+  .compose-foot { gap: 6px; }
+  .compose-foot .compose-save { flex-basis: auto; }
+  .compose-foot > .signature-idea { order: -1; flex-basis: 100%; padding: 0; }
+}
+@media (max-width: 760px) {
+  .route-mail-reader [data-mail-toolbar] { padding-block-start: 9px; margin-block-start: -9px; gap: 5px; }
+  .route-mail-reader [data-mail-toolbar] > .b { padding-inline: 12px; }
+  .route-mail-reader [data-mail-toolbar] > .reply-options:not([data-overflowed]) { margin-inline-start: -5px; padding-inline: 0; }
+  .route-mail-reader .compose.route-reply.is-inline { max-block-size: 76dvh; }
+  /* The rows around the writing area can be taller than that on a phone: they scroll, and Send stays at the end. */
+  .compose.is-inline > .compose-card { overflow-y: auto; overscroll-behavior: contain; scroll-padding-bottom: 110px; }
+  .compose.is-inline > .compose-card > * { flex-shrink: 0; }
+  .compose.is-inline > .compose-card > .compose-body { flex-shrink: 1; }
+  .compose.is-inline > .compose-card > .compose-foot { position: sticky; bottom: 0; }
+  .compose-format .format-choice { min-height: 38px; }
+  .compose-format { padding-inline: 9px; }
+}
+
+.compose-quote details:not([open]) .quote-open,
+.compose-quote details[open] .quote-closed,
+.compose-quote:not(:has(details[open])) > .text-btn { display: none; }

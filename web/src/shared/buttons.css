@@ -1,0 +1,53 @@
+/* Buttons and text fields, the same everywhere. */
+.btn, .pill-btn, .primary-pill, .source-link-pill, .disconnect-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--type-body);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--quick), border-color var(--quick), color var(--quick), transform 0.12s;
+}
+:is(.btn, .pill-btn, .source-link-pill):hover { border-color: color-mix(in srgb, var(--ink) 24%, var(--line)); color: var(--ink); }
+:is(.btn, .pill-btn, .primary-pill):active { transform: scale(0.97); }
+:is(.btn, .pill-btn, .primary-pill):disabled { opacity: 0.5; }
+.btn.is-first, .primary-pill { border-color: transparent; background: var(--primary); color: var(--on); font-weight: 600; }
+.btn.is-first:hover, .primary-pill:hover { border-color: transparent; background: color-mix(in srgb, var(--primary) 88%, var(--bg)); color: var(--on); }
+.btn.is-on { border-color: var(--voice-line); background: var(--voice-bg); color: var(--voice); }
+.btn.is-saved-on { border-color: color-mix(in srgb, var(--ink) 40%, var(--line)); background: var(--sel); color: var(--ink); font-weight: 600; }
+.btn.is-dots { width: 40px; padding: 0; }
+.btn.density { min-height: 32px; padding: 0 8px; border-color: transparent; background: none; color: var(--dim); }
+.btn.density:hover { background: var(--sel); }
+.density-seg { display: inline-flex; flex: none; align-items: center; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: var(--card2); }
+.density-seg button { min-height: 28px; padding: 0 11px; border-radius: var(--r-pill); color: var(--dim); font-size: var(--type-small); font-weight: 530; white-space: nowrap; transition: background var(--quick), color var(--quick), box-shadow var(--quick); }
+.density-seg button:hover { color: var(--ink); }
+.density-seg button[aria-pressed='true'] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+/* In a dark theme the card is as dark as the track, so the chosen one is lighter instead. */
+:is([data-theme='black'], [data-theme='graphite'], [data-theme='mocha'], [data-theme='macchiato']) .density-seg button[aria-pressed='true'] { background: color-mix(in srgb, var(--ink) 20%, var(--card2)); }
+.pill-btn.compact, .compact-pill { min-height: 32px; }
+.link, .text-btn { padding: 5px 2px; border-radius: 5px; color: var(--tone, var(--voice)); font-size: 0.84375rem; font-weight: 600; }
+:is(.link, .text-btn):hover { text-decoration: underline; text-underline-offset: 3px; }
+.link.is-dim { color: var(--dim); font-weight: 500; }
+.link.is-dim:hover { color: var(--ink); }
+.muted-small { color: var(--dim); font-size: 0.78125rem; }
+
+.field { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--dim); }
+.field:focus-within { border-color: var(--voice-line); box-shadow: 0 0 0 3px var(--voice-bg); }
+.field input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 0.875rem; }
+.field textarea { flex: 1; min-width: 0; padding: 9px 5px 9px 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 0.875rem; line-height: 1.45; resize: vertical; }
+.field-clear { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 7px; }
+::placeholder { color: var(--dim); opacity: 1; }
+
+@media (max-width: 759px) {
+  .btn, .pill-btn, .primary-pill, .field { min-height: 44px; }
+  .btn.is-dots { width: 44px; }
+  .field input, .field textarea { font-size: 1rem; }
+}

@@ -1,0 +1,9 @@
+/* The agents that connected. A name or a folder can be long, and then the buttons go below it. */
+.agent-about { flex: 1 1 14rem; min-width: 0; }
+.agent-about b { display: block; overflow-wrap: anywhere; }
+.agent-place { overflow-wrap: anywhere; }
+.agent-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.agent-mute { display: flex; align-items: center; gap: 8px; margin-right: 4px; color: var(--dim); font-size: 0.8125rem; }
+.agent-name-form { flex: 1 1 100%; margin: 0; }
+.agent-name-form .is-problem { flex: 1 1 100%; }
+.agent-note { margin-top: 6px; }

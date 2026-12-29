@@ -1,3 +1,9 @@
+# Counterphase today
+
+The current product is a browser interface with a local server, installed through your agent. See the [current brief and setup](README.md) and [technical guide](web/README.md). The historical Mac brief follows.
+
+---
+
 # Counterphase — project brief
 
 Counterphase is a Mac app that works like noise cancellation for incoming information. It reads your mail, calendar,

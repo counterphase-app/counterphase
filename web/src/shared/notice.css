@@ -1,0 +1,19 @@
+.toast { position: fixed; bottom: var(--player-toast-bottom, 24px); left: 20px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: calc(100% - 24px); padding: 10px 16px; border-radius: 12px; background: #20232a; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22); color: #f2f3f5; font-size: 0.84375rem; }
+.app-root:has(.now-playing) .toast { bottom: var(--player-toast-bottom, 70px); }
+.app-root:has(.start) .toast { bottom: 92px; }
+[data-video='item'] .toast.toast { bottom: var(--player-toast-bottom, 24px); }
+.toast > .ic { flex: none; }
+.toast small { display: block; max-width: 46ch; margin-top: 2px; color: #b9bcc5; font-size: 0.78125rem; line-height: 1.4; }
+.toast-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.toast button { padding: 4px; border-radius: 5px; color: #f2f3f5; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+.toast kbd { color: inherit; opacity: 0.75; }
+.toast .toast-close { min-width: 24px; color: #b9bcc5; font-size: 1.0625rem; line-height: 1; text-align: center; text-decoration: none; }
+@media (max-width: 760px) {
+  .toast { bottom: var(--player-toast-bottom, calc(74px + env(safe-area-inset-bottom, 0px))); left: 50%; width: max-content; transform: translateX(-50%); }
+  .toast:has([data-action='always-private']) { flex-wrap: wrap; gap: 8px 14px; width: calc(100% - 24px); }
+  .toast:has([data-action='always-private']) > span { flex: 1; }
+  .toast:has([data-action='always-private']) .toast-actions { width: 100%; justify-content: flex-end; }
+  .app-root:has(.now-playing) .toast { bottom: var(--player-toast-bottom, calc(126px + env(safe-area-inset-bottom, 0px))); }
+  [data-video='item'] .toast.toast { bottom: var(--player-toast-bottom, calc(74px + env(safe-area-inset-bottom, 0px))); }
+  [data-video='small'] .toast.toast { bottom: var(--player-toast-bottom, calc(136px + max(200px, 56.25vw) + env(safe-area-inset-bottom, 0px))); }
+}

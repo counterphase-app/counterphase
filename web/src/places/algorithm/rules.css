@@ -1,0 +1,44 @@
+/* Rules in the person's own words: the sentence, what it would do, and those that are on. */
+.rule-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rule-form .field { flex: 1 1 16rem; }
+.rule-form + .setting-note, .rule-form + .rule-problem { margin-top: 7px; }
+.rule-problem { color: var(--mail); font-size: 0.8125rem; }
+.setting-custom > .suggestion { margin-bottom: 12px; }
+.rule-draft { margin-top: 12px; padding: 16px 18px; border: 1px solid var(--voice-line); border-radius: 16px; background: var(--voice-soft); font-size: 0.84375rem; }
+.rule-draft h3 { font-size: 1rem; font-weight: 650; }
+.rule-draft h3 + p { color: var(--ink); }
+.rule-draft h4 { margin: 14px 0 0; color: var(--dim); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0; }
+.rule-found { margin-top: 2px; }
+.rule-found li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; }
+.rule-found li + li { border-top: 1px solid var(--line); }
+.rule-found .ic { flex: none; margin-top: 2px; color: var(--dim); }
+.rule-found span { min-width: 0; overflow-wrap: anywhere; }
+.rule-found b { display: block; color: var(--ink); font-weight: 600; }
+.rule-found em, .rule-list em { color: var(--dim); font-size: 0.78125rem; }
+.rule-rest, .rule-wait { color: var(--dim); }
+.rule-wait { margin-top: 10px; }
+.rule-private { display: grid; gap: 9px; margin-top: 12px; padding: 11px 13px; border-radius: 12px; background: var(--card); }
+.rule-private p { display: flex; gap: 9px; }
+.rule-private p .ic { flex: none; margin-top: 2px; color: var(--dim); }
+.rule-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.rule-list { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+.rule-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 14px; }
+.rule-list li + li { border-top: 1px solid var(--line); }
+.rule-list li > div { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.rule-list div > * { display: block; }
+.rule-list div > span { color: var(--text); font-size: 0.84375rem; }
+.rule-list .is-off b { color: var(--dim); }
+.rule-list .is-open { background: var(--voice-soft); }
+.rule-tools { display: flex; flex: none; gap: 6px; }
+.rule-tools .btn { min-height: 30px; }
+.rule-item { color: var(--ink); font-weight: 600; text-align: left; }
+.rule-item:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rule-list + .setting-note { margin-top: 8px; }
+.felt-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.felt-list .interest-chip > .ic { flex: none; color: var(--voice); }
+@media (max-width: 760px) {
+  .rule-draft { padding: 14px; }
+  .rule-tools { flex: 1 1 100%; }
+  .rule-tools .btn { min-height: 36px; }
+  .felt-list .interest-chip-remove { width: 32px; height: 32px; }
+}

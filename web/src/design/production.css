@@ -1,0 +1,1141 @@
+@import './reference.css';
+
+@font-face {
+  font-family: Geist;
+  src: url('../../assets/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.route-design.app {
+  height: auto;
+  overflow: visible;
+  min-height: 0;
+  min-width: 0;
+}
+
+.route-design > .page { min-height: 0; }
+.route-design > .lp { flex: 1; width: auto; min-height: 0; }
+.route-design .retained-ui { font: inherit; min-width: 0; }
+.route-design .retained-ui h1 { margin: 0; }
+.route-design-header { grid-area: 2 / 1 / 3 / -1; }
+.route-design-rail { grid-area: 3 / 4 / 5 / 5; }
+.route-design-rail > .rail { width: 100%; }
+
+@media (min-width: 1800px) {
+  .app-root[data-design-route] { max-width: 1760px; margin-inline: auto; }
+  .route-design.app { max-width: none; margin-inline: 0; box-shadow: none; clip-path: none; }
+}
+
+@media (max-width: 760px) {
+  .route-design-rail { display: none !important; }
+}
+
+.route-design .agenda-entry { text-align: start; }
+.route-design .agenda-entry > span { display: block; }
+
+.route-design-header > .hd > .nav { padding: 4px; }
+.route-design .memo > .in { width: 100%; }
+.route-design .memo > .in > .brief { width: 100%; max-width: none; padding: 0; }
+.route-design .cal-body > .page { height: 100%; min-height: 0; }
+.route-design .cal-agenda .ev:has(> :is(.retained-ui, a)) { grid-template-columns: 60px minmax(0, 1fr) auto; }
+.route-design .cal-agenda .ev > .retained-ui { display: flex; align-items: center; }
+.route-design .cal-agenda .ev .cal-text > :is(b, .sm) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (min-width: 761px) {
+  .app-root[data-design-route][data-place='calendar']:has(.cal-agenda.ag):has(.route-design-rail):not([data-ask='wide']) {
+    grid-template-columns: var(--left-nav, 0px) minmax(0, 1fr) 0 var(--rail-col, 56px);
+  }
+}
+
+.route-design .cal-agenda.ag { width: 100%; margin: 0; }
+.route-design .cal-agenda .cal-head { width: 100%; margin: 0; padding-block: 0; }
+.route-design .cal-agenda .cal-head :is(.cal-steps button, .cal-pick) {
+  min-height: 40px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.route-design .cal-agenda .cal-head :is(.cal-steps button, .cal-pick):hover { background: var(--sel); }
+.route-design .cal-agenda .cal-head .cal-add { padding-inline: 16px; }
+@media (max-width: 760px) {
+  .route-design .cal-agenda .cal-head :is(.cal-steps button, .cal-pick) { min-height: 44px; }
+}
+.route-design .cal-agenda .ev.cal-row { display: grid; border: 0; gap: 12px; align-items: start; }
+.route-design .cal-agenda .ev.cal-row:has(> .retained-ui) { align-items: center; }
+.route-design .cal-agenda .ev.cal-row:not(.now) { padding-inline: 0; }
+.route-design .cal-agenda .ev.cal-row.now { background: var(--sel); border-radius: 16px; padding: 13px 14px; margin: 4px -14px; }
+@media (min-width: 761px) {
+  .route-design .cal-agenda .cal-head h1 { font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -.035em; }
+}
+.route-design .cal-agenda .ev .cal-row-open { min-height: 0; padding: 0; }
+
+.route-design-tabs.app { position: static; }
+
+@media (min-width: 1020px) {
+  .route-design-header.sn { grid-area: 2 / 1 / -1 / 2; }
+  .route-design-header.sn > .sb { flex: 1; overflow-y: auto; }
+}
+
+@media (max-width: 760px) {
+  .route-design-tabs { grid-area: 5 / 1 / 6 / 2; }
+  .route-design-tabs > .tab { position: relative; inset: auto; margin: 0 14px 16px; }
+  [data-mobile-detail='open'] .route-design-tabs { display: none; }
+}
+
+.design-popover { position: fixed; z-index: 62; width: min(330px, calc(100vw - 20px)); }
+.route-design-profile.app { position: static; background: none; }
+.route-design-profile.app > .menu { position: static; width: 100%; }
+.design-popover:has(.route-design-activity) { width: min(420px, calc(100vw - 20px)); }
+.route-design-activity.app { position: static; background: none; }
+.route-design-activity.app > .acp { position: static; max-height: min(calc(100dvh - 20px), var(--pop-room, 100dvh)); width: 100% !important; }
+
+.route-design-glance { grid-area: 3 / 4 / 5 / 5; }
+.route-design-glance > .ask { width: auto; flex: 1; margin-right: 28px; }
+.route-design-glance .mc { width: 100%; max-width: 320px; margin-inline: auto; }
+/* Two small cards share a row. A small card alone in its row takes the whole width. */
+.route-design-glance .gd {
+  display: flex;
+  flex-wrap: wrap;
+  container-type: inline-size;
+  container-name: glance-grid;
+  align-items: flex-start;
+}
+/* The width says how many share a row. A card grows into what is left of its row, and never shrinks below its width. */
+.route-design-glance .gd > * { flex: 0 0 auto; width: 100%; min-width: 0; }
+.route-design-glance .gd > .wd.s { flex-grow: 1; width: calc(50% - 5px); }
+/* What plays stays at the top while the other widgets scroll under it, where the panel is tall enough to leave them room. */
+.route-design-glance .panel-body:has(> .gd) { container: glance-scroll / size; }
+@container glance-scroll (min-height: 520px) and (max-aspect-ratio: 1 / 1) {
+  .route-design-glance .gd > .wd[data-widget='playing'] {
+    position: sticky; top: 0; z-index: 2;
+    box-shadow: 0 0 0 1px var(--line), 0 0 0 10px var(--bg);
+  }
+}
+/* When widened, Calendar, Reminders, Weather and other cards reflow cleanly into two balanced columns. */
+@container glance-grid (min-width: 460px) {
+  .route-design-glance .gd > .wd:not([data-widget='playing']) { flex-grow: 1; width: calc(50% - 5px); }
+  .route-design-glance .wd[data-widget='month'] .mc { max-width: 280px; }
+}
+/* Quiet resting cue on the side panel's inner resize edge so resizing is discoverable without visual noise. */
+.app-root[data-design-route] .pane-handle[data-pane='panel']::before {
+  height: 36px;
+  opacity: 0.35;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.app-root[data-design-route] .pane-handle[data-pane='panel']:is(:hover, :focus-visible, :active)::before {
+  opacity: 1;
+  background: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .route-design-glance.app { position: static; }
+  .route-design-glance > .ask { position: fixed; inset: auto 0 0; z-index: 60; margin: 0; animation: none; }
+}
+
+@media (760px < width < 1020px) {
+  .route-design-header.sn > .sb { display: none; }
+  .route-design-header.sn > .hd { display: grid; }
+  .route-design-header.sn > .hd :is(.nav, .brand) { visibility: visible; }
+}
+
+/* Five places: Find or ask gives up its words first, then the places drop to their icons (each keeps its name). */
+@media (760px < width < 1180px) {
+  .route-design .hd .find { width: 44px; padding: 0; justify-content: center; }
+  .route-design .hd .find :is(.lb, .kb) { display: none; }
+}
+@media (760px < width < 900px) {
+  .route-design-header > .hd > .nav button { padding-inline: 14px; }
+  .route-design-header > .hd > .nav .nav-lb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* With the player, the sorting pill or an update notice beside them, the places sit closer (five then take the room
+   that four took). */
+@media (760px < width < 1600px) {
+  .route-design-header > .hd:has(.top-player, .sp-pill, .upd-wrap) > .nav button { padding-inline: 11px; gap: 6px; }
+}
+
+@media (max-width: 360px) {
+  .route-design-glance.app .ah .seg button { padding-inline: 7px; }
+}
+
+.route-design .rr .pi > img,
+.route-design .pim .pi > img,
+.route-design .dcv > img { width: 100%; height: 100%; object-fit: cover; }
+.route-design .cvr .pi > img,
+.route-design .dcv > img { object-fit: contain; }
+.route-design .fav { display: inline-grid; place-items: center; overflow: hidden; flex: none; }
+.route-design .fav > img { width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 761px) {
+  .feed-col.is-list.route-design:has(> .lp.feed) { padding-inline: 0; }
+  .feed-col.is-list.route-design > .lp.feed { width: 100%; padding-right: 16px; }
+  .feed-col.is-list.route-design > .lp.feed .list-head { margin-inline: 0; padding-inline: 0; }
+}
+
+/* The pane is the one scroller. The card fills it and grows with its text; it must never shrink to one screen. */
+.route-design.route-feed-reader { overflow: auto; scroll-padding-block: 72px 140px; }
+.route-design.route-feed-reader > .rd { flex: 1 0 auto; margin: 0; box-shadow: none; overflow: visible; }
+/* The actions stay at the top and the Ask field at the bottom, both on the card's own colour so no text shows through. */
+.route-design.route-feed-reader .rd > .bx { background: inherit; }
+.route-design.route-feed-reader .rd > .bx > [data-reader-toolbar] {
+  --bar-room: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin-block: calc(-1 * var(--bar-room));
+  padding-block: var(--bar-room);
+  background: inherit;
+}
+.route-design.route-feed-reader .rd > .vtbr { position: sticky; top: -10px; z-index: 4; background: inherit; }
+.route-design.route-feed-reader .rd > .qr {
+  position: sticky;
+  bottom: 0;
+  padding-top: 14px;
+  background: inherit;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 760px) {
+  .route-design.route-feed-reader .rd > .bx > [data-reader-toolbar] { --bar-room: 6px; }
+  .route-design.route-feed-reader .rd > .vtbr { top: 0; }
+}
+.route-feed-reader .reader-in { max-width: none; }
+.route-feed-reader .deck { --tint: #2c1e57; }
+.route-feed-reader .deck:has(.dcv.is-shown) { background: var(--tint); }
+.route-feed-reader .scr { height: auto; }
+.route-feed-reader .wvs {
+  --p: 0%;
+  mask: none;
+  inset: 25px 0 auto;
+  height: 2px;
+}
+.route-feed-reader .scr .dkn { padding-top: 48px; }
+
+@media (max-width: 760px) {
+  .route-feed-reader > .rd { display: flex; mask-image: none; }
+  .route-feed-reader .tbr .back { display: inline-flex; }
+}
+
+.route-feed-reader .dkc .row { gap: 8px; }
+.route-feed-reader .dkb { min-width: 0; }
+.route-feed-reader .deck > .qrow { flex-wrap: wrap; }
+.route-feed-reader .deck > .qrow > button { color: inherit; }
+
+@media (max-width: 760px) {
+  .route-feed-reader .dkc .dkb { padding-inline: 8px; }
+}
+
+.route-feed-reader .chs .chp1[aria-current="true"],
+.route-feed-reader .tl[aria-current="true"] { background: var(--sel); }
+
+.route-feed-reader .afg:has(.reader-picture.has-none) { display: none; }
+.route-feed-reader .afg > .reader-picture { margin: 0; }
+.route-feed-reader .afg > .reader-picture.is-shown { aspect-ratio: 2.75 / 1; }
+.route-feed-reader .afg > .reader-picture img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+
+.route-design.route-mail-reader { overflow: auto; }
+.route-design.route-mail-reader > .rd { margin: 0; box-shadow: none; overflow: visible; }
+[data-place="mail"] .route-mail-reader .reader-in:not(.width-wide, .width-narrow) { max-width: 640px; margin-inline: auto; }
+.route-mail-reader .rd > .qr { max-width: 640px; margin-inline: auto; }
+.route-design .lgo { display: inline-grid; place-items: center; flex: none; }
+.route-design .lgo.round { border-radius: 50%; }
+.route-design .lgo > img { width: 100%; height: 100%; object-fit: cover; }
+.route-design > .lp span:is(.lgo, .ava, .fav):not(:has(img)):not(:empty) {
+  display: inline-grid;
+  place-items: center;
+  background: var(--t6b);
+  color: var(--t6f);
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .route-mail-reader > .rd { display: flex; }
+  .route-mail-reader .bar .back { display: inline-flex; }
+}
+.route-mail-reader .qr > .reply-dock { position: static; padding: 0; background: none; }
+.route-mail-reader .rd { mask-image: none; }
+.mail-design-head { display: grid; gap: 10px; }
+.mail-design-head .list-find { flex: 1; min-width: 0; }
+.route-mail-reader .tx { overflow-wrap: anywhere; }
+.route-mail-reader .fcs { margin-bottom: 18px; }
+.route-mail-reader .fcs .mail-picture { width: min(100%, 320px); height: auto; }
+.route-mail-reader .route-reply { padding: 0; }
+.route-mail-reader [data-mail-toolbar] { position: sticky; top: 0; z-index: 2; background: var(--r); }
+.route-mail-reader .m-news [data-mail-toolbar] { background: var(--s); }
+.route-mail-reader .fcs .mail-look img { width: min(100%, 320px); height: auto; }
+.mail-design-head .fs { display: inline-flex; align-items: center; gap: 8px; }
+.route-design .it.mty, .route-design .it.nlc { border-bottom: 0; }
+@media (max-width: 760px) {
+  .route-mail-reader .m-person [data-mail-toolbar], .route-mail-reader .m-parcel [data-mail-toolbar] { background: var(--bg); }
+}
+
+.route-design .it.has-mail-selection > .open { padding-inline-start: 30px; }
+.route-design .it.is-mail-checked { background: var(--sel); }
+.route-design .mr3 .fct { white-space: normal; }
+
+.route-design #reader-ask-form textarea { min-width: 0; resize: none; }
+.route-design .rd:has(> .qr) { scroll-padding-bottom: 140px; }
+.route-design .rd:has(> .qr:is(:focus-within, :hover)),
+.route-design.detail-col:has(.qr:is(:focus-within, :hover)) { scroll-padding-bottom: 0; }
+.route-design .qr { overflow-anchor: none; }
+.route-design .qr > .ask-ideas, .route-design .mail-write > .ask-ideas { margin-bottom: 8px; }
+.route-design .ask-ideas .qs { color: inherit; }
+.route-design #reader-ask-form:has(textarea:placeholder-shown) [type="submit"] { display: none; }
+html:not([data-dictation]) .route-design #reader-ask-form [data-mic] { display: none; }
+@media (min-width: 761px) {
+  .route-feed-reader .qr:has(#reader-ask-form) { max-width: 704px; }
+  .route-feed-reader .rd:has(> .reader-in.width-narrow) .qr { max-width: 620px; }
+  .route-feed-reader .rd:has(> .reader-in.width-wide) .qr { max-width: 880px; }
+}
+@media (max-width: 760px) {
+  .route-feed-reader .qr:has(#reader-ask-form) { padding-inline: 20px; }
+}
+@media (max-width: 360px) {
+  .route-mail-reader [data-mail-toolbar] { gap: 4px; }
+  .route-mail-reader [data-mail-toolbar] > .b { padding-inline: 9px; }
+}
+
+.route-design .wy4 .lgo { width: 38px; height: 38px; }
+.route-design .bar [data-action="back-to-brief"] { display: inline-flex; }
+.route-design .tl4 .open { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+
+.route-design .k-post a.lkc { color: inherit; text-decoration: none; }
+
+.route-feed-reader .video-slot.stg {
+  width: min(100%, 56vh * 16 / 9, var(--picture-fit, 100%));
+  max-width: none;
+  max-height: none;
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 0;
+  background: var(--video-backdrop, var(--s));
+}
+.route-feed-reader .video-slot.stg.is-portrait { width: auto; height: 56dvh; max-width: 100%; aspect-ratio: 9 / 16; }
+
+.route-design .dg4 > :only-child { grid-column: 1 / -1; }
+.route-design .dg4 h2 > button { font: inherit; }
+
+/* Mail marks are rounded squares, as in the reference, in the list and the reader alike. */
+.route-design .mail-design-sender.lgo, .route-design .t-person .mail-design-sender.lgo { border-radius: 12px; }
+
+/* Lower priority: the reference fold bar, on a details element. */
+.route-design :is(.priority-lower, .mail-lower-priority) { margin: 8px 0 0; padding: 0; border-radius: 0; background: none; }
+.route-design :is(.priority-lower, .mail-lower-priority) > summary.fold { list-style: none; cursor: pointer; margin-top: 0; padding: 0 14px; font-size: 14px; }
+.route-design :is(.priority-lower, .mail-lower-priority) > summary.fold::-webkit-details-marker { display: none; }
+.route-design summary.fold > .push { margin-inline-start: auto; }
+.route-design details:not([open]) > summary.fold > .fold-hide,
+.route-design details[open] > summary.fold > .fold-show { display: none; }
+.route-design summary.fold .priority-avatars { margin: 0; }
+.route-design summary.fold .lgs > :is(.avatar, .lgo, .fav) {
+  width: 26px; height: 26px; flex: none; border-radius: 8px; font-size: 11px;
+  margin-inline-start: -7px; box-shadow: 0 0 0 2px var(--s); filter: saturate(.35);
+}
+.route-design summary.fold .lgs > :first-child { margin-inline-start: 0; }
+
+/* Not sorted yet: the first five rows, then Show all. */
+.route-design .priority-unsorted > h2 .mute { font-weight: 400; }
+.route-design .priority-unsorted-more > summary.more { list-style: none; cursor: pointer; display: block; padding: 10px 14px; font-size: 14px; font-weight: 600; color: var(--mute); }
+.route-design .priority-unsorted-more > summary.more::-webkit-details-marker { display: none; }
+.route-design .priority-unsorted-more > summary.more:hover { color: var(--ink); }
+.route-design .priority-unsorted-more[open] > summary.more { display: none; }
+
+/*
+ * Flat rows in Worth knowing, Not sorted yet and the opened Lower priority have a quiet hairline between them.
+ * An owner-requested departure from the reference, which has none. Cards keep their own outline.
+ */
+.route-design :is(.priority-list, .feed-flat, .priority-lower, .priority-unsorted, .priority-unsorted-more, .mail-knowing > .item-list, .mail-lower-priority .item-list, .item-group[data-group='new'] .item-list) > .it + .it::before {
+  content: '';
+  position: absolute;
+  inset-inline: var(--row-rule-start, 14px) 14px;
+  top: -3px;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.route-design :is(.mail-knowing > .item-list, .mail-lower-priority .item-list, .item-group[data-group='new'] .item-list) > .it { --row-rule-start: 67px; }
+.route-design :is(.priority-list, .feed-flat, .priority-lower, .priority-unsorted, .priority-unsorted-more, .mail-knowing > .item-list, .mail-lower-priority .item-list, .item-group[data-group='new'] .item-list) > :is(.it.on, .it:hover)::before,
+.route-design :is(.priority-list, .feed-flat, .priority-lower, .priority-unsorted, .priority-unsorted-more, .mail-knowing > .item-list, .mail-lower-priority .item-list, .item-group[data-group='new'] .item-list) > :is(.it.on, .it:hover) + .it::before { opacity: 0; }
+.route-design :is(.priority-list, .feed-flat, .priority-lower, .priority-unsorted, .priority-unsorted-more) > .it + .it { margin-top: 4px; }
+
+/*
+ * Sorting progress (docs/SORTING-STATUS.md). The header pill left of Find or ask opens Activity; its ring turns only
+ * while a request works. Narrow screens keep the ring alone. The navigation stays centred: the side columns may shrink.
+ */
+@media (min-width: 761px) {
+  .route-design-header > .hd { grid-template-columns: minmax(max-content, 1fr) auto minmax(min-content, 1fr); }
+}
+.route-design-header > .hd > .row { min-width: 0; }
+.route-design .hd .sp-pill { height: 44px; padding: 0 16px; flex: none; min-width: 0; color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+.route-design .hd .sp-pill .lb { overflow: hidden; text-overflow: ellipsis; }
+/* With the pill alone (no top-bar player), Find or ask gives up room first, down to its icon on smaller screens. */
+/* The shortcut hint shows only where the box has room for it beside the words. */
+.route-design .hd .find { container: find-box / inline-size; }
+.route-design .hd .find .lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container find-box (max-width: 169px) {
+  .route-design .hd .find .kb { display: none; }
+}
+/* Where "Find or ask" would be cut short, the button is its icon alone. */
+@container find-box (max-width: 100px) {
+  .route-design .hd .find .lb { display: none; }
+  .route-design .hd .find > .ic { margin-inline: auto; }
+}
+/* The pill says why sorting waits and until when. The places stay centred, so below 1600 px it says it on two lines. */
+@media (760px < width < 1600px) {
+  .route-design .hd .sp-pill { padding: 0 12px; }
+  .route-design .hd .sp-pill .lb { display: flex; flex-direction: column; text-align: start; line-height: 1.25; font-size: 12px; white-space: nowrap; }
+  .route-design .hd .sp-pill .lb > span { overflow: hidden; text-overflow: ellipsis; }
+  .route-design .hd .sp-pill .lb > .sp-sep { display: none; }
+}
+/* Beside the player there is no room for its words: the ring or mark alone, with its whole name for who asks. */
+@media (760px < width < 1600px) {
+  .route-design .hd:has(.top-player) .sp-pill { width: 44px; padding: 0; justify-content: center; }
+  .route-design .hd:has(.top-player) .sp-pill .lb { display: none; }
+}
+@media (760px < width < 1340px) {
+  .route-design-header > .hd:has(.sp-pill) .brand .wm4 { display: none; }
+}
+/* Five places and their words need the room of the name beside the mark: below 1000 px the mark stands alone. */
+@media (760px < width < 1000px) {
+  .route-design-header > .hd .brand .wm4 { display: none; }
+}
+.route-design .hd:has(.sp-pill):not(:has(.top-player)) .find { width: 170px; flex: 0 1 170px; min-width: 44px; }
+@media (max-width: 1360px) {
+  .route-design .hd:has(.sp-pill):not(:has(.top-player)) .find { width: 44px; flex: none; padding: 0; justify-content: center; }
+  .route-design .hd:has(.sp-pill):not(:has(.top-player)) .find :is(.lb, .kb) { display: none; }
+}
+.route-design .hd .sp-pill:hover { background: var(--sel); }
+.route-design .hd .sp-pill:is(.t-warn, .t-fail) { background: var(--warnbg); color: var(--warn); }
+.route-design .hd .sp-pill .sp1 { width: 14px; height: 14px; }
+.route-design .hd .sp-pill .sp1.still { animation: none; }
+/* The share sorted, as a filled ring. It moves only when the count does. */
+.route-design .hd .sp-pill .sp-ring { width: 14px; height: 14px; flex: none; border-radius: 50%; background: conic-gradient(var(--ink) var(--share), var(--line) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+.route-design .hd .sp-pill .mk4 { flex: none; }
+.route-design .hd .av { position: relative; }
+@media (prefers-reduced-motion: reduce) { .route-design .hd .sp-pill .sp1 { animation: none; } }
+@media (max-width: 1180px) {
+  .route-design .hd .sp-pill { width: 44px; padding: 0; justify-content: center; flex: none; }
+  .route-design .hd .sp-pill .lb { display: none; }
+}
+
+/* The line above a list: what its sorting does, with real counts and a thin bar. */
+.route-design .sst { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 8px; padding: 12px 14px; border-radius: 14px; background: var(--s); color: var(--ink); font-size: 14px; line-height: 1.45; }
+.route-design .sst.t-warn, .route-design .sst.t-fail { background: var(--warnbg); }
+.route-design .sst.t-quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.route-design .sst-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 24px; }
+.route-design .sst-text { flex: 1; min-width: 0; margin: 0; font-variant-numeric: tabular-nums; }
+.route-design .sst-text b { font-weight: 600; }
+.route-design .sst-text span { color: var(--mute); }
+.route-design .sst:is(.t-warn, .t-fail) .sst-text b { color: var(--warn); }
+.route-design .sst:is(.t-warn, .t-fail) .sst-text span { color: var(--ink); }
+.route-design .sst .sst-act { height: 44px; min-height: 44px; padding: 0 14px; font-size: 13px; background: transparent; }
+.route-design .sst:is(.t-warn, .t-fail) .sst-act { color: var(--warn); box-shadow: inset 0 0 0 1px currentColor; }
+.route-design .sst-bar { height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.route-design .sst-bar > i { display: block; height: 3px; border-radius: 3px; background: var(--fill); }
+.route-design .sst:is(.t-warn, .t-fail) .sst-bar > i { background: var(--warn); }
+/* The heading of the items not sorted yet: what is happening to them, a small ring while it is. */
+.route-design .sort-now { font-variant-numeric: tabular-nums; }
+.route-design .sort-now .sp1 { display: inline-block; width: 12px; height: 12px; margin-inline-end: 7px; vertical-align: -1px; }
+.route-design .sort-now .mute { font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.route-design .sort-act { min-height: 44px; margin-block: -12px; padding: 0 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .route-design .sort-now .sp1 { animation: none; } }
+.route-design .sst-note { margin: 0; color: var(--mute); font-size: 13px; }
+/* "N newly sorted · Update list" has its own place between the line above the list and the first heading: it never covers a row. */
+.route-design .b.sst-upd { position: static; display: flex; width: fit-content; max-width: 100%; height: 44px; min-height: 44px; margin: 4px 0 12px; font-size: 13px; background: var(--fill); color: var(--onf); }
+.route-design .b.sst-upd:hover { background: var(--fill); opacity: .9; }
+
+/* Activity: state words, the sorter or model, and one action on the affected job. */
+/* Name and state share the first line; the detail parts, notes and action take the full width below, one per line. */
+.route-design-activity.app .acp .jb { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 0; align-items: center; padding-block: 10px; }
+.route-design-activity .jb > .jn { display: contents; }
+.route-design-activity .jb > .jn > b { grid-area: 1 / 1; }
+.route-design-activity .jb > .jw { grid-area: 1 / 2; min-width: 0; }
+.route-design-activity .jb > .jn > :not(b) { grid-column: 1 / -1; }
+.route-design-activity .jn > .jd { display: block; }
+.route-design-activity .jd > .jdp { display: block; text-wrap: pretty; }
+.route-design-activity .jd > .jds { display: none; }
+.route-design-activity .jn > .jt { display: block; font-size: 13px; color: var(--mute); text-wrap: pretty; }
+.route-design-activity .jn > .b { justify-self: start; margin-top: 8px; height: 44px; min-height: 44px; }
+.route-design-activity .s-failed .jws, .route-design-activity .s-paused .jws { color: var(--warn); }
+.route-design-activity .jw .rg4 { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .route-design-activity .jw .rg4 { animation: none; } }
+
+/* The first Brief: its two buttons are full touch targets. */
+.route-design .first-run-brief .edition-open .btn { min-height: 44px; }
+
+/* Design parity: list column header and edges (styles.css .lp, .lh, .seg, .ty). */
+@media (min-width: 761px) {
+  .feed-col.is-list.route-design:has(> .lp) { padding-inline: 0; }
+  [data-place='mail'] .feed-col.is-list.route-design .lst > .groups { padding-inline: 0; }
+  .feed-col.is-list.route-design > .lp:not(.feed) { width: 100%; }
+}
+.mail-design-head { gap: 14px; }
+.mail-design-head > .row { min-height: 42px; }
+.mail-design-head .row > :is(.list-find, .mail-inbox-views) { margin: 0; }
+.feed-col.is-list.route-design > .lp.feed > .retained-ui:has(> .priority-list-head) { margin: 0; }
+.route-design .priority-list-head { position: static; margin: 0; padding: 0; background: none; }
+.route-design .priority-list-head .list-title { min-height: 42px; gap: 10px; }
+.route-design .priority-list-head .list-title h1 { margin-right: auto; line-height: 1.15; }
+.route-design .priority-filter { gap: 10px; margin-block-start: 14px; }
+.route-design .priority-filter :is(.field, .feed-type) { min-height: 42px; }
+.route-design .priority-filter .feed-type { padding: 0 12px 0 14px; font-size: 14px; font-weight: 500; }
+.route-design .switch-tabs.feed-look { gap: 2px; padding: 3px; background: var(--s); }
+.route-design .switch-tabs.feed-look button { height: 36px; min-height: 36px; padding: 0 15px; color: var(--mute); font-size: 14px; font-weight: 500; }
+.route-design .switch-tabs.feed-look button[aria-pressed='true'] { background: var(--r); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.route-design.dark .switch-tabs.feed-look button[aria-pressed='true'],
+.route-design.harbour .switch-tabs.feed-look button[aria-pressed='true'],
+.app.dark .seg button.on, .app.harbour .seg button.on { background: var(--sel); }
+@media (max-width: 760px) {
+  .route-design .switch-tabs.feed-look button { height: 40px; min-height: 40px; padding: 0 13px; }
+}
+
+/* Reader title: styles.css .app .rd h2 (28 / 600 / -0.03em; phone 25). */
+.route-design .rd .reader-in:not(.is-large) h2.detail-title { font-size: 28px; font-weight: 600; line-height: 1.18; letter-spacing: -.03em; }
+@media (max-width: 760px) { .route-design .rd .reader-in:not(.is-large) h2.detail-title { font-size: 25px; } }
+/* Mail cards: styles.css .pc (padding 15/16, 14 between cards). The transparent border counts as one pixel. */
+.route-design .item-list > .pc.ml { padding: 14px 15px; }
+.route-design .item-list > .pc.ml + .pc.ml { margin-top: 14px; }
+/* Initials without a picture sit on the main-button tile, as in the reference rows. */
+.route-design .memo span:is(.lgo, .ava, .fav):not(:has(img)):not(:empty) {
+  display: inline-grid;
+  place-items: center;
+  background: var(--t6b);
+  color: var(--t6f);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The podcast deck follows the reader's own width, not the window's: with the panel open at 1280 the reader is
+   about 330 px wide. Same values as styles.css's narrower-window rules (.dkt, .dcv, .deck h2, .dkb). */
+.route-feed-reader { container: feed-reader / inline-size; }
+@container feed-reader (max-width: 620px) {
+  .route-feed-reader .deck { padding: 18px; border-radius: 22px; }
+  .route-feed-reader .dkt { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .route-feed-reader .dcv { width: 100%; max-width: 230px; height: auto; aspect-ratio: 1; align-self: center; }
+  .route-feed-reader.app .deck h2 { font-size: 26px; overflow-wrap: normal; }
+  .route-feed-reader.app .dkb { min-width: 44px; padding: 0 6px; }
+}
+@container feed-reader (max-width: 420px) {
+  .route-feed-reader .dkt { flex-direction: row; align-items: center; }
+  .route-feed-reader .dcv { width: 96px; align-self: auto; border-radius: 14px; }
+  .route-feed-reader.app .deck h2 { font-size: 23px; }
+  .route-feed-reader .dkc { gap: 2px; flex-wrap: wrap; }
+  .route-feed-reader.app .dkp { width: 56px; height: 56px; }
+}
+/* Suggested next steps are plain outlined pills in the design; only their icon may carry colour. */
+.route-design .context-actions > :is(.act, .b):first-child { background: var(--r); }
+.route-design .context-actions > :is(.act, .b):hover { background: var(--sel); }
+.route-design .context-actions > :is(.act, .b) svg { color: currentColor; }
+.route-design .cx .context-actions { margin: 0; }
+.route-design .cx a.ln { color: inherit; text-decoration: none; }
+
+/* Player: the design's bar over the foot of the page (.pl/.pb) and the Now playing card in Glance. */
+.app-root .route-design-player.now-playing {
+  display: block; position: relative; z-index: 6; width: auto; min-width: 0; min-height: 0; height: auto;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible;
+}
+.route-design-player > .pl { position: static; transform: none; width: min(860px, calc(100% - 40px)); margin: 0 auto 16px; }
+.route-design-player .pb { min-width: 0; }
+.route-design :is(.pb, .now-card) .open {
+  display: block; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.route-design .pb .open { flex: 0 1 170px; }
+.route-design .now-card .open { max-width: 100%; }
+.route-design :is(.pb, .now-card) .open > :is(b, span) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-design :is(.pb, .now-card) .open > b { font-weight: 600; }
+.route-design .pb .pod-scrubber { flex: 1; min-width: 60px; }
+.route-design :is(.pb, .now-card) .pod-scrubber { display: block; height: 20px; accent-color: var(--podcast); }
+.route-design :is(.pb, .now-card) .ib.sm { width: auto; min-width: 36px; padding: 0 7px; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.route-design :is(.pb, .now-card) .now-queue { display: inline-flex; gap: 4px; }
+.route-design :is(.pb, .now-card) .now-sleep.is-on { color: var(--podcast); }
+.route-design :is(.pb, .now-card) .thumb.lgo { display: block; overflow: hidden; }
+.route-design :is(.pb, .now-card) .thumb.lgo img { width: 100%; height: 100%; object-fit: cover; }
+.route-design :is(.pb, .now-card) .now-art { display: grid; place-items: center; background: var(--sel); color: var(--podcast); }
+.route-design .now-card .pod-scrubber { width: 100%; margin-top: 12px; }
+.route-design .now-card .now-tools { flex-wrap: wrap; gap: 2px; margin: 4px 0 0; }
+.route-design .now-card .now-tools .ib.sm { min-width: 32px; padding: 0 5px; }
+.route-design .now-card .row { align-items: center; }
+/* Out of the way while the episode's own controls are in view, as in the design's podcast-playing screen. */
+.app-root .route-design-player.now-playing.is-open-item { display: none; }
+@media (min-width: 761px) {
+  .app-root .route-design-player.now-playing.gp { display: none; }
+}
+@media (max-width: 760px) {
+  .route-design-player > .pl { width: calc(100% - 28px); margin: 0 auto 8px; }
+  .route-design .pb { gap: 10px; }
+  .route-design .pb .open { flex: 1 1 auto; }
+  .route-design .pb .now-close { width: 36px; height: 36px; }
+}
+
+/*
+ * The player on the side. Where the panel fits beside the page (frame/shell.css, from 1020 px), what plays never covers
+ * the page: Glance's card, a strip above Context or Ask, or, with the panel closed, the top of the rail.
+ * Narrower, the bar stays, since the panel would cover the page.
+ */
+.route-design-rail.app { display: flex; flex-direction: column; }
+.route-design-rail .rail-play { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 56px; padding: 20px 10px 12px 0; }
+.route-design-rail .rail-play + .rail { padding-top: 12px; border-top: 1px solid var(--line); width: 46px; }
+.route-design-rail .rail-play .ib { width: 44px; height: 44px; }
+.route-design-rail .rail-art .lgo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; overflow: hidden; }
+.route-design-rail .rail-art .lgo img { width: 100%; height: 100%; object-fit: cover; }
+.route-design .now-art { display: grid; place-items: center; background: var(--sel); color: var(--podcast); }
+.route-design :is(.route-design-rail, .hd) .rail-pp { position: relative; color: var(--ink); }
+.route-design :is(.route-design-rail, .hd) .rail-pp::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(var(--podcast) var(--p, 0%), var(--line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+/* The strip takes the design's "now" row (.now: --sel, 16 px corners). */
+.route-design .now-strip { display: flex; align-items: center; gap: 10px; margin: 0 14px 8px; padding: 6px 6px 6px 10px; border-radius: 16px; background: var(--sel); }
+.route-design .now-strip .open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.route-design .now-strip .open b { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-design .now-strip .lgo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; overflow: hidden; }
+.route-design .now-strip .lgo img { width: 100%; height: 100%; object-fit: cover; }
+.route-design .now-strip .tm { font-variant-numeric: tabular-nums; }
+.route-design .now-strip.now-video { flex-direction: column; align-items: stretch; }
+.app-root .route-design .wd .now-playing.now-video { width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.route-design .now-strip .ib { width: 44px; height: 44px; color: var(--ink); }
+.app-root .route-design-strip.app { display: block; height: auto; min-height: 0; flex: none; background: none; }
+.app-root .route-design-strip .now-strip { margin: 0 14px 8px; }
+.route-design-strip:not(:has(.now-strip)) { display: none; }
+@media (min-width: 1020px) {
+  .app-root .route-design-player.now-playing { display: none; }
+}
+@media (max-width: 1019px) {
+  .route-design-rail .rail-play, .route-design .now-strip, .route-design-strip { display: none; }
+  .route-design-rail .rail-play + .rail { padding-top: 20px; border-top: 0; width: 100%; }
+}
+
+/* Brief: the news picture as the design's figure (216 wide, beside the paragraph). */
+.route-design .memo .fig .reader-picture { width: 100%; height: auto; aspect-ratio: 216 / 150; margin: 0; border-radius: 14px; }
+.route-design .memo .fig .reader-picture img { width: 100%; height: 100%; object-fit: cover; }
+.route-design .memo .fig figcaption { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Your day: the design's .in column puts 30 px (26 on a phone) between the header line and Today / Waiting for you. */
+.route-design .memo .mh + .dg4 { margin-top: 30px; }
+@media (max-width: 760px) { .route-design .memo .mh + .dg4 { margin-top: 26px; } }
+
+/* ==== fix/setup-polish (setup Mail and calendar providers; Feed header and Mail row at 390). Keep changes inside this block. ==== */
+/* Setup, Mail and calendar: a row per provider keeps its Connect button on the first line, as in the designer's 390 screen. */
+.start .start-providers .start-row { flex-wrap: nowrap; }
+.start .start-providers .start-row-text { flex-basis: auto; }
+.start .start-providers .start-row > .btn { flex: none; margin-left: 0; }
+/* A connected account: its privacy as the designer's rounded select; on a phone it goes under the name. */
+.start .start-account-row select { flex: none; width: auto; min-height: 40px; padding: 6px 30px 6px 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--card); color: var(--ink); font: inherit; font-size: 0.875rem; }
+@media (max-width: 600px) { .start .start-account-row select { margin-left: 52px; } }
+/* A provider's page: what is needed there, one line each. */
+.start .start-provider-help { display: grid; justify-items: start; gap: 8px; margin-top: 18px; }
+.start .start-provider-help p { margin: 0; }
+.start .start-provider-help .link { font-size: 0.875rem; }
+@media (max-width: 600px) { .start .start-providers .start-row { padding-block: 8px; } .start .start-providers .start-row-text > span { margin-top: 0; } }
+/* Feed header at 390: the designer's screen has no options button, so it stays on the heading's line at the right edge. */
+@media (max-width: 420px) {
+  .route-design .priority-list-head .list-title { flex-wrap: nowrap; gap: 8px; }
+  .route-design .priority-list-head .switch-tabs.feed-look button { padding: 0 9px; }
+  .route-design .priority-list-head .list-title > [data-menu="feedOptions"] { flex: none; width: 32px; height: 40px; margin-right: -4px; }
+}
+/* A Mail row at 390: its actions button sits on the first line, at the right edge, with the time just before it. */
+@media (max-width: 760px) {
+  .route-design .item-list .it.mty > .dots { top: 8px; bottom: auto; height: 32px; }
+  .route-design .item-list .it.mty .src1 { padding-right: 24px; }
+}
+
+/*
+ * Second parity pass (fix/parity-recheck). Values measured against design/counterphase-design (prototype.html,
+ * styles.css) and the PROMPT-4 screens; web/tests/design-measure.test.mjs keeps them.
+ */
+/* List column: .lp is 28 px on the left and 8 px on the right of its 600; .lst starts right under the filter row and
+   its headings (.g1, .g2) carry only their own padding. */
+@media (min-width: 761px) {
+  .feed-col.is-list.route-design > .lp.feed { padding-right: 8px; }
+}
+.route-design .priority-list { padding-block: 0 32px; }
+.route-design .priority-list > h2 { margin: 0; }
+.route-design .priority-list > .pcs { padding: 0; }
+/* Mail headings below the cards: the same .g2 as Feed (15 / 600, 26 px above, 4 px in). */
+.route-design .mail-category-heading,
+.route-design .mail-shelf > h3 { margin: 0; padding: 26px 10px 6px 4px; font-size: 15px; font-weight: 600; letter-spacing: normal; line-height: 1.45; color: var(--ink); }
+.route-design .mail-shelf { margin-block: 0 8px; }
+.route-design .mail-shelf > h3 + .item-list { margin-top: 0; }
+/* Needs a reply is the design's .g1 (21 / 600, 4 px in); its fold chevron and count stay, quietly after the title. */
+[data-place='mail'] .route-design .groups .item-group > .group-head { margin: 0; }
+[data-place='mail'] .route-design .groups .item-group > .group-head .group-fold { padding: 10px 40px 12px 4px; gap: 8px; }
+[data-place='mail'] .route-design .groups .item-group > .group-head .group-title { order: 1; padding: 0; font-size: 21px; line-height: 1.45; letter-spacing: -.025em; }
+[data-place='mail'] .route-design .groups .item-group > .group-head .group-count { order: 2; }
+[data-place='mail'] .route-design .groups .item-group > .group-head .group-chevron { order: 3; width: 20px; height: 20px; font-size: 15px; color: var(--mute); }
+/* Glance: the panel's edge is the design's single 1 px shadow ring, not a border as well. */
+.route-design-glance > .ask.panel { border: 0; }
+/* Phone: the list runs edge to edge in 16 px (styles.css .lp at 390), and fades only at its very foot above the tabs. */
+@media (max-width: 760px) {
+  .feed-col.is-list.route-design:has(> .lp) { padding-inline: 0; }
+  [data-place='mail'] .feed-col.is-list.route-design .lst > .groups { padding-inline: 0; }
+  .route-design .lp > .lst { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+}
+/* Lower priority, opened: one-line rows 44 high (styles.css .lo); Save shows over the age on hover or focus. */
+.route-design .lp .it.lo { display: block; padding: 0 6px; border-radius: 12px; }
+.route-design .lp .it.lo > .open.row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 42px; color: var(--mute); font-size: 14px; text-align: start; }
+.route-design .lp .it.lo > .open.row > .lgo.s { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; filter: saturate(.35); opacity: .8; }
+.route-design .lp .it.lo > .ib { position: absolute; inset-inline-end: 4px; top: 50%; translate: 0 -50%; opacity: 0; }
+.route-design .lp .it.lo:is(:hover, :focus-within) > .ib, .route-design .lp .it.lo > .ib.on { opacity: 1; }
+.route-design .lp .it.lo:is(:hover, :focus-within) > .open .sm, .route-design .lp .it.lo:has(> .ib.on) > .open .sm { visibility: hidden; }
+.route-design .priority-lower > .it.lo + .it.lo { margin-top: 2px; }
+.route-design .priority-lower > .it.lo + .it.lo::before { top: -2px; }
+.route-design .priority-lower > .it.lo { --row-rule-start: 44px; }
+/* Activity (PROMPT-4 activity screens): Details is a quiet 14 px label, not a disclosure triangle, and the footer
+   shares its hairline instead of drawing a second one. */
+.route-design-activity .acp > .dtl > summary { list-style: none; display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--mute); cursor: pointer; }
+.route-design-activity .acp > .dtl > summary::-webkit-details-marker { display: none; }
+.route-design-activity .acp > .dtl > summary:hover { color: var(--ink); }
+.route-design-activity .acp > .dtl { gap: 10px; padding-top: 8px; }
+.route-design-activity .acp > .dtl + .acf { border-top: 0; padding-top: 0; }
+.route-design-activity .acp > .dtl > .b { align-self: flex-start; margin: 0 10px; }
+/* The line above a list (not drawn; PROMPT-4 shows sorting progress as quiet 13.5 px muted text): no box while all is
+   well, text on the headings' 4 px inset, a 2 px bar. Paused and failed keep the warning tint so the action is seen. */
+.route-design .sst:not(.t-warn, .t-fail) { margin: 4px 0 0; padding: 8px 4px 4px; border-radius: 0; background: transparent; box-shadow: none; gap: 8px; }
+.route-design .sst:not(.t-warn, .t-fail) .sst-bar { height: 2px; }
+.route-design .sst:not(.t-warn, .t-fail) .sst-bar > i { height: 2px; }
+.route-design .sst:not(.t-warn, .t-fail) .sst-act { margin-block: -10px; }
+.route-design .sst:is(.t-warn, .t-fail) { margin: 4px 0 8px; }
+/* Reader toolbar: the open-in-browser control is the design's bare 40 px icon button (.ib), not an outlined pill. */
+.route-design .tbr > :is(.ib.source-link-pill, .ib.open-browser-pill) { border: 0; background: transparent; padding: 0; box-shadow: none; }
+.route-design .tbr > :is(.ib.source-link-pill, .ib.open-browser-pill):hover {
+  text-decoration: none; background: var(--sel); color: var(--ink); }
+/* Agenda: Today sits level with Tomorrow (styles.css .ag h2 has no top padding). */
+.route-design .cal-agenda.ag h2 { padding-top: 0; }
+/* Settings (styles.css .lp 296 wide, .lh, .opt, .bxs/.rw/.tx1). */
+@media (min-width: 761px) {
+  /* Only while Settings has the room: beside a wide Ask it is one column, as on a phone (settings.css). */
+  @container settings (min-width: 42.0625rem) {
+    [data-place='settings'] .settings-layout { grid-template-columns: min(23vw, 296px) minmax(0, 1fr); }
+    [data-place='settings'] .settings-nav { padding: 18px 0 18px 28px; }
+  }
+  [data-place='settings'] .settings-nav h1 { margin-bottom: 12px; font-size: 32px; line-height: 1.15; font-weight: 600; letter-spacing: -.035em; }
+}
+[data-place='settings'] .settings-nav .field { min-height: 42px; margin-bottom: 12px; border-radius: 99px; }
+[data-place='settings'] .settings-group + .settings-group { margin-top: 0; }
+[data-place='settings'] .settings-group h2 { padding: 14px 10px 4px; font-size: 12.5px; font-weight: 500; letter-spacing: normal; color: var(--dim); }
+[data-place='settings'] .settings-sections { gap: 0; margin-top: 0; }
+[data-place='settings'] .settings-sections button { min-height: 40px; padding: 0 10px; border-radius: 12px; font-size: 14px; font-weight: 400; color: var(--ink); }
+[data-place='settings'] .settings-sections button[aria-current='page'] { font-weight: 600; }
+[data-place='settings'] .settings-rows:not(.is-usage), [data-place='settings'] .settings-roles { border: 0; border-radius: 20px; box-shadow: 0 0 0 1px var(--line); background: var(--r, var(--card)); }
+@media (min-width: 761px) {
+  [data-place='settings'] .settings-rows:not(.is-usage) > .setting, [data-place='settings'] .settings-roles > .setting { min-height: 60px; padding: 11px 18px; gap: 8px 16px; }
+}
+[data-place='settings'] .setting-text b { font-size: 15px; font-weight: 500; line-height: 1.35; }
+[data-place='settings'] .setting-note { font-size: 13.5px; color: var(--dim); }
+/* More options is the design's quiet text button with a chevron after it. */
+[data-place='settings'] .settings-more > summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; margin-inline-start: -10px; border-radius: 99px; font-size: 14px; color: var(--dim); }
+[data-place='settings'] .settings-more > summary::-webkit-details-marker { display: none; }
+[data-place='settings'] .settings-more > summary::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+[data-place='settings'] .settings-more[open] > summary::after { margin-top: 3px; rotate: -135deg; }
+[data-place='settings'] .settings-more > summary:hover { background: var(--sel); color: var(--ink); }
+
+/* The first Brief (styles.css First preparation): a 564 px column, 38 / 600 heading, 18 px muted lead, the main button on
+   the design's fill. */
+.route-design .written-edition.first-run-brief .edition-preparing { max-width: 564px; }
+.route-design .first-run-brief .edition-preparing h1 { font-weight: 600; line-height: 1.1; color: var(--ink); }
+.route-design .first-run-brief .edition-preparing p { font-size: 18px; color: var(--mute); }
+.route-design .first-run-brief .edition-open { gap: 8px; }
+.route-design .first-run-brief .edition-open button:first-child { background: var(--fill); color: var(--onf); border-color: transparent; }
+
+/* ==========================================================================================================
+ * Onboarding parity (fix/parity-recheck) — CSS only, kept in this one block for an easy merge with the
+ * onboarding structure work in web/src/places/start. Values from styles.css .obh, .brand, .oh, .op, .bxs and
+ * the Welcome / Connect your intelligence screens.
+ * ========================================================================================================== */
+.start .start-brand b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+/* The header mark is the design's single-colour wave. */
+.start .start-brand .brand-mark rect { fill: currentColor; }
+.start .start-brand .brand-mark line { display: none; }
+.start .start-top-back { min-height: 40px; padding: 0 10px; border-radius: 99px; color: var(--dim); font-size: 14px; text-decoration: none; }
+.start .start-top-back:hover { background: var(--card2); color: var(--ink); }
+.start .start-head h1 { font-weight: 600; }
+.start[data-stage="welcome"] h1 { font-weight: 600; line-height: 1.06; }
+@media (min-width: 761px) {
+  .start[data-stage="welcome"] .start-head p { margin-top: 22px; font-size: 18px; line-height: 1.55; }
+  .start:not([data-stage="welcome"], [data-stage="review"], [data-stage="ready"]) .start-head h1 { font-size: clamp(1.75rem, 2.4vw, 2.125rem); line-height: 1.06; }
+}
+.start .start-rows { border: 0; border-radius: 20px; box-shadow: 0 0 0 1px var(--line); }
+
+/* Context retains the reference panel's type and loading geometry. */
+.route-design .cx .context-actions { gap: 8px; align-items: flex-start; }
+.route-design .cx .context-intro { min-block-size: calc(2 * 16.5px * 1.55 + 21px); }
+.context-loading { display: grid; gap: 11px; }
+.context-loading .sk:nth-child(1) { inline-size: 46%; }
+.context-loading .sk:nth-child(2) { margin-block-start: 8px; }
+.context-loading .sk:nth-child(4) { inline-size: 72%; }
+.context-loading .sk:nth-child(5) { inline-size: 38%; margin-block-start: 16px; }
+.context-loading .sk:nth-child(6) { inline-size: 84%; }
+.route-design .item-overview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: normal;
+  text-align: start;
+}
+.route-design .pc.ml .item-overview { margin-block-start: 6px; }
+.route-design .low-copy { flex: 1; min-inline-size: 0; }
+.route-design .low-copy .tt1 { display: block; }
+
+@media (max-width: 760px) {
+  .route-design-context::before {
+    content: "";
+    position: fixed;
+    inset: 56px 0 0;
+    z-index: 59;
+    background: rgb(0 0 0 / 35%);
+    pointer-events: none;
+  }
+  .route-design-context > .ask.panel {
+    height: calc(93dvh - 52px);
+    border-radius: 26px 26px 0 0;
+  }
+}
+
+/*
+ * The side panel put away with Hide at the foot of its strip (panel/state.js railHidden): the strip and its column go and
+ * the page takes the width. Show panel in the header, or ], brings it back. What plays moves to the bar at the foot.
+ */
+.route-design-rail .rail .ib:has(.rail-lb) { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 50px; height: 52px; border-radius: 14px; }
+.route-design-rail .rail-lb { font-size: 10.5px; line-height: 1; font-weight: 500; letter-spacing: 0; }
+.route-design-rail .rail .rail-hide { margin-top: auto; margin-bottom: 16px; }
+.route-design-rail > .rail.panel-rail { height: 100%; }
+.route-design .show-side-panel { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 760px) {
+  .route-design .show-side-panel { display: none; }
+}
+@media (min-width: 761px) {
+  .app-root[data-rail='hidden']:not([data-panel='open']) { --rail-col: 0px; }
+  .app-root[data-rail='hidden']:not([data-panel='open']) :is(.route-design-rail, .panel-rail) { display: none !important; }
+}
+@media (min-width: 1020px) {
+  /* No rail and nothing in the top bar for what plays: the bar shows it. With the top-bar player, no bar. */
+  .app-root[data-rail='hidden']:not([data-panel='open']):not(:has(.hd .rail-play)) .route-design-player.now-playing:not(.is-open-item) { display: block; }
+}
+/* Select in the Feed header says its name next to its icon. */
+.app-root .icon-btn.feed-select-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; padding-inline: 10px 12px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+
+/* Feed lists drawn outside the design route (Highlights and notes, Hidden) keep the Feed's own margins, so the
+   heading and the Saved items / Highlights switch do not jump between the two (Test 6). */
+@media (min-width: 761px) {
+  .app-root[data-place='feed'] main.feed-col.is-list { padding: 18px 8px 40px 28px; }
+  .app-root[data-place='feed'] main.feed-col.is-list > .list-head { margin: 0 0 10px; padding: 18px 0 10px; }
+}
+
+/* Feed header, design of 21 December (02-feed.html): title, sort menu and ···; the four lists with Saved apart; filter and Cards/List. */
+.route-design .feed-head .list-title { gap: 6px; }
+.route-design .feed-head .feed-sort {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border: 0; border-radius: 99px;
+  background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.route-design .feed-head .feed-sort:hover { background: var(--s); }
+.route-design .feed-head .feed-sort .ic { color: var(--mute); }
+.route-design .feed-lists { display: flex; align-items: center; gap: 10px; margin-block-start: 14px; min-width: 0; }
+.route-design .feed-lists .feed-look { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.route-design .feed-lists .feed-look button { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.route-design .feed-head .priority-filter { margin-block-start: 12px; }
+/* A narrow list (side panel open, or a window of 761 to 1024 px): ··· stays on the title's line and tabs tighten. Where
+   the row would not fit, the tabs after "Catch up" and "All" drop to their icons, so every one stays in view; each keeps
+   its name for assistive technology and as its title. No fade: it would hide a count. */
+.route-design .feed-head.priority-list-head .list-title { flex-wrap: nowrap; }
+.route-design .feed-head.priority-list-head .list-title > h1 { flex: 1 1 auto; min-width: 0; }
+.route-design .feed-head.priority-list-head .list-title > [data-menu="feedOptions"] { flex: none; }
+.route-design .feed-lists .feed-look button[data-section]:not([data-section='feed']) > .ic { display: none; }
+@container feed-heading (max-width: 500px) {
+  .route-design .feed-lists { gap: 6px; }
+  .route-design .feed-lists .feed-look button { padding-inline: 10px; }
+}
+@container feed-heading (max-width: 479px) {
+  .route-design .feed-lists .feed-look button[data-section]:not([data-section='feed']) > .ic { display: inline-block; }
+  .route-design .feed-lists .feed-look button[data-section]:not([data-section='feed']) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .route-design .feed-lists .feed-look button { position: relative; }
+}
+@container feed-heading (max-width: 400px) {
+  .route-design .feed-lists .switch-tabs.feed-look button { padding-inline: 7px; font-size: 13px; }
+}
+@container feed-heading (max-width: 290px) {
+  .route-design .priority-list-head .feed-lists .switch-tabs.feed-look { gap: 0; }
+  .route-design .priority-list-head .feed-lists .switch-tabs.feed-look button { padding-inline: 5px; gap: 3px; }
+}
+@media (max-width: 420px) {
+  .route-design .feed-lists { gap: 6px; }
+}
+
+/* Side panel, design (g): closed, nothing at the right edge and one Panel button in the top bar; open, 360 wide.
+   The list keeps a usable width (Feed 420 to 480, Mail 380 to 440) and the reader gives way first (Marc, Test 7). */
+/* The Panel button and the settings gear are one quiet weight: outlined, no fill until hovered or open. */
+.route-design .hd .panel-toggle { position: relative; display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px var(--line); color: var(--ink); }
+.route-design .hd .panel-toggle > .dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+.route-design .hd .panel-toggle:hover { background: var(--s); }
+.route-design .hd .panel-toggle.on { background: var(--s); }
+@media (max-width: 760px) { .route-design .hd .panel-toggle { display: none; } }
+@media (min-width: 761px) {
+  .app-root[data-design-route] { --rail-col: 0px; }
+  .app-root[data-design-route][data-panel='open'] { --pane-panel: 360px; }
+}
+@media (min-width: 1180px) {
+  .app-root[data-design-route][data-place='feed'][data-panel='open']:is([data-feed-look='priority'], [data-feed-look='list']) {
+    grid-template-columns: var(--left-nav, 0px) var(--pane-list, clamp(420px, 32vw, 480px)) minmax(0, 1fr) var(--pane-panel, 360px);
+  }
+  .app-root[data-design-route][data-place='mail'][data-panel='open'] {
+    grid-template-columns: var(--left-nav, 0px) var(--pane-list, clamp(380px, 30vw, 440px)) minmax(0, 1fr) var(--pane-panel, 360px);
+  }
+}
+/* At narrow panel widths (320-360) the panel's tabs and its × stay on one line with zero mid-word wrapping. */
+.route-design .ask .ah { container: panel-head / inline-size; gap: 6px; min-width: 0; padding: 12px 8px 8px 12px; }
+.route-design .ask .ah > .seg { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.route-design .ask .ah > .seg > button { flex: 0 0 auto; padding-inline: 10px; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.route-design .ask .ah > .seg:has(> button:nth-child(4)) > button { padding-inline: 8px; font-size: 13px; gap: 4px; }
+.route-design .ask .ah > :not(.seg) { flex: none; }
+@container panel-head (max-width: 340px) {
+  .route-design .ask .ah > .ib { width: 36px; height: 36px; }
+  .route-design .ask .ah > .seg:has(> button:nth-child(4)) > button { padding-inline: 6px; font-size: 12px; gap: 3px; }
+  .route-design .ask .ah > .seg:has(> button:nth-child(4)) > button i { min-width: 15px; height: 15px; padding: 0 4px; font-size: 10.5px; }
+}
+
+/* Agenda: the key row of calendars and reminder lists, reminder rings, Later on hover */
+.route-design .cal-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 14px; }
+.route-design .cal-key-label { margin-inline: 6px 2px; color: var(--mute); font-size: 13px; }
+.route-design .cal-key-chip { display: inline-flex; align-items: center; gap: 0; min-height: 30px; padding: 0 12px 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font-size: 13.5px; cursor: pointer; }
+.route-design .cal-key-chip:hover { background: var(--sel); }
+.route-design .cal-key-chip[aria-pressed='false'] { color: var(--mute); border-style: dashed; }
+.route-design .cal-key-chip[aria-pressed='false'] :is(.calbar, .calring) { opacity: .35; }
+.app .calring { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border: 2px solid var(--calc, var(--id6)); border-radius: 50%; box-sizing: border-box; }
+.route-design .cal-agenda .ev.cal-row:has(> .cal-tick) { grid-template-columns: 60px 22px minmax(0, 1fr) auto; align-items: center; }
+.route-design .cal-agenda .ev.is-reminder > .cal-tick { margin: -11px -11px -11px -13px; }
+@media (hover: hover) {
+  .route-design .cal-agenda .ev .cal-later-btn { opacity: 0; }
+  .route-design .cal-agenda .ev:is(:hover, :focus-within) .cal-later-btn { opacity: 1; }
+}
+.app.route-design .cal-agenda .ev.is-reminder > .cal-tick::after { inset: 13px; border-width: 2px; }
+
+/* Glance: events carry their calendar's bar, reminders a ring in their list's colour */
+.route-design .glance-event { align-items: stretch; }
+.route-design .glance-event > .calbar { height: auto; min-height: 30px; margin: 2px 8px 2px 4px; flex: none; }
+.route-design .ck[class*='idr-'] > .bx1 { border: 2px solid var(--calc, var(--mute)); }
+
+/* Brief: the AI mark once on the "Written by" line, sources with their pictures, the day strip, media tiles */
+.route-design .edition-written { align-items: center; gap: 8px; }
+.route-design .edition-written > .ai-mark { flex: none; }
+.route-design .cite > .avatar.cite-face { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; margin-right: 5px; vertical-align: middle; position: relative; top: -2px; font-size: 9px; font-weight: 600; text-decoration: none; overflow: hidden; }
+.route-design .day-strip { margin-top: 2px; }
+.route-design .day-track { position: relative; height: 12px; border-radius: 6px; background: var(--sel); }
+.route-design .day-track > i { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--calc, var(--id6)); }
+.route-design .day-track > em { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.route-design .day-hours { position: relative; height: 18px; margin-top: 4px; color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+.route-design .day-hours > span { position: absolute; transform: translateX(-50%); }
+.route-design .day-hours > span:first-child { transform: none; }
+.route-design .day-hours > span:last-child { transform: translateX(-100%); }
+.route-design .day-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; color: var(--mute); font-size: 13px; }
+.route-design .day-key > .day-now { margin-left: auto; }
+.route-design .mtiles { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.route-design .mtiles > .mt { height: auto; min-height: 0; overflow: visible; line-height: 1.3; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 16px; background: transparent; text-align: start; color: inherit; cursor: pointer; }
+.route-design .mtiles > .mt:hover { background: var(--sel); }
+.route-design .mt > :is(.lwc, .lwv) { display: grid; place-items: center; flex: none; height: 56px; border-radius: 12px; overflow: hidden; background: var(--sel); color: var(--mute); background-size: cover; background-position: center; }
+.route-design .mt > .lwc { width: 56px; }
+.route-design .mt > .lwv { width: 100px; }
+.route-design .mt > :is(.lwc, .lwv):is([style*='background-image'], :has(img)) > svg { display: none; }
+.route-design .mt > :is(.lwc, .lwv) img { width: 100%; height: 100%; object-fit: cover; }
+.route-design .mt-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.route-design .mt-copy > b { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: 14.5px; }
+.route-design .mt-copy > small { color: var(--mute); font-size: 13px; }
+.route-design .mt-copy > .pill { margin-top: 4px; }
+.route-design .tl4 li[class*='tone-'] > .open { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0; }
+.route-design .tl4 li[class*='tone-'] > .open > .calbar { grid-row: span 2; height: auto; min-height: 30px; margin-top: 2px; }
+.route-design .tl4 li[class*='tone-'] > .open > :is(b, small) { grid-column: 2; }
+.route-design .ck[class*='idr-'] > .bx1 { border: 2px solid var(--calc, var(--mute)); }
+.route-design .mt-copy > .pill { height: 26px; padding: 0 10px; font-size: 12.5px; }
+
+/* Top bar: the menu is a quiet outlined gear, the same weight as the Find field beside it (Marc, 21 December) */
+.route-design .hd .hd-settings { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px var(--line); color: var(--ink); }
+.route-design .hd .hd-settings:hover, .route-design .hd .hd-settings[aria-expanded='true'] { background: var(--s); }
+.route-design .hd .hd-settings > .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--today, var(--ai)); box-shadow: 0 0 0 2px var(--bg); }
+
+/* Top bar layout rules:
+   - Place tabs (.nav), brand (.brand), panel toggle (.panel-toggle), and settings gear (.hd-settings)
+     never wrap, clip, or overlap.
+   - Fixed 10 px gap between every control in .hd > .row.
+   - Without .top-player, .hd keeps centred .nav (`minmax(max-content, 1fr) auto minmax(0, 1fr)`).
+   - With .top-player (or both .sp-pill and .upd-wrap), .hd uses `auto auto minmax(0, 1fr)` so .nav
+     stays un-squeezed and .hd > .row (`hd-tools`) gets all remaining width and yields in order:
+       1. Player title shrinks within its sensible range (290 px .. 400 px full pill).
+       2. Find collapses cleanly to its 40 px icon (never touching the player pill).
+       3. Sorting status pill (.sp-pill) collapses to its 44 px icon ring.
+       4. When crowded with update notice, player yields times & skip buttons; at narrow widths reduces to cover + pause. */
+.route-design-header > .hd > .brand { flex: none; white-space: nowrap; }
+.route-design-header > .hd > .nav { flex: none; white-space: nowrap; }
+.route-design-header > .hd > .nav button { flex: none; white-space: nowrap; }
+.route-design-header > .hd > .row {
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap;
+  gap: 10px; min-width: 0; width: 100%;
+  container-type: inline-size; container-name: hd-tools;
+}
+.route-design-header > .hd > .row > * { min-width: 0; }
+.route-design-header > .hd > .row > :is(.find, .panel-toggle, .hd-settings, .upd-wrap) { flex: none; }
+.route-design .hd .upd-wrap { position: relative; display: inline-flex; align-items: center; }
+.route-design .hd .upd-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--s); color: var(--mute);
+  font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.route-design .hd .upd-pill:hover, .route-design .hd .upd-pill.is-open { background: var(--sel); color: var(--ink); }
+.route-design .hd .upd-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink); flex: none; }
+
+@media (min-width: 761px) {
+  .route-design-header > .hd:has(.top-player),
+  .route-design-header > .hd:has(.sp-pill):has(.upd-wrap) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+}
+@media (max-width: 1140px) and (min-width: 761px) {
+  .route-design-header > .hd:has(.top-player) .brand .wm4 { display: none; }
+}
+
+/* Compact audio player in the top bar: cover, single-line title, elapsed / remaining, −15, pause, +30. */
+.route-design .hd .rail-play { display: flex; align-items: center; gap: 2px; padding: 0 2px; height: 40px; flex: none; border-radius: 999px; box-shadow: 0 0 0 1px var(--line); }
+.route-design .hd .rail-play .ib { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }
+.route-design .hd .rail-art .lgo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; overflow: hidden; }
+.route-design .hd .rail-art .lgo img { width: 100%; height: 100%; object-fit: cover; }
+.route-design .hd .rail-play.top-player {
+  display: inline-flex; align-items: center; gap: 2px;
+  flex: 0 2 400px; min-width: 290px; max-width: 400px;
+  padding: 0 4px 0 5px; background: var(--s); color: var(--ink); overflow: hidden;
+}
+.route-design .hd .top-player-open {
+  display: inline-flex; align-items: center; gap: 7px; flex: 1 1 auto; min-width: 0;
+  height: 34px; padding: 0 8px 0 2px; border: 0; border-radius: 999px;
+  background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.route-design .hd .top-player-open:hover { background: var(--sel); }
+.route-design .hd .top-player-open .lgo { width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--r); color: var(--podcast); }
+.route-design .hd .top-player-title {
+  flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.route-design .hd .top-player-times {
+  display: inline-flex; align-items: center; gap: 3px; flex: none;
+  font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.route-design .hd .top-player-sep { opacity: .6; }
+.route-design .hd .rail-play.top-player .top-player-skip {
+  flex: none; width: 28px; height: 32px; padding: 0; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mute);
+}
+.route-design .hd .rail-play.top-player .top-player-skip:hover { background: var(--sel); color: var(--ink); }
+.route-design .hd .rail-play.top-player .rail-pp { flex: none; width: 34px; height: 34px; }
+@media (max-width: 1019px) { .route-design .hd .rail-play, .route-design .hd .rail-play.top-player { display: none; } }
+
+/* Yield step 2: Find collapses to its 40 px icon before player loses controls or nav is crowded. */
+@container hd-tools (max-width: 950px) {
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .find { width: 40px; padding: 0; justify-content: center; }
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .find :is(.lb, .kb) { display: none; }
+}
+@container hd-tools (max-width: 820px) {
+  .route-design .hd .row:has(> .top-player):has(> :is(.sp-pill, .upd-wrap)) .find { width: 40px; padding: 0; justify-content: center; }
+  .route-design .hd .row:has(> .top-player):has(> :is(.sp-pill, .upd-wrap)) .find :is(.lb, .kb) { display: none; }
+}
+@container hd-tools (max-width: 630px) {
+  .route-design .hd .row:has(> .top-player) .find { width: 40px; padding: 0; justify-content: center; }
+  .route-design .hd .row:has(> .top-player) .find :is(.lb, .kb) { display: none; }
+}
+
+/* Yield step 3: Sorting pill collapses to its 44 px ring icon when competing with player and/or update notice. */
+@container hd-tools (max-width: 780px) {
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .sp-pill { width: 44px; padding: 0; justify-content: center; flex: none; }
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .sp-pill .lb { display: none; }
+}
+@container hd-tools (max-width: 650px) {
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill) .sp-pill { width: 44px; padding: 0; justify-content: center; flex: none; }
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill) .sp-pill .lb { display: none; }
+}
+
+/* Yield step 4a: When player, update notice, and/or sorting all crowd a laptop bar, player keeps cover + title + pause. */
+@container hd-tools (max-width: 650px) {
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .top-player { flex: 0 1 230px; min-width: 140px; max-width: 230px; }
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) :is(.top-player-times, .top-player-skip) { display: none; }
+}
+@container hd-tools (max-width: 600px) {
+  .route-design .hd .row:has(> .top-player):has(> .upd-wrap) .top-player { flex: 0 1 250px; min-width: 140px; max-width: 250px; }
+  .route-design .hd .row:has(> .top-player):has(> .upd-wrap) :is(.top-player-times, .top-player-skip) { display: none; }
+}
+
+/* Yield step 4b: At narrow widths, player reduces cleanly to cover + pause. */
+@container hd-tools (max-width: 520px) {
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .top-player,
+  .route-design .hd .row:has(> .top-player):has(> :is(.sp-pill, .upd-wrap)) .top-player { flex: none; width: auto; min-width: 0; max-width: none; padding: 0 3px; }
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) .top-player-open,
+  .route-design .hd .row:has(> .top-player):has(> :is(.sp-pill, .upd-wrap)) .top-player-open { padding: 0 2px; gap: 0; }
+  .route-design .hd .row:has(> .top-player):has(> .sp-pill):has(> .upd-wrap) :is(.top-player-title, .top-player-times, .top-player-skip),
+  .route-design .hd .row:has(> .top-player):has(> :is(.sp-pill, .upd-wrap)) :is(.top-player-title, .top-player-times, .top-player-skip) { display: none; }
+}
+@container hd-tools (max-width: 490px) {
+  .route-design .hd .row:has(> .top-player) .top-player { flex: none; width: auto; min-width: 0; max-width: none; padding: 0 3px; }
+  .route-design .hd .row:has(> .top-player) .top-player-open { padding: 0 2px; gap: 0; }
+  .route-design .hd .row:has(> .top-player) :is(.top-player-title, .top-player-times, .top-player-skip) { display: none; }
+}
+
+
+/* Glance's foot while editing: three buttons at 360 wide. They tighten, and wrap rather than run past the edge (Test 7). */
+.route-design .ask .cp:has(> [data-action='edit-glance']) { flex-wrap: wrap; gap: 8px; min-width: 0; }
+.route-design .ask .cp:has(> [data-action='edit-glance'][aria-pressed='true']) > .b { padding-inline: 13px; }
+
+/* Brief, Waiting for you: deliveries and other cards from the edition sit 12 px apart like every other card, in the app's face (D3). */
+.route-design .brief-waiting .retained-ui.col { display: flex; flex-direction: column; gap: 12px; }
+.route-design .brief-waiting .retained-ui :is(.item-title, .missed-title, h3) { font-family: Geist, Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
+.route-design .brief-waiting .retained-ui .missed-item,
+.route-design .brief-waiting .retained-ui .missed-item + .missed-item {
+  padding: 14px 16px; border: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: var(--card-radius, 20px); background: var(--r);
+}
+
+/* Now playing in Glance uses its room (D2): a 72 px cover, the title on two lines, the show, then chapters or what plays next. */
+.route-design .now-card.is-roomy > .row:first-child { align-items: flex-start; gap: 14px; }
+.route-design .now-card.is-roomy > .row:first-child > .lgo { flex: none; width: 72px; height: 72px; border-radius: 14px; }
+.route-design .now-card.is-roomy .open > b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.3; }
+.route-design .now-card.is-roomy .open > .now-show { margin-top: 2px; font-size: 13px; color: var(--mute); }
+/* "Latest" is a small tag beside the time, not a bar across the card. */
+.route-design .now-card .now-show :is(.nw-latest, .age, time) { display: inline; }
+.route-design .now-card.is-roomy > .row:first-child .sm.mute { margin-top: 4px; }
+.route-design .now-card .now-more { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.route-design .now-card .now-more-h { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--mute); }
+.route-design .now-card .now-more ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.route-design .now-card .now-jump { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 4px 6px; margin-inline: -6px; border-radius: 10px; text-align: left; font-size: 14px; color: var(--ink); }
+.route-design .now-card .now-jump:hover { background: var(--s); }
+
+/* Quiet one-line progress bar below the top bar after Setup until the first Brief is opened or dismissed. */
+.route-design .first-brief-bar {
+  display: flex; align-items: center; gap: 10px;
+  height: 38px; margin: 0 28px 6px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: 11px;
+  background: var(--r); color: var(--ink); font-size: 13px; line-height: 1.3;
+  box-sizing: border-box;
+}
+.route-design .first-brief-bar.is-dismissed { visibility: hidden; opacity: 0; pointer-events: none; }
+.route-design .first-brief-bar .fb-dot { flex: none; color: var(--ai); font-size: 10px; line-height: 1; }
+.route-design .first-brief-bar .fb-copy { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.route-design .first-brief-bar .fb-copy b { font-weight: 600; }
+.route-design .first-brief-bar .fb-detail { color: var(--mute); }
+.route-design .first-brief-bar .fb-acts { flex: none; white-space: nowrap; }
+.route-design .first-brief-bar .fb-open {
+  display: inline; padding: 0; border: 0; background: none; color: var(--ink);
+  font: inherit; font-weight: 640; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.route-design .first-brief-bar .fb-hint { flex: none; color: var(--mute); white-space: nowrap; }
+.route-design .first-brief-bar .fb-hint kbd {
+  display: inline-block; min-width: 18px; padding: 0 5px; margin: 0 2px; text-align: center;
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+  background: var(--s); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px;
+}
+.route-design .first-brief-bar .fb-close {
+  display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--mute); cursor: pointer;
+}
+.route-design .first-brief-bar .fb-close:hover { background: var(--sel); color: var(--ink); }
+@media (max-width: 760px) {
+  .route-design .first-brief-bar { margin: 0 14px 6px; }
+  .route-design .first-brief-bar .fb-hint { display: none; }
+}
+.route-design .now-card .now-jump-t { flex: none; min-width: 38px; font-variant-numeric: tabular-nums; color: var(--podcast); font-weight: 600; font-size: 13px; }
+.route-design .now-card .now-jump-x { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-design .now-card .now-next-art { flex: none; width: 36px; height: 36px; border-radius: 8px; overflow: hidden; }

@@ -1,0 +1,315 @@
+{
+ "model": "claude-haiku-5-5",
+ "words": {
+  "cute animals that saved plants under the sea": {
+   "words": [
+    "sea",
+    "otters",
+    "kelp",
+    "forest",
+    "ocean",
+    "coral",
+    "reef",
+    "seagrass",
+    "conservation",
+    "restoration",
+    "marine",
+    "ecosystem",
+    "cute",
+    "rescue"
+   ],
+   "kind": "video"
+  },
+  "how they check how long something to write with lasts": {
+   "words": [
+    "pencil",
+    "lead",
+    "hardness",
+    "pen",
+    "ink",
+    "durability",
+    "longevity",
+    "lifespan",
+    "test",
+    "graphite",
+    "marker",
+    "writing",
+    "stroke",
+    "endurance"
+   ],
+   "kind": ""
+  },
+  "trick that makes people complain less in an elevator": {
+   "words": [
+    "elevator",
+    "lift",
+    "mirror",
+    "complaints",
+    "waiting",
+    "wait",
+    "psychology",
+    "hack",
+    "tip",
+    "doors",
+    "passengers",
+    "annoyance",
+    "distraction",
+    "queue"
+   ],
+   "kind": ""
+  },
+  "sport people being rude to the one with the whistle": {
+   "words": [
+    "referee",
+    "umpire",
+    "abuse",
+    "insults",
+    "players",
+    "fans",
+    "shouting",
+    "sport",
+    "match",
+    "game",
+    "yellow",
+    "card",
+    "ejected",
+    "hostility"
+   ],
+   "kind": ""
+  },
+  "getting an instrument with keys to sound right again": {
+   "words": [
+    "piano",
+    "tuning",
+    "tuner",
+    "keyboard",
+    "pitch",
+    "detuned",
+    "retune",
+    "strings",
+    "harmony",
+    "calibrate",
+    "tone",
+    "adjust",
+    "keys",
+    "instrument"
+   ],
+   "kind": ""
+  },
+  "where my packages go during the night": {
+   "words": [
+    "parcel",
+    "delivery",
+    "locker",
+    "courier",
+    "drop-off",
+    "overnight",
+    "tracking",
+    "shipment",
+    "collection",
+    "depot",
+    "mail",
+    "package",
+    "doorstep",
+    "safe"
+   ],
+   "kind": "mail"
+  },
+  "funny episode about everybody hoarding for no reason": {
+   "words": [
+    "hoarding",
+    "sitcom",
+    "episode",
+    "comedy",
+    "collecting",
+    "clutter",
+    "stockpile",
+    "hoarders",
+    "hilarious",
+    "funny",
+    "sitcom",
+    "compulsive",
+    "stuff",
+    "garage"
+   ],
+   "kind": "video"
+  },
+  "illness where winter gives you a rash": {
+   "words": [
+    "eczema",
+    "dermatitis",
+    "psoriasis",
+    "winter",
+    "skin",
+    "itchy",
+    "rash",
+    "hives",
+    "cold",
+    "dryness",
+    "chilblains",
+    "allergy",
+    "condition",
+    "flare"
+   ],
+   "kind": ""
+  },
+  "did I get my money back from the old landlord": {
+   "words": [
+    "deposit",
+    "refund",
+    "tenancy",
+    "rent",
+    "landlord",
+    "bond",
+    "reimbursement",
+    "repayment",
+    "lease",
+    "returned",
+    "apartment",
+    "unpaid",
+    "transfer",
+    "receipt"
+   ],
+   "kind": "mail"
+  },
+  "when did we decide to postpone the release": {
+   "words": [
+    "postponed",
+    "delay",
+    "rescheduled",
+    "launch",
+    "deadline",
+    "meeting",
+    "decision",
+    "date",
+    "announcement",
+    "timeline",
+    "pushed",
+    "minutes",
+    "agreed",
+    "update"
+   ],
+   "kind": "mail"
+  },
+  "appointment for new spectacles": {
+   "words": [
+    "optometrist",
+    "optician",
+    "eye",
+    "test",
+    "glasses",
+    "eyesight",
+    "prescription",
+    "vision",
+    "exam",
+    "lenses",
+    "checkup",
+    "frames",
+    "booking",
+    "ophthalmologist"
+   ],
+   "kind": ""
+  },
+  "what I wrote down about the heating losing pressure": {
+   "words": [
+    "boiler",
+    "pressure",
+    "radiator",
+    "heating",
+    "bleed",
+    "leak",
+    "gauge",
+    "plumber",
+    "notes",
+    "pipes",
+    "water",
+    "central",
+    "low",
+    "valve"
+   ],
+   "kind": ""
+  }
+ },
+ "picks": {
+  "cute animals that saved plants under the sea": [
+   {
+    "title": "Kelp forests return after the otters came back",
+    "why": "otters restore kelp forests by eating urchins"
+   }
+  ],
+  "how they check how long something to write with lasts": [
+   {
+    "title": "The pencil that wrote a kilometre a day",
+    "why": "graphite tested on a paper drum for pencil wear"
+   }
+  ],
+  "trick that makes people complain less in an elevator": [
+   {
+    "title": "Why lifts have mirrors",
+    "why": "mirrors make waiting in a lift feel shorter"
+   }
+  ],
+  "sport people being rude to the one with the whistle": [
+   {
+    "title": "A referee hears four thousand insults a year",
+    "why": "referee hears thousands of insults a year"
+   }
+  ],
+  "getting an instrument with keys to sound right again": [
+   {
+    "title": "Tuning a piano by ear",
+    "why": "tuning a piano by listening to string beats"
+   }
+  ],
+  "where my packages go during the night": [
+   {
+    "title": "Inside the parcel sorting hall at 3 am",
+    "why": "parcel sorting hall working through the night"
+   }
+  ],
+  "funny episode about everybody hoarding for no reason": [
+   {
+    "title": "The great toilet paper panic",
+    "why": "a joke emptied the shelves in a 1973 panic"
+   }
+  ],
+  "illness where winter gives you a rash": [
+   {
+    "title": "Allergic to the cold",
+    "why": "cold weather brings hives on skin"
+   }
+  ],
+  "did I get my money back from the old landlord": [
+   {
+    "title": "Your deposit has been returned",
+    "why": "deposit returned by a letting agency"
+   },
+   {
+    "title": "Your deposit",
+    "why": "deposit promised back after the inventory"
+   }
+  ],
+  "when did we decide to postpone the release": [
+   {
+    "title": "Minutes of Tuesday",
+    "why": "agreed to move the launch to March"
+   }
+  ],
+  "appointment for new spectacles": [
+   {
+    "title": "Eye test",
+    "why": "eye test appointment at Vision House"
+   }
+  ],
+  "what I wrote down about the heating losing pressure": [
+   {
+    "title": "Boiler inspection on Thursday",
+    "why": "boiler engineer visit about the heating system"
+   },
+   {
+    "title": "Offer for a new boiler",
+    "why": "offer for a new boiler from the heating firm"
+   }
+  ]
+ }
+}

@@ -1,0 +1,9 @@
+{
+  "format": "counterphase-web-config-1",
+  "version": 1,
+  "title": "Focused reading workspace",
+  "summary": "Keep the Brief, Reading, Mail, and Saved up front in Mocha with quiet software and coastal interests.",
+  "sections": ["today", "reading", "mail", "saved"],
+  "theme": "mocha",
+  "interests": ["quiet software", "design", "harbour"]
+}

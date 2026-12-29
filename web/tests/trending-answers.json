@@ -1,0 +1,39 @@
+{
+ "model": "claude-haiku-5-5",
+ "answers": [
+  {
+   "groups": [
+    18,
+    11,
+    4,
+    22,
+    15,
+    8,
+    1,
+    19,
+    12,
+    5,
+    23,
+    16
+   ],
+   "text": "{\"items\":[{\"n\":1,\"same\":[],\"name\":\"\"},{\"n\":2,\"same\":[1,2,3],\"name\":\"Arrowhead fanless chip\"},{\"n\":3,\"same\":[1,2,3],\"name\":\"Zelda film first look\"},{\"n\":4,\"same\":[],\"name\":\"\"},{\"n\":5,\"same\":[],\"name\":\"\"},{\"n\":6,\"same\":[1,2,3],\"name\":\"Wasserschaden auf der Museumsinsel\"},{\"n\":7,\"same\":[1,2,3,4],\"name\":\"G20 summit in Miami\"},{\"n\":8,\"same\":[],\"name\":\"\"},{\"n\":9,\"same\":[1,2,3],\"name\":\"Malaria vaccine trial results\"},{\"n\":10,\"same\":[1,2,3],\"name\":\"Norbank and Tidewater merger\"},{\"n\":11,\"same\":[],\"name\":\"\"},{\"n\":12,\"same\":[],\"name\":\"\"}]}"
+  },
+  {
+   "groups": [
+    9,
+    2,
+    20,
+    13,
+    6,
+    24,
+    17,
+    10,
+    3,
+    21,
+    14,
+    7
+   ],
+   "text": "{\"items\":[{\"n\":1,\"same\":[1,2,3],\"name\":\"Kestrel e-bike battery recall\"},{\"n\":2,\"same\":[1,2,3],\"name\":\"Strike at Lisbon airport\"},{\"n\":3,\"same\":[],\"name\":\"\"},{\"n\":4,\"same\":[],\"name\":\"\"},{\"n\":5,\"same\":[1,2,3],\"name\":\"Strong earthquake off Chile\"},{\"n\":6,\"same\":[],\"name\":\"\"},{\"n\":7,\"same\":[],\"name\":\"\"},{\"n\":8,\"same\":[1,2,3],\"name\":\"Orchestra of the North closing\"},{\"n\":9,\"same\":[1,2,3,4],\"name\":\"Comet Halvorsen\"},{\"n\":10,\"same\":[],\"name\":\"\"},{\"n\":11,\"same\":[],\"name\":\"\"},{\"n\":12,\"same\":[1,2,3],\"name\":\"Treinverkeer bij Utrecht door sneeuw\"}]}"
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+/* A post in the reading pane: a card of one column, in the size a post has on its own network. */
+.post-view { width: 100%; max-width: 600px; margin-inline: auto; }
+.post-card { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--r, var(--card)); color: var(--ink); }
+.post-card > * { margin: 0; }
+.post-reposted { display: flex; align-items: center; gap: 7px; color: var(--mute, var(--dim)); font-size: 0.8125rem; }
+
+.post-from { display: flex; align-items: center; gap: 4px 11px; min-width: 0; }
+@media (min-width: 761px) { .post-from { flex-wrap: wrap; } }
+.post-from > .avatar, .typed-reader .post-from > .avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
+.post-from > .avatar img { width: 100%; height: 100%; object-fit: cover; }
+/* The name keeps its room: the Favourite chip, "Latest" and the date go on to a second line before it is cut. */
+.post-who { display: flex; flex: 1 1 min-content; flex-wrap: wrap; align-items: baseline; gap: 0 7px; min-width: 0; max-width: calc(100% - 55px); line-height: 1.3; }
+.post-who > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-who b { font-size: 0.96875rem; font-weight: 650; }
+.post-who bdi, .post-when { color: var(--mute, var(--dim)); font-size: 0.875rem; }
+.post-when { display: inline-flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 9px; min-width: 0; margin-inline-start: auto; }
+
+.app .post-card .post-words, .app .post-card .x-post-text { max-width: none; color: var(--ink); font-family: var(--sans); font-size: 1.09375rem; font-weight: 400; line-height: 1.5; letter-spacing: -0.005em; overflow-wrap: anywhere; text-wrap: pretty; }
+.app .is-large .post-card :is(.post-words, .x-post-text) { font-size: 1.25rem; }
+.post-card .post-words p { margin: 0 0 0.7em; }
+.post-card .post-words p:last-child { margin-bottom: 0; }
+.post-card :is(.post-words, .x-post-text, .post-quote-text) a { color: var(--article, var(--world)); text-decoration: none; }
+.post-card :is(.post-words, .x-post-text, .post-quote-text) a:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+.post-warned { color: var(--mute, var(--dim)); font-size: 0.875rem; }
+.post-card .post-warning[open] { display: flex; flex-direction: column; gap: 12px; }
+.post-card .post-warning > :not(summary) { margin-bottom: 12px; }
+
+.post-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; overflow: hidden; border-radius: 14px; }
+.post-grid.has-1 { grid-template-columns: 1fr; }
+.post-cell { position: relative; display: block; min-width: 0; padding: 0; border: 0; border-radius: 0; background: var(--s, var(--card2)); aspect-ratio: 1; overflow: hidden; }
+button.post-cell { cursor: zoom-in; }
+.post-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.has-1 > .post-cell { aspect-ratio: 16 / 10; }
+.has-1 > .post-cell:has(.is-shown) { aspect-ratio: auto; }
+.has-3 > .post-cell:first-child { grid-row: span 2; aspect-ratio: auto; }
+.has-4 > .post-cell { aspect-ratio: 4 / 3; }
+.post-picture { display: block; width: 100%; height: 100%; }
+.post-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.has-1 .post-picture img { height: auto; max-height: min(60vh, 520px); }
+.post-cell:has(> .has-none), .post-link-picture.has-none, .post-quote > .post-picture.has-none { display: none; }
+.post-grid:not(:has(.post-picture:not(.has-none))) { display: none; }
+.post-cell.is-video::after { content: ''; position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; background: rgb(0 0 0 / 0.62) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M9 6.500v11l9-5.500z'/%3E%3C/svg%3E") center / 26px no-repeat; }
+
+.post-link { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; }
+.post-link:hover { background: var(--s, var(--card2)); }
+.post-link-picture { display: block; aspect-ratio: 1.91; background: var(--s, var(--card2)); }
+.post-link-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.post-link-words { display: flex; flex-direction: column; gap: 3px; padding: 11px 14px 12px; }
+.post-link .linked-title { display: -webkit-box; margin: 0; overflow: hidden; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; letter-spacing: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.post-link .linked-source { margin: 0; color: var(--mute, var(--dim)); font-size: 0.8125rem; }
+
+.post-quote { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; font-style: normal; }
+.post-quote-from { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; color: var(--mute, var(--dim)); font-size: 0.875rem; }
+.post-quote-from b { color: var(--ink); font-weight: 600; }
+.post-quote-avatar { width: 20px; height: 20px; overflow: hidden; border-radius: 50%; background: var(--s, var(--card2)); }
+.post-quote-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.post-quote-text { color: var(--ink); font-size: 0.9375rem; line-height: 1.45; overflow-wrap: anywhere; }
+.post-quote > .post-picture { height: auto; overflow: hidden; border-radius: 10px; }
+.post-quote > .post-picture img { max-height: 260px; }
+.post-quote-open { align-self: flex-start; color: var(--mute, var(--dim)); font-size: 0.8125rem; }
+
+.post-quote-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; color: var(--mute, var(--dim)); font-size: 0.875rem; text-decoration: none; }
+.post-quote-row:hover { background: var(--s, var(--card2)); }
+.post-card .post-quote-row { color: var(--mute, var(--dim)); }
+.post-quote-row b { flex: none; color: var(--ink); font-weight: 600; }
+.post-quote-row span { display: flex; flex: 1; flex-wrap: wrap; gap: 0 7px; min-width: 0; overflow-wrap: anywhere; }
+.post-quote-row svg { flex: none; }
+
+/* On a phone the arrow says it, so that Save stays in the row. */
+@media (max-width: 760px) { .tbr .open-browser-words { display: none; } }
+
+.post-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--mute, var(--dim)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.post-counts b { color: var(--ink); font-weight: 600; }
+.post-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.post-open { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--mute, var(--dim)); font: inherit; font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
+
+/* A thread: one card, the posts under each other, a line from face to face. */
+.post-view.is-stacked { border: 1px solid var(--line); border-radius: 18px; background: var(--r, var(--card)); }
+.is-stacked > .post-card { border: 0; border-radius: 0; background: none; }
+.is-stacked > .post-card:not(:last-child)::before { content: ''; position: absolute; top: 68px; bottom: -12px; inset-inline-start: 39px; width: 2px; border-radius: 1px; background: var(--line); }
+.is-stacked > .post-card > :not(.post-from, .post-reposted) { margin-inline-start: 55px; }
+.is-stacked > .post-card:has(> .post-reposted):not(:last-child)::before { top: 100px; }
+.app .is-stacked > .is-thread .post-words { font-size: 0.96875rem; }
+
+/* X, by way of Grok: the same card. */
+.post-card.x-post .x-post-author { gap: 11px; }
+.post-card.x-post .x-post-author > .avatar { width: 44px; height: 44px; border-radius: 50%; }
+.post-card.x-post .x-post-author > div { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: baseline; gap: 0 7px; min-width: 0; }
+.post-card.x-post .x-post-meta { flex: 1 1 auto; }
+.post-card.x-post .x-post-meta time { margin-inline-start: auto; }
+.post-card.x-post .x-post-author > .fvb { align-self: center; }
+.post-card.x-post .x-post-author > .origin-mark { align-self: center; margin: 0; }
+.post-card.x-post .x-post-credit { margin: 0 0 -8px; }
+.post-card.x-post :is(.x-post-actions, .x-post-note) { margin-top: 0; }
+.x-post-parent { display: flex; flex-direction: column; gap: 7px; padding-inline-start: 18px; border-inline-start: 2px solid var(--line); }
+.x-post-parent > * { margin: 0; }
+.x-post-parent-label { color: var(--mute, var(--dim)); font-size: 0.8125rem; }
+.x-post-frame { display: block; width: 100%; height: 280px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+
+.post-lightbox { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 48px 20px 20px; border: 0; background: rgb(12 12 16 / 0.9); color: white; }
+.post-lightbox[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.post-lightbox-picture { display: grid; flex: 0 1 auto; min-height: 0; place-items: center; }
+.post-lightbox-picture img { display: block; max-width: 100%; max-height: calc(100dvh - 150px); border-radius: 8px; object-fit: contain; }
+.post-lightbox p { max-width: 70ch; max-height: 4.5em; margin: 0; overflow: auto; font-size: 0.875rem; text-align: center; }
+.post-lightbox .ib { color: inherit; }
+.post-lightbox-close { position: absolute; top: 12px; inset-inline-end: 14px; }
+.post-lightbox-steps { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; }
+
+@media (max-width: 760px) {
+  .post-card { padding: 15px; border-radius: 16px; }
+  .post-who { flex-direction: column; }
+  /* The full date gives way to the name and takes two lines, rather than running out of the card. */
+  .post-when { white-space: normal; text-align: end; }
+  .is-stacked > .post-card:not(:last-child)::before { inset-inline-start: 36px; top: 65px; }
+}

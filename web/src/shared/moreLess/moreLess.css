@@ -1,0 +1,22 @@
+/* More and less like this: beside why an item is here, and the card that says what was understood. */
+.feel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.feel .reader-why { flex: 1; min-width: 0; margin: 0; }
+.wishes { display: flex; flex: none; flex-wrap: wrap; gap: 2px; }
+.wishes button { display: flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 9px; border-radius: 15px; color: var(--dim); font-size: 0.78125rem; font-weight: 550; }
+.wishes button:hover { background: var(--sel); color: var(--ink); }
+.wishes button[aria-pressed='true'] { background: var(--voice-bg); color: var(--voice); }
+
+.toast.is-said { display: block; width: 400px; padding: 12px 12px 12px 16px; }
+.said-head { display: flex; align-items: center; gap: 10px; }
+.said-head > .ic { flex: none; color: #c9b6ff; }
+.said-head > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.said-head b { font-weight: 620; }
+.said-others { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; padding-left: 27px; color: #b9bcc5; font-size: 0.78125rem; }
+.toast .said-others button { min-height: 28px; max-width: 100%; padding: 4px 11px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); color: #f2f3f5; font-weight: 560; overflow-wrap: anywhere; text-align: left; }
+.toast .said-others button:hover { background: rgba(255, 255, 255, 0.18); }
+
+@media (max-width: 760px) {
+  .wishes button { min-height: 36px; }
+  .toast.is-said { width: calc(100% - 24px); }
+  .toast .said-others button { min-height: 36px; border-radius: 18px; }
+}

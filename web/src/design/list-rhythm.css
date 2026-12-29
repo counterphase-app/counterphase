@@ -1,0 +1,379 @@
+/*
+ * The rhythm of the Mail and Feed lists, from the design's styles.css:
+ *   section heading (.g2)   15 / 600, 26 px above, 6 px below, 4 px in
+ *   fold bar (.fold)        48 high, radius 14, 8 px above, var(--s)
+ *   newsletter cards (.shf) 12 px apart; headline (.nlt) Source Serif 4 18 / 1.24
+ * The design draws no groups inside Lower priority. They are built from the same section heading and rows:
+ * a .g2 heading with its count in the muted style and "Archive all" as a quiet text button at the right.
+ */
+
+/* ----- Newsletters: heading with the view choice */
+.route-design .mail-shelf { container: shelf / inline-size; }
+.route-design .mail-shelf > h3 { display: flex; align-items: center; gap: 10px; }
+.route-design .mail-shelf > h3 > span:first-child { flex: 1; min-width: 0; }
+.route-design .nlv { display: inline-flex; gap: 2px; padding: 2px; border-radius: 99px; background: var(--s); }
+.route-design .nlv > button {
+  min-height: 28px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 500; color: var(--mute);
+}
+.route-design .nlv > button:hover { color: var(--ink); }
+.route-design .nlv > button[aria-pressed='true'],
+.route-design .mail-shelf.is-auto .nlv > [data-view='cards'] { background: var(--r); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+
+/* ----- Cards: equal heights in a row, the headline in three lines at most */
+.route-design .mail-shelf .shf { align-items: stretch; }
+.route-design .mail-shelf .nlc { display: flex; }
+.route-design .mail-shelf .nlc > .open { flex: 1; min-width: 0; height: auto; }
+.route-design .mail-shelf .nlc .nlt {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
+  overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty;
+}
+.route-design .mail-shelf .nlc .nlm { min-width: 0; }
+.route-design .mail-shelf .nlc .nlf > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/*
+ * ----- List: one flat row per newsletter, as in Worth knowing: mark, sender, time at the right, the headline in two
+ * lines at most, a hairline between rows. Chosen, or until the person chooses, in a list narrower than 520 px.
+ */
+.route-design .mail-shelf.is-list .shf { display: flex; flex-direction: column; gap: 0; padding: 0 !important; }
+.route-design .mail-shelf.is-list .nlc { position: relative; background: none; box-shadow: none; border-radius: 14px; }
+.route-design .mail-shelf.is-list .nlc.on { background: var(--sel); }
+.route-design .mail-shelf.is-list .nlc > .open {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px;
+  align-items: baseline; min-height: 0; padding: 12px 10px;
+}
+.route-design .mail-shelf.is-list .nlm { display: contents; }
+.route-design .mail-shelf.is-list .nlm > :first-child { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 40px; height: 40px; border-radius: 12px; font-size: 13px; }
+.route-design .mail-shelf.is-list .nlm > b { grid-column: 2; grid-row: 1; font-size: 14px; }
+.route-design .mail-shelf.is-list .nlt { grid-column: 2 / span 2; grid-row: 2; font: 600 15px/1.32 Geist, Inter, system-ui, sans-serif; letter-spacing: -.01em; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: pretty; }
+.route-design .mail-shelf.is-list .nlf { display: contents; }
+.route-design .mail-shelf.is-list .nlf > :not(:last-child) { display: none; }
+.route-design .mail-shelf.is-list .nlf > :last-child { grid-column: 3; grid-row: 1; font-size: 12.5px; color: var(--mute); }
+.route-design .mail-shelf.is-list .nlc + .nlc::before { content: ''; position: absolute; inset-inline: 62px 10px; top: 0; height: 1px; background: var(--line); }
+.route-design .mail-shelf.is-list .nlc:is(.on, :hover)::before, .route-design .mail-shelf.is-list .nlc:is(.on, :hover) + .nlc::before { opacity: 0; }
+
+@container shelf (max-width: 519.98px) {
+  .route-design .mail-shelf.is-auto .nlv > [data-view='cards'] { background: none; color: var(--mute); box-shadow: none; }
+  .route-design .mail-shelf.is-auto .nlv > [data-view='list'] { background: var(--r); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  .route-design .mail-shelf.is-auto .shf { display: flex; flex-direction: column; gap: 0; padding: 0 !important; }
+  .route-design .mail-shelf.is-auto .nlc { position: relative; background: none; box-shadow: none; border-radius: 14px; }
+  .route-design .mail-shelf.is-auto .nlc.on { background: var(--sel); }
+  .route-design .mail-shelf.is-auto .nlc > .open {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px;
+    align-items: baseline; min-height: 0; padding: 12px 10px;
+  }
+  .route-design .mail-shelf.is-auto .nlm { display: contents; }
+  .route-design .mail-shelf.is-auto .nlm > :first-child { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: 40px; height: 40px; border-radius: 12px; font-size: 13px; }
+  .route-design .mail-shelf.is-auto .nlm > b { grid-column: 2; grid-row: 1; font-size: 14px; }
+  .route-design .mail-shelf.is-auto .nlt { grid-column: 2 / span 2; grid-row: 2; font: 600 15px/1.32 Geist, Inter, system-ui, sans-serif; letter-spacing: -.01em; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: pretty; }
+  .route-design .mail-shelf.is-auto .nlf { display: contents; }
+  .route-design .mail-shelf.is-auto .nlf > :not(:last-child) { display: none; }
+  .route-design .mail-shelf.is-auto .nlf > :last-child { grid-column: 3; grid-row: 1; font-size: 12.5px; color: var(--mute); }
+  .route-design .mail-shelf.is-auto .nlc + .nlc::before { content: ''; position: absolute; inset-inline: 62px 10px; top: 0; height: 1px; background: var(--line); }
+  .route-design .mail-shelf.is-auto .nlc:is(.on, :hover)::before, .route-design .mail-shelf.is-auto .nlc:is(.on, :hover) + .nlc::before { opacity: 0; }
+}
+
+/* ----- All newsletters: the design's fold bar, as Lower priority, 8 px under the last row */
+.route-design .mail-shelf-more { margin: 8px 0 0; }
+.route-design .mail-shelf-more > summary.fold { list-style: none; cursor: pointer; padding: 0 14px; font-size: 14px; }
+.route-design .mail-shelf-more > summary.fold::-webkit-details-marker { display: none; }
+.route-design .mail-shelf-more[open] > .shf { margin-top: 12px; }
+
+/* ----- Any other disclosure in a list: no browser triangle, a quiet chevron after the words instead */
+.route-design .feed-col summary { list-style: none; cursor: pointer; }
+.route-design .feed-col summary::-webkit-details-marker { display: none; }
+.route-design .feed-col details > summary:not(.fold, .more, .ib, .b, [class*='head']) { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--mute); }
+.route-design .feed-col details > summary:not(.fold, .more, .ib, .b, [class*='head'])::after {
+  content: ''; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; rotate: 45deg; flex: none;
+}
+.route-design .feed-col details[open] > summary:not(.fold, .more, .ib, .b, [class*='head'])::after { margin-top: 3px; rotate: 225deg; }
+
+/* ----- Groups inside Lower priority: quiet sub-sections, not stacked boxes */
+.route-design .mail-lower-priority > .item-group,
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group {
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head {
+  display: flex; align-items: center; gap: 16px; margin: 0; padding: 26px 0 6px; border: 0; background: none;
+}
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head .group-fold {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 0 0 4px; min-height: 32px;
+  border: 0; border-radius: 8px; background: none; box-shadow: none;
+}
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head .group-title {
+  font-size: 15px; font-weight: 600; line-height: 1.45; letter-spacing: normal; color: var(--ink);
+}
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head .group-count {
+  margin: 0; padding: 0; font-size: 15px; font-weight: 400; color: var(--mute);
+}
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head .group-chevron { width: 16px; height: 16px; color: var(--mute); }
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head .group-act.is-labelled {
+  position: static; translate: none; flex: none; width: auto; height: 32px; padding: 0 10px; border-radius: 99px; opacity: 1;
+  font-size: 13px; font-weight: 500; color: var(--mute); background: none;
+}
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group > .group-head .group-act.is-labelled:hover { color: var(--ink); background: var(--s); }
+[data-place='mail'] .route-design .groups .mail-lower-priority > .item-group:first-of-type > .group-head { padding-top: 18px; }
+
+/*
+ * ----- Feed cards (.pc): the text beside the mark stays inside the card. A flex child keeps its min-content width
+ * unless told otherwise, and the meta line does not wrap, so a long author or host list pushed the column past the
+ * card's edge. The headline is clamped (three lines; a post's words six), the meta line ends in an ellipsis.
+ */
+.route-design .pc .pch { min-width: 0; }
+.route-design .pc .pch > :last-child { flex: 1 1 0; min-width: 0; }
+.route-design .pc .pch .open { display: block; width: 100%; min-width: 0; }
+.route-design .pc .pch h3 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere;
+}
+.route-design .pc.k-post .pch h3 { -webkit-line-clamp: 6; line-clamp: 6; }
+.route-design .pc .meta { min-width: 0; max-width: 100%; overflow: hidden; }
+.route-design .pc .meta > * { flex: none; }
+.route-design .pc .meta > .who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-design .pc .pwy { overflow-wrap: anywhere; }
+
+/* Presentation uses the same segmented control as Priority and Newest. */
+.route-design .list-view-line { display: flex; justify-content: flex-end; }
+.route-design .list-view {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--s); flex: none;
+}
+.route-design .list-view button {
+  display: inline-flex; align-items: center; height: 36px; padding-inline: 12px; border: 0; border-radius: 99px;
+  background: none; color: var(--mute); font-size: 14px; font-weight: 500; white-space: nowrap;
+}
+.route-design .priority-list-head { container: feed-heading / inline-size; }
+.route-design .priority-title-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.route-design .priority-filter:has(> .list-view-line) { grid-template-columns: minmax(0, 1fr) auto auto; }
+@container feed-heading (max-width: 459px) {
+  .route-design .priority-list-head .list-title { flex-wrap: wrap; gap: 8px; }
+  .route-design .priority-list-head .list-title > .feed-look { flex: 0 0 max-content; order: 1; }
+  .route-design .priority-list-head .list-title > h1 { flex-basis: calc(100% - 126px); }
+  .route-design .priority-list-head .switch-tabs.feed-look button { padding-inline: 9px; }
+  .route-design .priority-list-head .priority-title-actions .icon-btn { flex: none; width: 36px; }
+  .route-design .priority-filter { gap: 8px; }
+  .route-design .priority-filter .list-view button { padding-inline: 9px; }
+}
+.route-design.dark .list-view button[aria-pressed='true'],
+.route-design.harbour .list-view button[aria-pressed='true'] { background: var(--sel); }
+.route-design .list-view button[aria-pressed='true'] {
+  background: var(--r); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line);
+}
+.route-design :is(.priority-lower, .mail-lower-priority):not(:first-child) { margin-top: 26px; }
+.route-design :is(.priority-lower, .mail-lower-priority)[open] > summary.fold { margin-bottom: 8px; }
+.route-design .priority-list > .pcs,
+.route-design .priority-list.pcs { padding-inline: 0; }
+.route-design .priority-list .pcs:first-child { margin-top: 8px; }
+.route-design .pcs { container: feed-cards / inline-size; }
+@container feed-cards (max-width: 499px) {
+  .route-design .pcs > .pc { grid-column: 1 / -1; }
+}
+.route-design .feed-col .groups > .item-group + .item-group,
+.route-design.feed-col .groups > .item-group + .item-group { margin-block-start: 26px; }
+.route-design .story-stack > h2,
+.route-design .story-supporting > h2 { padding: 26px 4px 6px; font-size: 15px; font-weight: 600; }
+.route-design .feed-card-groups .item-list { display: grid; gap: 14px; }
+.route-design [data-presentation='list'] .src1 > b {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+.route-design [data-presentation='list'] .rx > .open > h3 { overflow-wrap: anywhere; }
+.route-design [data-presentation='list'] .rx > .open > p {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.route-design .pc .pca { flex-wrap: wrap; }
+.route-design .pc.ml :is(.pch b, .mq) { overflow-wrap: anywhere; }
+
+.route-design .nl-preview { display: none; }
+.route-design .mail-shelf :is(.nl-preview, .nlf > :last-child) { min-width: 0; }
+.route-design .mail-shelf.is-list .nl-preview {
+  display: block; grid-column: 2 / span 2; grid-row: 3; color: var(--mute); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@container shelf (max-width: 519.98px) {
+  .route-design .mail-shelf.is-auto .nl-preview {
+    display: block; grid-column: 2 / span 2; grid-row: 3; color: var(--mute); font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}
+
+/* A newsletter's summary in a list sits under its subject, across the row, never in the narrow avatar column. */
+.route-design .mail-shelf.is-list .nlc .item-overview {
+  grid-column: 2 / -1; grid-row: 3; margin-block-start: 2px; font-size: 13.5px; line-height: 1.4; color: var(--mute);
+}
+@container shelf (max-width: 519.98px) {
+  .route-design .mail-shelf.is-auto .nlc .item-overview {
+    grid-column: 2 / -1; grid-row: 3; margin-block-start: 2px; font-size: 13.5px; line-height: 1.4; color: var(--mute);
+  }
+}
+
+/* Give newsletter actions and the source line the full row on narrow shelves. */
+@container shelf (max-width: 439px) {
+  .route-design .mail-shelf .shf { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Test 6: the mail's own words behind a Needs a reply card, quoted, quieter than the request. */
+.route-design .pc.ml .mail-evidence { display: block; margin-top: 6px; color: var(--mute); font-size: 14px; line-height: 1.4; quotes: "“" "”"; }
+
+/* Spacers run across the full list, including in card grids. */
+[data-window-start], [data-window-end] {
+  grid-column: 1 / -1;
+  flex: none;
+  overflow-anchor: none;
+  pointer-events: none;
+}
+[data-windowed-list] {
+  overflow-anchor: none;
+}
+
+/* ----- Source filter (Decision 9): button, chosen chip, narrow icon, and popover menu */
+.route-design .priority-filter .sf {
+  display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 12px 0 13px;
+  border: 0; border-radius: 99px; font: 500 14px/1 Geist, Inter, system-ui, sans-serif;
+  color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); background: var(--r);
+  white-space: nowrap; flex: none; cursor: pointer;
+}
+.route-design .priority-filter .sf:hover,
+.route-design .priority-filter .sf.on,
+.route-design .priority-filter .sf[aria-expanded='true'] { background: var(--sel); box-shadow: none; }
+.route-design .priority-filter .sf .sf-chev { display: inline-grid; place-items: center; color: var(--mute); }
+.route-design .priority-filter .sf.chip {
+  background: var(--sel); box-shadow: none; padding: 0 5px 0 11px; gap: 4px;
+  font-weight: 600; cursor: default; max-width: 220px;
+}
+.route-design .priority-filter .sf.chip .sf-pick {
+  display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 100%;
+  border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.route-design .priority-filter .sf.chip .sf-name {
+  font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.route-design .priority-filter .sf.chip .sf-ic { display: inline-grid; place-items: center; color: var(--ink); flex: none; }
+.route-design .priority-filter .sf.chip .sf-clear {
+  width: 30px; height: 30px; border: 0; border-radius: 50%; padding: 0;
+  display: inline-grid; place-items: center; background: none; color: var(--mute); flex: none; cursor: pointer;
+}
+.route-design .priority-filter .sf.chip .sf-clear:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* The star joined to the left of a list's filter, in the Feed and in Mail: one outline, a hairline between. */
+.app.route-design .fvo {
+  display: inline-flex; flex: none; box-sizing: border-box; height: 42px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 99px; background: var(--r);
+}
+.app.route-design .fvo > .fvo-star {
+  display: inline-grid; flex: none; place-items: center; width: 40px; height: 100%; padding: 0 0 0 2px;
+  border: 0; border-inline-end: 1px solid var(--line); border-radius: 99px 0 0 99px; background: none; color: var(--mute); cursor: pointer;
+}
+.app.route-design .fvo > .fvo-star:hover { background: var(--sel); color: var(--ink); }
+.app.route-design .fvo > .fvo-star[aria-pressed='true'] { color: #cf8224; }
+.app.route-design .fvo.is-alone > .fvo-star { padding: 0; border-inline-end: 0; border-radius: 99px; }
+.app.route-design .fvo > :is(.sf, .mail-sort) { height: 100%; border-radius: 0 99px 99px 0; box-shadow: none; }
+.app.route-design .mail-design-head .fvo { height: 38px; }
+.app.route-design .mail-design-head .fvo > .fvo-star { width: 34px; }
+/* In Mail's title row the pair asks for no more than the menu alone did, and grows into the room there is: the star never
+   costs a line, the menu's name shortens first. */
+.app.route-design .mail-design-head > .row:first-child > .row { flex-grow: 1; }
+.app.route-design .mail-design-head .fvo:not(.is-alone) { flex: 1 1 auto; width: 74px; max-width: max-content; }
+.app.route-design .mail-design-head .fvo > .mail-sort { flex: 0 1 auto; min-width: 0; padding: 0 9px 0 8px; gap: 4px; }
+.app.route-design .mail-design-head .fvo > .mail-sort > .ic { flex: none; }
+.app.route-design .mail-design-head .fvo-lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+
+@container feed-heading (max-width: 439px) {
+  .route-design .priority-filter .sf:not(.chip) { width: 42px; padding: 0; justify-content: center; }
+  .route-design .priority-filter .sf:not(.chip) > :is(.sf-lb, .sf-chev) { display: none; }
+  .route-design .priority-filter .sf.chip { padding: 0 4px 0 9px; gap: 2px; }
+  .route-design .priority-filter .sf.chip .sf-name { display: none; }
+}
+
+.design-popover.sf-popover { width: 300px; max-width: calc(100vw - 20px); }
+.route-design-sources.app { position: static; height: auto; background: none; overflow: visible; }
+.route-design-sources.app .pop.sm1 {
+  position: static; width: 100%; max-width: none; max-height: min(420px, calc(100dvh - 20px));
+  display: flex; flex-direction: column; border: 0; animation: none;
+  background: var(--r); box-shadow: var(--sh); border-radius: 16px; padding: 6px;
+}
+.route-design-sources.app .fld.sm {
+  height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--r);
+  display: flex; align-items: center; gap: 8px; padding: 0 12px; margin: 2px 2px 6px;
+  color: var(--mute); font-size: 13.5px; flex: none;
+}
+.route-design-sources.app .fld.sm input {
+  flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; outline: none;
+  padding: 0; min-height: 0; border-radius: 0;
+}
+.route-design-sources.app .fld.sm input::placeholder { color: var(--mute); }
+.route-design-sources.app .sf-options { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+.route-design-sources.app h4 {
+  margin: 0; font-size: 12px; font-weight: 600; color: var(--mute); padding: 10px 10px 4px;
+}
+.route-design-sources.app .opt {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px;
+  border: 0; border-radius: 11px; background: none; color: var(--ink);
+  font: 400 14px/1.3 Geist, Inter, system-ui, sans-serif; text-align: left; cursor: pointer;
+}
+.route-design-sources.app .opt:hover, .route-design-sources.app .opt:focus-visible { background: var(--sel); outline-offset: -2px; }
+.route-design-sources.app .opt.on { font-weight: 600; }
+.route-design-sources.app .opt > .opt-lb { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route-design-sources.app .opt > .fav { display: inline-grid; place-items: center; color: var(--ink); flex: none; margin-left: -4px; }
+.route-design-sources.app .opt > em {
+  margin-left: auto; font-style: normal; font-size: 13px; color: var(--mute);
+  font-variant-numeric: tabular-nums; font-weight: 400; flex: none;
+}
+.route-design-sources.app .opt > em + svg { margin-left: -2px; flex: none; color: var(--ink); }
+.route-design-sources.app .opt .oi { width: 20px; height: 20px; display: grid; place-items: center; color: var(--mute); flex: none; }
+.route-design-sources.app .opt.mo { color: var(--mute); font-size: 13.5px; padding-left: 40px; }
+.route-design-sources.app .sf-none { margin: 8px 10px; font-size: 13.5px; color: var(--mute); }
+
+.app.route-design .tl.xs,
+.route-design-sources.app .tl.xs {
+  display: inline-grid; place-items: center; grid-template-columns: none; gap: 0;
+  width: 20px; height: 20px; padding: 0; border-radius: 6px;
+  font-size: 8.5px; font-weight: 700; line-height: 1; letter-spacing: .01em; text-align: center; flex: none;
+  background: var(--tb, var(--t6b)); color: var(--tf, var(--t6f));
+}
+.route-design-sources.app .idt-1 { --tb: var(--t1b); --tf: var(--t1f); }
+.route-design-sources.app .idt-2 { --tb: var(--t2b); --tf: var(--t2f); }
+.route-design-sources.app .idt-3 { --tb: var(--t3b); --tf: var(--t3f); }
+.route-design-sources.app .idt-4 { --tb: var(--t4b); --tf: var(--t4f); }
+.route-design-sources.app .idt-5 { --tb: var(--t5b); --tf: var(--t5f); }
+.route-design-sources.app .idt-6 { --tb: var(--t6b); --tf: var(--t6f); }
+.app.route-design .tl.xs.round,
+.route-design-sources.app .tl.xs.round { border-radius: 50%; }
+
+.route-design .empty-state.sf-empty { padding: 40px 16px; text-align: center; }
+.route-design .empty-state.sf-empty p { margin: 0 0 10px; font-size: 14.5px; color: var(--mute); }
+.route-design .empty-state.sf-empty .empty-actions { display: flex; justify-content: center; gap: 12px; }
+.route-design .empty-state.sf-empty .empty-link {
+  border: 0; background: none; padding: 4px 8px; border-radius: 8px; color: var(--ink);
+  font: 600 14px/1.3 Geist, Inter, system-ui, sans-serif; cursor: pointer;
+}
+.route-design .empty-state.sf-empty .empty-link:hover { background: var(--s); }
+
+/* ----- Favourites (Decision 8): opened-item button, row star, and Settings › Feed list */
+.app.route-design .fvb {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px;
+  border: 0; border-radius: 99px; background: none; color: var(--mute);
+  font: 500 12.5px/1 Geist, Inter, system-ui, sans-serif; cursor: pointer; flex: none;
+}
+.app.route-design .fvb:hover { background: var(--s); color: var(--ink); }
+.app.route-design .fvb.on { color: var(--ink); background: var(--s); padding: 0 9px 0 7px; }
+.app.route-design .pc .meta .fav { display: inline-grid; place-items: center; color: var(--ink); flex: none; }
+.app.route-design .pc .meta .au { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); }
+
+.fav-settings-wrap { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
+.fav-settings-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; color: var(--ink); }
+.fav-settings-item { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; }
+.fav-settings-item .tl.xs {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
+  font-size: 8.5px; font-weight: 700; flex: none;
+  background: var(--tb, var(--t6b)); color: var(--tf, var(--t6f));
+}
+.fav-settings-item .tl.xs.round { border-radius: 50%; }
+.fav-settings-item .idt-1 { --tb: var(--t1b, #DCE8FB); --tf: var(--t1f, #1B4FA8); }
+.fav-settings-item .idt-2 { --tb: var(--t2b, #DBEEDF); --tf: var(--t2f, #1F5C37); }
+.fav-settings-item .idt-3 { --tb: var(--t3b, #F5E7C6); --tf: var(--t3f, #704800); }
+.fav-settings-item .idt-4 { --tb: var(--t4b, #FBDDD4); --tf: var(--t4f, #9A2F17); }
+.fav-settings-item .idt-5 { --tb: var(--t5b, #D3EEF0); --tf: var(--t5f, #0A5A62); }
+.fav-settings-item .idt-6 { --tb: var(--t6b, #E2E6EA); --tf: var(--t6f, #3D4650); }
+.fav-settings-remove {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: none; color: var(--mute); cursor: pointer; padding: 0;
+}
+.fav-settings-remove:hover { background: var(--s); color: var(--ink); }
+.fav-settings-edit { flex: none; }

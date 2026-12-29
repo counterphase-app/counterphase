@@ -1,0 +1,76 @@
+/* The weather's colours (panel/weatherColour.js): in the icons, the big temperature and a thin line under each hour.
+   Nothing here takes room, moves or colours a surface. Where a theme has no tokens the marks keep the text's colour. */
+.wi-sun { stroke: var(--wx-sun, currentColor); }
+.wi-sun > circle { fill: var(--wx-glow, none); }
+.wi-moon { stroke: var(--wx-moon, currentColor); }
+.wi-cloud { stroke: var(--wx-cloud, currentColor); }
+.wi-rain { stroke: var(--wx-rain, currentColor); }
+.wi-thunder { stroke: var(--wx-thunder, currentColor); }
+.wi-snow { stroke: var(--wx-snow, currentColor); }
+.wi-fog { stroke: var(--wx-fog, currentColor); }
+
+:is(.bw-deg, .big1)[style*="--temp"] { color: color-mix(in srgb, var(--temp) calc(var(--temp-share) * .8), var(--ink)); }
+
+.route-design .bw-h { position: relative; }
+.bw-bar { position: absolute; left: 10px; right: 10px; bottom: -2px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--temp, var(--mute)) var(--temp-share, 0%), var(--mute)); }
+.route-design .bw-rain { position: absolute; left: 0; right: 0; top: calc(100% + 3px); display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 9.5px; line-height: 9px; color: var(--mute); }
+.bw-rain svg { width: 6px; height: 8px; fill: var(--wx-rain, currentColor); }
+
+/* ---- The sky behind the weather card -------------------------------------------------------------------------------
+   One gradient for each sky (weatherColour.js, weatherSky): --sky-a on top, --sky-b below. The dark themes have deeper
+   ones, never a bright panel on a dark page. tests/weather-colour.test.mjs measures the text on every one of them. */
+.app {
+  --sky-clear-a: #8cc8f5; --sky-clear-b: #cde8fc;
+  --sky-partly-a: #b2d8f3; --sky-partly-b: #f1f7fb;
+  --sky-cloudy-a: #c3ced9; --sky-cloudy-b: #dce4eb;
+  --sky-rain-a: #b7c9d9; --sky-rain-b: #96aec3;
+  --sky-storm-a: #4b5370; --sky-storm-b: #433a64;
+  --sky-snow-a: #d6edf8; --sky-snow-b: #eff8fc;
+  --sky-fog-a: #dfe2e4; --sky-fog-b: #d8dcde;
+  --sky-clear-night-a: #12204d; --sky-clear-night-b: #2e2c70;
+  --sky-cloudy-night-a: #2c394a; --sky-cloudy-night-b: #42526a;
+  --sky-twilight-a: #afd0ee; --sky-twilight-b: #fbcfae;
+}
+.app:is(.dark, .harbour) {
+  --sky-clear-a: #123a5e; --sky-clear-b: #1b5480;
+  --sky-partly-a: #1a3b56; --sky-partly-b: #354c5e;
+  --sky-cloudy-a: #2a343d; --sky-cloudy-b: #38444f;
+  --sky-rain-a: #1f303f; --sky-rain-b: #2c4356;
+  --sky-storm-a: #262b3e; --sky-storm-b: #372f54;
+  --sky-snow-a: #24404f; --sky-snow-b: #365361;
+  --sky-fog-a: #2f3234; --sky-fog-b: #3a3d3f;
+  --sky-clear-night-a: #0b1230; --sky-clear-night-b: #1e1c50;
+  --sky-cloudy-night-a: #161d27; --sky-cloudy-night-b: #242f3d;
+  --sky-twilight-a: #22405f; --sky-twilight-b: #5c3a2b;
+}
+.wd[data-sky] {
+  background: linear-gradient(180deg, var(--sky-a), var(--sky-b));
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+}
+.wd[data-sky='clear'] { --sky-a: var(--sky-clear-a); --sky-b: var(--sky-clear-b); }
+.wd[data-sky='partly'] { --sky-a: var(--sky-partly-a); --sky-b: var(--sky-partly-b); }
+.wd[data-sky='cloudy'] { --sky-a: var(--sky-cloudy-a); --sky-b: var(--sky-cloudy-b); }
+.wd[data-sky='rain'] { --sky-a: var(--sky-rain-a); --sky-b: var(--sky-rain-b); }
+.wd[data-sky='storm'] { --sky-a: var(--sky-storm-a); --sky-b: var(--sky-storm-b); }
+.wd[data-sky='snow'] { --sky-a: var(--sky-snow-a); --sky-b: var(--sky-snow-b); }
+.wd[data-sky='fog'] { --sky-a: var(--sky-fog-a); --sky-b: var(--sky-fog-b); }
+.wd[data-sky='clear-night'] { --sky-a: var(--sky-clear-night-a); --sky-b: var(--sky-clear-night-b); }
+.wd[data-sky='cloudy-night'] { --sky-a: var(--sky-cloudy-night-a); --sky-b: var(--sky-cloudy-night-b); }
+.wd[data-sky='twilight'] { --sky-a: var(--sky-twilight-a); --sky-b: var(--sky-twilight-b); }
+
+/* Dark words on a light sky. */
+.wd[data-sky] {
+  --ink: #0d1620; --mute: #2e3b47; --line: rgb(13 22 32 / .16); --sel: rgb(13 22 32 / .1);
+  --wx-sun: #824500; --wx-glow: #ffc233; --wx-moon: #3e4a9a; --wx-cloud: #465766; --wx-rain: #0f4a94; --wx-thunder: #5a35a0; --wx-snow: #1a5a7c; --wx-fog: #4c5358;
+  --temp-cold: #083570; --temp-warm: #6e2900;
+}
+/* Light words on a dark one: always in the dark themes, and in the light ones at night and in a storm. */
+.app:is(.dark, .harbour) .wd[data-sky],
+.wd:is([data-sky='storm'], [data-sky='clear-night'], [data-sky='cloudy-night']) {
+  --ink: #f5f8fc; --mute: #d3dde8; --line: rgb(255 255 255 / .2); --sel: rgb(255 255 255 / .14);
+  --wx-sun: #ffc24d; --wx-glow: #ffb020; --wx-moon: #d3d9ff; --wx-cloud: #c3d0db; --wx-rain: #93c6ff; --wx-thunder: #d3bdff; --wx-snow: #cfeeff; --wx-fog: #c8cfd4;
+  --temp-cold: #b0d4ff; --temp-warm: #ffcfa6;
+}
+.wx-line { display: inline-flex; align-items: center; gap: 5px; flex: none !important; color: var(--mute); font-variant-numeric: tabular-nums; }
+.wx-line b { color: var(--ink); font-weight: 600; }

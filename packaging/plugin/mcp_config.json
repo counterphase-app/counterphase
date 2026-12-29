@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "counterphase": {
+      "command": "sh",
+      "args": ["./counterphase.sh", "mcp"],
+      "cwd": "."
+    }
+  }
+}

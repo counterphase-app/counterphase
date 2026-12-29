@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 · Browser beta
+
+- Run Counterphase locally and open the Brief, feeds, mail and agenda in a browser.
+- Choose a local model or a supported cloud provider. Connect an agent separately through a plugin or local MCP.
+- See [setup and permissions](README.md#get-started). The versions below are for the earlier Mac app.
+
 Release notes, newest first. `make release` takes the section whose heading names the version in `VERSION` and shows
 it in Sparkle's update window and on the GitHub Release. Write for the people using the app: short, plain lines.
 Markdown kept to `###` headings, `- ` lists, paragraphs, **bold**, *italic*, `code` and [links](https://example.com).

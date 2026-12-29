@@ -1,0 +1,187 @@
+/* "Done when" + "Latest update" panel on projects and agent tasks. */
+
+.dll-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-group);
+  background: color-mix(in srgb, var(--card2) 55%, var(--card));
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
+.dll-panel.has-update {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.dll-panel.is-flagged {
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--line));
+  background: color-mix(in srgb, var(--mail-tint) 45%, var(--card));
+}
+.dll-panel.is-compact {
+  margin-top: 6px;
+  padding: 8px 10px;
+}
+
+.dll-goal,
+.dll-update {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dll-panel.has-update .dll-update {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.dll-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dll-label {
+  font-size: var(--type-tiny);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--dim);
+}
+.dll-text .dll-label {
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--dim);
+}
+.dll-time {
+  font-size: var(--type-tiny);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.dll-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  color: var(--text);
+  font: 550 var(--type-tiny)/1.2 var(--sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--quick), border-color var(--quick), color var(--quick);
+}
+.dll-btn:hover {
+  border-color: color-mix(in srgb, var(--ink) 28%, var(--line));
+  color: var(--ink);
+}
+
+.dll-text,
+.dll-update-text {
+  margin: 0;
+  font-size: var(--type-small);
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.dll-head > .dll-text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.dll-update-text {
+  color: var(--text);
+}
+.dll-change {
+  margin: 2px 0 0;
+  font-size: var(--type-tiny);
+  line-height: 1.4;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.dll-flagged {
+  margin: 2px 0 0;
+  font-size: var(--type-tiny);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--mail);
+  overflow-wrap: anywhere;
+}
+
+.dll-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  min-width: 0;
+}
+.dll-input,
+.dll-note-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  font: var(--type-small)/1.45 var(--sans);
+}
+.dll-input {
+  resize: vertical;
+  min-height: 62px;
+}
+.dll-input:focus-visible,
+.dll-note-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.dll-form-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dll-submit,
+.dll-cancel {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: var(--type-tiny);
+}
+.dll-error {
+  margin: 0;
+  font-size: var(--type-tiny);
+  color: var(--overdue);
+}
+
+@media (max-width: 640px) {
+  .dll-panel.has-update {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .dll-panel.has-update .dll-update {
+    padding-left: 0;
+    padding-top: 8px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .dll-btn {
+    min-height: 30px;
+    padding: 0 10px;
+  }
+  .dll-input,
+  .dll-note-input {
+    font-size: 1rem;
+  }
+}

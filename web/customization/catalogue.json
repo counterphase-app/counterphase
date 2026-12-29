@@ -1,0 +1,169 @@
+{
+  "format": "counterphase-web-config-1",
+  "version": 1,
+  "description": "Machine-readable catalogue for local agents generating validated Counterphase web demo layout configurations. Applied only after user-initiated review in demo mode; snapshot mode stays isolated and read-only.",
+  "constraints": {
+    "maxBytes": 16384,
+    "maxDepth": 6,
+    "strictAllowlist": true,
+    "requireAtLeastOneSetting": true,
+    "maxTitleLength": 60,
+    "maxSummaryLength": 160,
+    "minSections": 1,
+    "maxSections": 6,
+    "maxInterests": 6,
+    "maxInterestLength": 40
+  },
+  "defaults": {
+    "sections": ["today", "mail", "reading", "podcast", "note", "saved"],
+    "theme": "computer",
+    "interests": []
+  },
+  "fields": {
+    "format": {
+      "type": "string",
+      "required": true,
+      "const": "counterphase-web-config-1",
+      "description": "Exact format identifier."
+    },
+    "version": {
+      "type": "integer",
+      "required": true,
+      "const": 1,
+      "description": "Schema version number."
+    },
+    "title": {
+      "type": "string",
+      "required": false,
+      "maxLength": 60,
+      "description": "Optional short label shown during user review."
+    },
+    "summary": {
+      "type": "string",
+      "required": false,
+      "maxLength": 160,
+      "description": "Optional one-line rationale shown during user review."
+    },
+    "sections": {
+      "type": "array",
+      "itemType": "string",
+      "required": false,
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 6,
+      "enum": ["today", "mail", "reading", "podcast", "note", "saved"],
+      "description": "Ordered subset of existing sidebar and mobile navigation sections. Omit to keep current sections."
+    },
+    "theme": {
+      "type": "string",
+      "required": false,
+      "enum": ["computer", "light", "paper", "latte", "macchiato", "black", "mocha", "graphite"],
+      "description": "Appearance palette token set. Omit to keep current theme."
+    },
+    "interests": {
+      "type": "array",
+      "itemType": "string",
+      "required": false,
+      "uniqueItemsCaseInsensitive": true,
+      "minItems": 0,
+      "maxItems": 6,
+      "maxItemLength": 40,
+      "description": "Deterministic Brief topic interests (up to 6). Pass [] to clear interests, or omit to keep current interests."
+    }
+  },
+  "catalogues": {
+    "sections": [
+      {
+        "id": "today",
+        "label": "Brief",
+        "defaultOrder": 1,
+        "description": "Unified daily briefing with Pinned, Matters now, For your interests, and In your day."
+      },
+      {
+        "id": "mail",
+        "label": "Mail",
+        "defaultOrder": 2,
+        "description": "Synthetic triage inbox view."
+      },
+      {
+        "id": "reading",
+        "label": "Reading",
+        "defaultOrder": 3,
+        "description": "Articles, newsletters, and feed items."
+      },
+      {
+        "id": "podcast",
+        "label": "Podcasts",
+        "defaultOrder": 4,
+        "description": "Podcast episodes with simulated local playback and searchable transcripts."
+      },
+      {
+        "id": "note",
+        "label": "Notes",
+        "defaultOrder": 5,
+        "description": "Local scratchpad notes."
+      },
+      {
+        "id": "saved",
+        "label": "Saved",
+        "defaultOrder": 6,
+        "description": "Saved items grouped into Top picks, Coming up, and Someday."
+      }
+    ],
+    "themes": [
+      {
+        "id": "computer",
+        "label": "Same as this device",
+        "appearance": "light or dark"
+      },
+      {
+        "id": "light",
+        "label": "Light",
+        "appearance": "light"
+      },
+      {
+        "id": "paper",
+        "label": "Paper",
+        "appearance": "light"
+      },
+      {
+        "id": "latte",
+        "label": "Latte",
+        "appearance": "light"
+      },
+      {
+        "id": "macchiato",
+        "label": "Macchiato",
+        "appearance": "dark"
+      },
+      {
+        "id": "black",
+        "label": "Black",
+        "appearance": "dark"
+      },
+      {
+        "id": "mocha",
+        "label": "Mocha",
+        "appearance": "dark"
+      },
+      {
+        "id": "graphite",
+        "label": "Graphite",
+        "appearance": "dark"
+      }
+    ],
+    "interests": {
+      "maxItems": 6,
+      "maxLength": 40,
+      "deduplication": "case-insensitive",
+      "matching": "deterministic-whole-word-in-today"
+    }
+  },
+  "behavior": {
+    "omittedOptionalField": "preserve-current",
+    "keyboardNumbering": "sequential-visible",
+    "hiddenActiveSectionFallback": "today-if-visible-else-first-visible",
+    "persistence": "demo-local-storage-only",
+    "snapshotMode": "isolated-read-only"
+  }
+}

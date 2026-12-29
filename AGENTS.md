@@ -1,3 +1,9 @@
+# Counterphase development
+
+The browser client and server live in `web/`. Read [setup and architecture](web/README.md). Use Node.js 24.24 or later. Use synthetic fixtures and run the relevant test with `node --test web/tests/<name>.test.mjs`. Keep mail, calendar and agent permissions separate. The following instructions apply only to the earlier Mac beta.
+
+---
+
 # Counterphase — notes for coding agents
 
 Counterphase is a native Mac app (Swift 6, SwiftUI, macOS 15 or later, Apple silicon). Read [README.md](README.md) and

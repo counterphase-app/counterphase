@@ -1,0 +1,61 @@
+/*
+ * Newsletters. In the reader a newsletter is a paper sheet on the pane's own grey (PROMPT-4 styles.css .ppr, .mst, .srf).
+ * The design draws it at 1440 only. Wider than that the sheet follows the text, not the pane:
+ * text that Counterphase draws keeps a reading measure of about 75 characters, and the sender's own page grows up to the
+ * width it was made for (its wrapper stops at 680 px), never larger, centred on the grey.
+ */
+.route-mail-reader .rd.m-news {
+  --sheet-pad: 44px;
+  /* About 75 characters of Source Serif 4 at 19 px (65 to 80 in English and French prose). */
+  --sheet-measure: 725px;
+  background: var(--s);
+}
+.route-mail-reader .rd.m-news:not(.is-sender-html):has(> .reader-in.width-narrow) { --sheet-measure: 620px; }
+.route-mail-reader .rd.m-news:not(.is-sender-html):has(> .reader-in.width-wide) { --sheet-measure: 860px; }
+/* The sender's page: as wide as it is, measured in the page by frame.js, until then its own largest width. */
+/* Never a phone-width column on a desktop (Marc, Test 7, D1): the sheet is 720 to 760 wide and a narrower page sits centred on it. */
+.route-mail-reader .rd.m-news.is-sender-html { --sheet-measure: clamp(720px, var(--mail-natural, 680px), 760px); }
+.route-mail-reader .rd.m-news.is-sender-html .mail-frame-wrap { display: flex; justify-content: center; }
+.route-mail-reader .rd.m-news.is-sender-html .mail-frame { max-width: 100%; }
+.route-mail-reader .rd.m-news > :is(.reader-in, .qr) {
+  max-width: calc(var(--sheet-measure) + 2 * (var(--sheet-pad) + var(--mail-reader-inset)));
+  margin-inline: auto;
+}
+.route-mail-reader .rd.m-news > .qr { padding-inline: calc(var(--mail-reader-inset) + var(--sheet-pad)); }
+.route-mail-reader .m-news .ppr { padding-inline: var(--sheet-pad); }
+.route-mail-reader .m-news .ppr .mail-frame-wrap { border-radius: 0; }
+
+/* The masthead: the edition on the left when it is known, the day on the right. */
+.route-mail-reader .m-news .mln > :last-child { margin-inline-start: auto; text-align: end; }
+.route-mail-reader .m-news .mln > :first-child:not(:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Text that Counterphase draws in the reader (newsletters sent as plain text) is set in the design's serif (.srf): 19 px on 1.62, 18 px on a phone. */
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in:not(.letters-sans) .mail-text {
+  font-family: "Source Serif 4", Charter, Georgia, serif;
+  letter-spacing: 0;
+  font-size: calc(19px * var(--sheet-scale, 1));
+  line-height: 1.62;
+  color: var(--ink);
+}
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.letters-sans .mail-text { font-size: calc(17px * var(--sheet-scale, 1)); line-height: 1.62; }
+.route-mail-reader .rd:is(.m-news, .is-text) .tx .mail-text :is(p, li) { margin: 0 0 14px; font: inherit; letter-spacing: inherit; text-wrap: pretty; }
+.route-mail-reader .rd:is(.m-news, .is-text) .mail-text :is(h2, h3) { font-family: Geist, Inter, system-ui, sans-serif; font-size: 1.1em; letter-spacing: -.015em; }
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.size-0 { --sheet-scale: .86; }
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.size-2 { --sheet-scale: 1.1; }
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.size-3 { --sheet-scale: 1.2; }
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.size-4 { --sheet-scale: 1.32; }
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.size-5 { --sheet-scale: 1.46; }
+.route-mail-reader .rd:is(.m-news, .is-text) .reader-in.size-6 { --sheet-scale: 1.6; }
+@media (max-width: 760px) {
+  .route-mail-reader .rd.m-news { --sheet-pad: 20px; }
+  .route-mail-reader .rd:is(.m-news, .is-text) .reader-in:not(.letters-sans) .mail-text { font-size: calc(18px * var(--sheet-scale, 1)); }
+}
+
+/* The split view gives a smaller reader less padding before it takes width from the words. */
+@media (min-width: 761px) {
+  .route-mail-reader .rd.m-news { container-type: inline-size; }
+  .route-mail-reader .m-news > :is(.reader-in, .qr) {
+    --mail-reader-inset: clamp(12px, calc((100cqi - 730px) / 2), 32px);
+    --sheet-pad: clamp(16px, calc((100cqi - 740px) / 2), 44px);
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "counterphase-web",
+  "version": "0.3.0",
+  "mcpServers": {
+    "counterphase": {
+      "command": "node",
+      "args": [
+        "${extensionPath}/counterphase.mjs",
+        "mcp",
+        "--agent",
+        "Gemini CLI"
+      ]
+    }
+  }
+}

@@ -1,0 +1,73 @@
+/*
+ * Faces (design direction of 21 December 2026, section a, "Hue locates").
+ * A source or sender with no picture of its own is initials on one of six identity tiles, never a black square.
+ * The class comes from shared/identity.js: `idt idt-N`, N from the name, the same every time.
+ * People are circles (.round, .ava); sources are rounded squares.
+ * A mail account is an 8 px dot in the account's identity colour with its short name: `.acct > i.idc-N`.
+ * Colours: --idN (dot, bar, ring), --tNb / --tNf (tile and its letters), set per theme in reference.css.
+ */
+.app .idt-1 { --tb: var(--t1b); --tf: var(--t1f); }
+.app .idt-2 { --tb: var(--t2b); --tf: var(--t2f); }
+.app .idt-3 { --tb: var(--t3b); --tf: var(--t3f); }
+.app .idt-4 { --tb: var(--t4b); --tf: var(--t4f); }
+.app .idt-5 { --tb: var(--t5b); --tf: var(--t5f); }
+.app .idt-6 { --tb: var(--t6b); --tf: var(--t6f); }
+
+/* Wins over the older tone-* tiles and the fallback tile wherever a named tile is drawn. */
+.app.route-design span.idt:is(.lgo, .ava, .fav, .avatar):not(.is-youtube-mark) {
+  display: inline-grid; place-items: center; overflow: hidden;
+  background: var(--tb); color: var(--tf);
+  font-weight: 700; letter-spacing: .01em; filter: none; opacity: 1;
+}
+.app.route-design span.idt.lgo { font-size: 13px; }
+.app.route-design span.idt.lgo.s, .app.route-design summary.fold .lgs > .idt { font-size: 9px; }
+.app.route-design span.idt.fav { font-size: 8.5px; }
+.app.route-design span.idt.ava { font-size: 14px; }
+.app.route-design span.idt > img { width: 100%; height: 100%; object-fit: cover; }
+/* People are round; a sender of bulk mail and a publication keep the rounded square. */
+.app.route-design .lgo.round, .app.route-design .t-person .mail-design-sender.lgo.round { border-radius: 50%; }
+
+/* The folded bars show three small tiles in full colour, edged with the bar's own surface. */
+.app.route-design summary.fold .lgs > :is(.avatar, .lgo, .fav) { filter: none; opacity: 1; box-shadow: 0 0 0 2px var(--s); margin-inline-start: -6px; }
+.app.route-design summary.fold .lgs > :first-child { margin-inline-start: 0; }
+
+/* Mail account: dot and short name, before the time. */
+.app .acct { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--mute); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.app .acct > i { display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--id6); }
+.app .acct > .idc-1 { background: var(--id1); }
+.app .acct > .idc-2 { background: var(--id2); }
+.app .acct > .idc-3 { background: var(--id3); }
+.app .acct > .idc-4 { background: var(--id4); }
+.app .acct > .idc-5 { background: var(--id5); }
+.app .acct > .idc-6 { background: var(--id6); }
+.app .src1 > .acct { margin-left: auto; }
+.app .src1 > .acct + .push { margin-left: 0; }
+.app .pch .acct { float: right; margin: 3px 0 0 10px; }
+.app .rd .row > .acct, .app .mst > .acct { margin-left: auto; }
+
+/*
+ * Calendars and reminder lists. A calendar is a 4 px bar in its own colour, the height of the event; a reminder
+ * list is a 2 px ring where you tick it. The calendar's tone-* class is the nearest named colour to the one it has
+ * at its source (server/modules/calendar/settings.mjs); a reminder list takes an identity colour from its name.
+ */
+.app .tone-blue { --calc: var(--id1); }
+.app .tone-green { --calc: var(--id2); }
+.app .tone-amber { --calc: var(--id3); }
+.app .tone-coral { --calc: var(--id4); }
+.app .tone-teal { --calc: var(--id5); }
+.app :is(.tone-grey, .tone-today, .tone-saved) { --calc: var(--id6); }
+.app .tone-rose { --calc: var(--podcast); }
+.app .tone-violet { --calc: var(--ai); }
+.app .idr-1 { --calc: var(--id1); }
+.app .idr-2 { --calc: var(--id2); }
+.app .idr-3 { --calc: var(--id3); }
+.app .idr-4 { --calc: var(--id4); }
+.app .idr-5 { --calc: var(--id5); }
+.app .idr-6 { --calc: var(--id6); }
+.app.route-design .cal-agenda .ev.cal-row[class*='tone-'] .cal-text { position: relative; padding-left: 16px; }
+.app.route-design .cal-agenda .ev.cal-row[class*='tone-'] .cal-text::before {
+  content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 4px; border-radius: 4px; background: var(--calc, var(--id6));
+}
+.app .calbar { display: inline-block; width: 4px; height: 16px; border-radius: 3px; vertical-align: -2px; margin-right: 7px; background: var(--calc, var(--id6)); }
+.app.route-design .cal-agenda .ev.is-reminder .cal-tick::after { border: 2px solid var(--calc, var(--id6)); }
+.app.route-design .cal-agenda .ev.is-reminder .cal-tick[aria-pressed='true']::after { background: var(--calc, var(--id6)); }

@@ -1,0 +1,15 @@
+{
+  "name": "counterphase-local",
+  "description": "Counterphase plugin, installed from a local checkout.",
+  "owner": {
+    "name": "Counterphase"
+  },
+  "plugins": [
+    {
+      "name": "counterphase-web",
+      "source": "./web",
+      "description": "Read your feeds, mail and calendar in a local web interface and ask your agent about them.",
+      "category": "productivity"
+    }
+  ]
+}

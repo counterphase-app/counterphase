@@ -1,0 +1,24 @@
+{
+  "name": "counterphase-web",
+  "displayName": "Counterphase",
+  "version": "0.3.0",
+  "description": "Set up Counterphase in your browser. Read your favourite feeds, organise your inbox and calendar, or try a demo with sample content. Beta.",
+  "author": {
+    "name": "Counterphase"
+  },
+  "keywords": [
+    "feeds",
+    "rss",
+    "reading",
+    "local"
+  ],
+  "mcpServers": {
+    "counterphase": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/counterphase.mjs",
+        "mcp"
+      ]
+    }
+  }
+}

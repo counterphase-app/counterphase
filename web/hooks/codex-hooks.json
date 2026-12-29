@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${PLUGIN_ROOT}/counterphase.mjs\" session-start --agent codex 2>/dev/null || true", "timeout": 5 },
+          { "type": "command", "command": "node \"${PLUGIN_ROOT}/counterphase.mjs\" agent-event --source codex --event session_start 2>/dev/null || true", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${PLUGIN_ROOT}/counterphase.mjs\" agent-event --source codex --event stop 2>/dev/null || true", "timeout": 5 }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${PLUGIN_ROOT}/counterphase.mjs\" agent-event --source codex --event permission_request 2>/dev/null || true", "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}

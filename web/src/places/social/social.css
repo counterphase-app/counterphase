@@ -1,0 +1,29 @@
+/* Like, boost and reply under a post, and the sign-in for them in Settings. */
+.social-acts { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.social-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.social-act { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--dim); font-size: 0.84375rem; font-weight: 600; }
+.social-act:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 24%, var(--line)); }
+.social-act:is([aria-pressed='true'], [aria-expanded='true']) { border-color: var(--voice-line); background: var(--voice-bg); color: var(--voice); }
+.social-act.is-like[aria-pressed='true'] .ic { fill: currentColor; }
+.social-note { margin: 0; color: var(--dim); font-size: 0.8125rem; }
+.social-note.is-problem { color: var(--coral); }
+
+.social-composer { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.social-composer .mic-field { display: flex; align-items: flex-end; gap: 6px; width: 100%; }
+.social-composer textarea { flex: 1; width: 100%; min-width: 0; min-height: 80px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: 400 0.9375rem / 1.45 var(--sans); resize: vertical; }
+.social-about { margin: 0; color: var(--dim); font-size: 0.8125rem; }
+.social-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.social-count { margin-inline-end: auto; color: var(--dim); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.social-count.is-over { color: var(--coral); font-weight: 600; }
+
+.item-card > .social-acts, .flow-text > .social-acts { grid-column: 1 / -1; padding: 4px 14px 12px; }
+.flow-text > .social-acts { padding-inline: 0; }
+/* On the cards of the Feed list, under the words and above nothing else of the card. */
+.app.route-design :is(.ucard, .k-post .rx, .pcb) > .social-acts { grid-column: 1 / -1; margin-top: 10px; min-width: 0; }
+
+.social-dialog section { display: grid; gap: 8px; }
+.social-dialog section + section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.social-dialog :is(h3, p) { margin: 0; }
+.social-dialog form { display: grid; gap: 8px; }
+.social-dialog input { width: 100%; min-height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+.social-dialog a.primary-pill { justify-self: start; }

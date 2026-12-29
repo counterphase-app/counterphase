@@ -1,0 +1,22 @@
+/* Topics that the person follows, and those they want less of. */
+.interests-panel { display: grid; gap: 9px; }
+.interests-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.interests-head-actions { display: flex; align-items: center; gap: 10px; }
+.interests-chips, .interests-suggestions, .less-line, .less-line .chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.interest-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 32px; padding: 0 6px 0 13px; border: 1px solid var(--voice-line); border-radius: 16px; background: var(--voice-bg); color: var(--ink); font-size: 0.8125rem; font-weight: 570; overflow-wrap: anywhere; }
+.interest-chip-remove { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--dim); font-size: 0.9375rem; line-height: 1; }
+.interest-chip-remove:hover { background: var(--voice-line); color: var(--ink); }
+.interests-scope, .interests-summary, .interests-count, .interests-sugg-label { color: var(--dim); font-size: 0.8125rem; line-height: 1.45; }
+.interests-notice { color: var(--mail); font-size: 0.8125rem; }
+.interests-editor { display: grid; gap: 10px; }
+.interests-form { display: flex; align-items: center; gap: 8px; }
+.interests-form input { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font-size: 0.875rem; }
+.sugg-chip { min-height: 30px; padding: 0 12px; border: 1px dashed var(--voice-line); border-radius: 15px; color: var(--voice); font-size: 0.8125rem; font-weight: 570; }
+.sugg-chip:hover { background: var(--voice-bg); }
+.less-line > strong { display: none; }
+.less-line .pill-btn { white-space: normal; overflow-wrap: anywhere; }
+.modal-card .less-line > strong { display: inline; }
+.latest-changes { display: grid; gap: 6px; padding-top: 12px; }
+.latest-changes ol { max-height: 190px; overflow-y: auto; }
+.latest-changes li { display: grid; gap: 1px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .interests-form input { font-size: 1rem; } }

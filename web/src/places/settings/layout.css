@@ -1,0 +1,29 @@
+/* A layout from an agent, to look at before it counts. */
+.customization-advanced { margin-top: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--card2); overflow: hidden; }
+.customization-advanced-summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; cursor: pointer; color: var(--dim); font-size: 0.78125rem; font-weight: 600; user-select: none; }
+.customization-advanced-summary::-webkit-details-marker { display: none; }
+.customization-advanced-summary:hover { color: var(--ink); }
+.customization-advanced-title { display: inline-flex; align-items: center; gap: 6px; }
+.customization-advanced-chevron { display: inline-block; font-size: 0.6875rem; transition: transform 0.14s ease; }
+.customization-advanced[open] .customization-advanced-chevron { transform: rotate(90deg); }
+.customization-advanced-body { padding: 11px 12px 12px; border-top: 1px solid var(--line); background: var(--card); }
+.customization-form { display: flex; flex-direction: column; gap: 8px; }
+.customization-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.customization-field-tools { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.customization-textarea { width: 100%; resize: vertical; min-height: 96px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--card2); color: var(--ink); font-size: 0.75rem; line-height: 1.45; }
+.customization-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.customization-error { margin-top: 10px; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--rose) 42%, var(--line)); border-radius: 9px; background: color-mix(in srgb, var(--rose) 10%, var(--card)); color: var(--ink); font-size: 0.78125rem; line-height: 1.45; }
+.customization-review { margin-top: 12px; padding: 13px 14px; border: 1px solid color-mix(in srgb, var(--voice) 28%, var(--line)); border-radius: 12px; background: var(--card2); display: flex; flex-direction: column; gap: 10px; }
+.customization-review.is-proposal-review { margin-top: 0; }
+.customization-review-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; color: var(--ink); font-size: 0.84375rem; }
+.customization-review-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; word-break: break-word; }
+.customization-review-summary { margin: 0; color: var(--dim); font-size: 0.78125rem; line-height: 1.45; }
+.customization-diff-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+.customization-diff-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 11px; }
+.customization-diff-list li + li { border-top: 1px solid var(--line); }
+.diff-field { color: var(--dim); font-size: 0.71875rem; font-weight: 600; }
+.diff-detail { color: var(--ink); font-size: 0.8125rem; line-height: 1.42; word-break: break-word; }
+.customization-notes { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 9px; background: color-mix(in srgb, var(--today) 8%, var(--card)); color: var(--dim); font-size: 0.75rem; line-height: 1.4; }
+.customization-notes p { margin: 0; }
+.customization-review-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+.customization-review-actions .pill-btn, .customization-review-actions .primary-pill { min-height: 34px; }

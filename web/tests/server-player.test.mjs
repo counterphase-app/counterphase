@@ -227,7 +227,8 @@ test('a supplied transcript stays in sync when searched or used to seek', { skip
         const parse = response.json.bind(response);
         response.json = async () => {
           const snapshot = await parse();
-          const episode = snapshot.items?.find(({ title }) => title === 'One');
+          // Also in a later update, which would otherwise take the transcript away again.
+          const episode = [...(snapshot.items || []), ...(snapshot.itemsDelta?.upserted || [])].find(({ title }) => title === 'One');
           if (episode) episode.transcript = [
             { timeSec: 0, speaker: 'Host', text: 'The quay' },
             { timeSec: 20, speaker: 'Guest', text: 'The ferry' },

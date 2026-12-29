@@ -1,5 +1,8 @@
 import { YOUTUBE_ORIGIN } from '../src/player/youtube.js';
 
+/** Where the app's player frame points: YouTube itself, or, at 127.0.0.1, the frame of this server under localhost. */
+export const PLAYER_PATTERNS = [`${YOUTUBE_ORIGIN}/embed/*`, 'http://localhost:*/youtube-frame/*'];
+
 // Chromium answers the production URL with a local document before any DNS or network request.
 const html = (pausedError) => `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -41,7 +44,8 @@ export async function standInForYouTube(page, { error = null, pausedError = null
   await page.call('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.videoEvents = [];
     addEventListener('message', event => {
-      if (event.origin === ${JSON.stringify(YOUTUBE_ORIGIN)} && event.source === document.querySelector('.video-stage iframe')?.contentWindow) {
+      const frame = document.querySelector('.video-stage iframe');
+      if (frame && event.source === frame.contentWindow && event.origin === new URL(frame.src).origin) {
         videoEvents.push(JSON.parse(event.data));
       }
     });
@@ -62,7 +66,7 @@ export async function standInForYouTube(page, { error = null, pausedError = null
       body: Buffer.from(body).toString('base64'),
     });
   });
-  await page.call('Fetch.enable', { patterns: [{ urlPattern: `${YOUTUBE_ORIGIN}/embed/*`, requestStage: 'Request' }] });
+  await page.call('Fetch.enable', { patterns: PLAYER_PATTERNS.map((urlPattern) => ({ urlPattern, requestStage: 'Request' })) });
   return requests;
 }
 

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,7 +17,9 @@ import { createStore } from '../src/state/store.js';
 import { NO_BROWSER, openBrowser } from './browser.mjs';
 import { clickMediaTarget, openFeedMediaItem } from './media-click.mjs';
 import { openDemo } from './page-helpers.mjs';
-import { youtubeEmbedUrl, YOUTUBE_ORIGIN } from '../src/player/youtube.js';
+import { renderVideo } from '../src/player/views.js';
+import { windowAddress } from '../src/player/youtubeWindow.js';
+import { playerFrameUrl, youtubeEmbedUrl, YOUTUBE_ORIGIN } from '../src/player/youtube.js';
 import { standInForYouTube, videoHasState } from './video-stand-in.mjs';
 
 const inBrowser = { skip: NO_BROWSER, timeout: 120_000 };
@@ -198,8 +201,10 @@ test('a direct video keeps playing when leaving its item and keeps the same play
   await clickMediaTarget(page, '.video-start');
   await page.until(isAt, 'item');
   await page.run(() => { document.querySelector('.video-stage video').dataset.mark = 'the same'; });
+  // Scrolled out of view it is still the open item's video: no mini player, and it goes on.
   await page.run(() => { document.querySelector('.detail-col').scrollTop = 700; });
-  await page.until(isAt, 'small');
+  await page.until(() => /inset/.test(document.querySelector('.video-stage').style.clipPath));
+  assert.deepEqual(await page.run(() => [document.querySelector('.app-root').dataset.video, document.querySelector('.video-stage video').paused]), ['item', false]);
   await page.run(() => { document.querySelector('.detail-col').scrollTop = 0; });
   await page.until(isAt, 'item');
   for (const key of ['1', '4', ',']) {
@@ -300,7 +305,7 @@ test('the page knows the modules that were chosen on the server', async (t) => {
   await store.syncServer();
   assert.equal(store.getState().chosen.modules.find(({ id }) => id === 'youtube').ownTab, true);
   // The web shell always keeps video in Feed, even with a saved desktop tab preference.
-  assert.deepEqual(store.getState().places.map(({ id }) => id), ['brief', 'feed', 'mail', 'calendar']);
+  assert.deepEqual(store.getState().places.map(({ id }) => id), ['brief', 'feed', 'mail', 'calendar', 'saved']);
   assert.ok(store.getState().places.find(({ id }) => id === 'feed').sections.includes('video'));
 });
 
@@ -325,7 +330,7 @@ const shotsDir = process.env.VIDEO_SHOTS;
 test('the page only embeds YouTube after Play, and the same frame follows the reader to Glance and back', inBrowser, async (t) => {
   const { server, fetched } = await openChannel(t);
   const { headers } = await fetch(new URL('/', server.url));
-  assert.match(headers.get('content-security-policy'), /; frame-src https:;/);
+  assert.match(headers.get('content-security-policy'), /; frame-src https: http:\/\/localhost:\d+;/);
   const browser = await openBrowser({ flags: noNetwork });
   t.after(() => browser.close());
   const page = await browser.page('about:blank');
@@ -342,7 +347,7 @@ test('the page only embeds YouTube after Play, and the same frame follows the re
   await clickMediaTarget(page, '.video-start');
   await page.until(videoHasState, 1);
   await page.until(isAt, 'item');
-  assert.match(requests[0], /^https:\/\/www\.youtube-nocookie\.com\/embed\/a1B2-c3_D4e\?/);
+  assert.match(requests[0], /^http:\/\/localhost:\d+\/youtube-frame\/a1B2-c3_D4e\?/);
   assert.deepEqual([...new Set(fetched)], [CHANNEL]);
   await page.run(() => { window.originalFrame = document.querySelector('.video-stage iframe'); });
   if (shotsDir) await page.picture(path.join(shotsDir, 'video-desktop-reader.png'));
@@ -371,12 +376,8 @@ test('the page only embeds YouTube after Play, and the same frame follows the re
     reader.querySelector('.detail-body').style.minHeight = '1200px';
     reader.scrollTop = 650;
   });
-  await page.until(isAt, 'small');
-  await page.until(() => {
-    const slot = document.querySelector('.now-strip .video-small')?.getBoundingClientRect();
-    const frame = window.originalFrame.getBoundingClientRect();
-    return slot && slot.left === frame.left && slot.top === frame.top && slot.height >= 200;
-  });
+  await page.until(() => /inset/.test(window.originalFrame.closest('.video-stage').style.clipPath));
+  assert.equal(await page.run(isAt, 'item'), true);
   assert.equal(requests.length, 1);
 });
 
@@ -526,8 +527,14 @@ test('YouTube owner restrictions show an explicit way to open the original', inB
   await page.goTo(server.url);
   await openFeedMediaItem(page);
   await clickMediaTarget(page, '.video-start');
-  await page.until(() => document.querySelector('.detail-col .video-status')?.textContent.includes('owner doesn’t allow'));
-  assert.equal(await page.run(() => document.querySelector('.detail-col .video-status a').textContent.trim()), 'Open on YouTube');
+  await page.until(() => document.querySelector('.detail-col .video-status')?.textContent.includes('only plays on YouTube'));
+  assert.equal(await page.run(() => document.querySelector('.detail-col .video-status button').textContent.trim()), 'Play in a window');
+  await page.run(() => { window.open = (...args) => { window.opened = args; }; });
+  await clickMediaTarget(page, '.detail-col .video-status button');
+  const [address, target, features] = await page.run(() => window.opened);
+  assert.deepEqual([address, target], ['https://www.youtube.com/watch?v=a1B2-c3_D4e', '_blank']);
+  // Never wider than the screen, which is small for a page without a window of its own.
+  assert.match(features, /^popup,noopener,noreferrer,resizable=yes,width=\d{3},height=\d{3}$/);
   assert.equal(await page.run(() => document.querySelector('.video-stage iframe') === null), true);
 });
 
@@ -558,7 +565,8 @@ test('the YouTube embed starts at the saved position and applies a seek made whi
   t.after(() => browser.close());
   const page = await browser.page(server.url);
   const { start, time, seeks } = await page.run(async () => {
-    const { YouTubeMedia, YOUTUBE_ORIGIN } = await import('/src/player/youtube.js');
+    const { YouTubeMedia } = await import('/src/player/youtube.js');
+    const frameOrigin = `http://localhost:${location.port}`;
     let start;
     const commands = [];
     // Keep the iframe detached. Its messages come from a synthetic window.
@@ -568,7 +576,7 @@ test('the YouTube embed starts at the saved position and applies a seek made whi
     } });
     const post = window.postMessage;
     window.postMessage = (message, origin) => {
-      if (origin === YOUTUBE_ORIGIN) commands.push(JSON.parse(message));
+      if (origin === frameOrigin) commands.push(JSON.parse(message));
     };
     try {
       media.src = 'a1B2-c3_D4e';
@@ -576,7 +584,7 @@ test('the YouTube embed starts at the saved position and applies a seek made whi
       await media.play();
       media.currentTime = 25;
       dispatchEvent(new MessageEvent('message', {
-        origin: YOUTUBE_ORIGIN, source: window,
+        origin: frameOrigin, source: window,
         data: JSON.stringify({ info: { playerState: 1, currentTime: 40, duration: 120 } }),
       }));
       return { start, time: media.currentTime, seeks: commands.filter((command) => command.func === 'seekTo').map((command) => command.args) };
@@ -594,4 +602,47 @@ test('BBC Media Selector podcast enclosures request a secure redirect chain', ()
   const from = (host) => playableOf({ kind: 'podcast', media: { url: `https://${host}${path}` } }, device)?.src;
   assert.equal(from('open.live.bbc.co.uk'), `https://open.live.bbc.co.uk${path.replace('/proto/http/', '/proto/https/')}`);
   assert.equal(from('mirror.example.org'), `https://mirror.example.org${path}`);
+});
+
+test('at 127.0.0.1 the player stands in a frame of this server under localhost, which holds nothing but YouTube', async (t) => {
+  const embed = youtubeEmbedUrl('a1B2-c3_D4e', { origin: 'http://127.0.0.1:4100' });
+  assert.equal(playerFrameUrl(embed, { protocol: 'http:', hostname: '127.0.0.1', port: '4100' }).href,
+    `http://localhost:4100/youtube-frame/a1B2-c3_D4e${embed.search}`);
+  assert.equal(playerFrameUrl(embed, { protocol: 'https:', hostname: 'reader.example', port: '' }), embed);
+
+  const { server } = await openChannel(t);
+  const { port } = new URL(server.url);
+  const get = (path) => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path, headers: { host: `localhost:${port}` } }, (res) => {
+    let body = '';
+    res.on('data', (chunk) => { body += chunk; });
+    res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+  }).on('error', reject));
+  const frame = await get('/youtube-frame/a1B2-c3_D4e?enablejsapi=1');
+  assert.equal(frame.status, 200);
+  assert.match(frame.headers['content-security-policy'], new RegExp(`^default-src 'none'; script-src 'sha256-[^']+'; frame-src https://www\\.youtube-nocookie\\.com; .*frame-ancestors http://127\\.0\\.0\\.1:${port}$`));
+  assert.equal(frame.headers['set-cookie'], undefined);
+  assert.equal((await get('/youtube-frame/short')).status, 307);
+  assert.equal((await get('/')).status, 307);
+});
+
+test('“Play in a window” opens youtube.com where the person got to, and is the way to play when they choose it', async (t) => {
+  const opened = await openChannel(t);
+  const { store } = await openClient(opened);
+  const id = store.getState().items[0].id;
+  const opens = [];
+  const before = globalThis.open;
+  globalThis.open = (...args) => { opens.push(args); };
+  t.after(() => { globalThis.open = before; });
+  assert.equal(store.getState().podcast.youtubeInWindow, false);
+  assert.match(renderVideo(store.getState(), store.getState().items[0]), /data-action="pod-window"[^>]*>.*?Play in a window/s);
+  store.playInWindow(id);
+  assert.equal(opens[0][0], 'https://www.youtube.com/watch?v=a1B2-c3_D4e');
+  assert.equal(opens[0][2], 'popup,noopener,noreferrer,resizable=yes,width=960,height=600');
+  store.setYouTubeInWindow(true);
+  store.togglePodcastPlay(id);
+  assert.equal(opens.length, 2);
+  assert.equal(store.getState().podcast.playingId, null);
+  store.togglePodcastPlay(id, { isAuto: true });
+  assert.equal(opens.length, 2);
+  assert.equal(windowAddress('a1B2-c3_D4e', { positionSec: 43, durationSec: 300 }), 'https://www.youtube.com/watch?v=a1B2-c3_D4e&t=43s');
 });

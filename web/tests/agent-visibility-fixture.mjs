@@ -17,6 +17,8 @@ export const SECRET = 'quillwort';
 export const FAVOURITE = 'Estuary Letters';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** “Delivery tomorrow” counts from the day the mail was sent, so these are sent today, also just after midnight. */
+const sentToday = (hours) => ({ publishedAt: Math.max(new Date().setHours(0, 0, 0, 0) + (24 - hours) * 1000, Date.now() - hours * HOUR) });
 const CALENDAR = { id: 'c'.repeat(12), type: 'calendar', label: 'Family calendar' };
 const FEEDS = [
   { url: 'https://quay.example/feed', title: 'Quay Courier' },
@@ -99,8 +101,8 @@ export async function openProfile(t, { dataDir, more = [] } = {}) {
   const homeMail = [
     letter(1, 'Ines Marlow', 'Boat house key', 'Can you bring the boat house key on Saturday morning? I need an answer by Friday.', 1),
     letter(2, 'Paul Reed', 'Rota for January', 'Please send me your free days for the January rota by Monday.', 3),
-    letter(3, 'Home Goods', 'Order HG-20417 has shipped', 'Your parcel is on its way with DPD. Tracking number 15501234567890. Order HG-20417. Estimated delivery tomorrow.', 5),
-    letter(4, 'Corner Bookshop', 'Order CB-48213 dispatched', 'Royal Mail has your parcel. Your order CB-48213 has shipped. Tracking number AB123456789GB. Estimated delivery tomorrow.', 6),
+    letter(3, 'Home Goods', 'Order HG-20417 has shipped', 'Your parcel is on its way with DPD. Tracking number 15501234567890. Order HG-20417. Estimated delivery tomorrow.', 5, sentToday(5)),
+    letter(4, 'Corner Bookshop', 'Order CB-48213 dispatched', 'Royal Mail has your parcel. Your order CB-48213 has shipped. Tracking number AB123456789GB. Estimated delivery tomorrow.', 6, sentToday(6)),
     ...[5, 6, 7, 8, 9, 10].map((n) => letter(n, `Reader ${n}`, `Reading group, evening ${n}`, `Notes of evening ${n}.`, n * 5)),
     letter(11, `Dr ${SECRET}`, `Results ${SECRET}`, `All about ${SECRET}. Your parcel is on its way with DPD. Tracking number 15509999999999. Order ${SECRET}-1 has shipped.`, 2),
     letter(12, 'Ada Lind', 'Your sign-in code', 'Your verification code is 482913. It works for ten minutes.', 1),

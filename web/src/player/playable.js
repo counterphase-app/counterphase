@@ -16,7 +16,7 @@ function mediaUrl(address) {
 }
 
 // BBC Media Selector offers an entirely HTTPS redirect chain when the enclosure asks for it.
-function podcastSource(address) {
+export function podcastSource(address) {
   const url = mediaUrl(address);
   if (!url) return null;
   if (url.hostname === 'open.live.bbc.co.uk' && !url.port

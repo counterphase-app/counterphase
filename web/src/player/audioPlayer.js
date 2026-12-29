@@ -9,8 +9,11 @@ import { speedOf } from './state.js';
  * audio element, a video element, or something that behaves like one.
  */
 const SAVE_EVERY_MS = 15_000;
+const RESOLVED_TTL_MS = 10 * 60 * 1000;
+const MAX_RESOLVED_CACHE = 20;
 const PROBLEM = 'This episode could not be played. The publisher may have moved it. Try again later or open the episode page.';
 export const INSECURE_AUDIO_PROBLEM = "This episode's audio is not served securely, so Counterphase did not load it.";
+export const PRESS_PLAY_AGAIN = 'Press play again to start this episode.';
 const LOST = 'The connection to this episode was lost. Press play to go on from here.';
 /** A publisher closes a connection that was quiet for long, and its address can be good for an hour only. Then the episode is asked for again. */
 const AGAIN_MS = [300, 2000, 6000];
@@ -39,11 +42,11 @@ function isInsecureRemoteAudio(src) {
  *   store: ReturnType<import('../state/store.js').createStore>,
  *   savePosition: (id: string, positionSec: number, details?: { watched?: boolean, linkedVideo?: any }) => void,
  *   onProgress?: (id: string, positionSec: number, details?: { durationSec?: number, rate?: number, seeked?: boolean, ended?: boolean, endPositionSec?: number }) => void,
- *   audio?: HTMLAudioElement, mediaFor?: (playable: { by: string }) => any, mediaSession?: MediaSession, policyTarget?: EventTarget, now?: () => number, againMs?: number[],
+ *   audio?: HTMLAudioElement, mediaFor?: (playable: { by: string }) => any, mediaSession?: MediaSession, policyTarget?: EventTarget, resolveAudio?: (id: string) => Promise<{ url?: string | null, insecure?: boolean } | null>, now?: () => number, againMs?: number[],
  * }} options
  */
 export function createAudioPlayer({
-  store, savePosition, onProgress = () => {}, others = null, audio = new Audio(), mediaFor = () => null, mediaSession = globalThis.navigator?.mediaSession, policyTarget = globalThis.document, now = Date.now, againMs = AGAIN_MS,
+  store, savePosition, onProgress = () => {}, others = null, audio = new Audio(), mediaFor = () => null, mediaSession = globalThis.navigator?.mediaSession, policyTarget = globalThis.document, resolveAudio = null, now = Date.now, againMs = AGAIN_MS,
 }) {
   let loadedId = null;
   let loadedLink = null;
@@ -59,6 +62,13 @@ export function createAudioPlayer({
   let retryPausedVideo = false;
   let insecureBlockedId = null;
   let lastAudioAttempt = null;
+  let resolving = false;
+  let resolvedThisAttempt = false;
+  let usingResolved = false;
+  let hasPlayed = false;
+  let lastPlayErrorName = null;
+  /** @type {Map<string, { url: string, at: number }>} */
+  const resolvedUrls = new Map();
   /** The attempt that waits to hear how far another tab came. */
   let catching = 0;
 
@@ -66,6 +76,22 @@ export function createAudioPlayer({
   const heard = new Set();
 
   audio.preload = 'none';
+
+  function cachedResolvedUrl(id) {
+    const entry = resolvedUrls.get(id);
+    if (!entry) return null;
+    if (now() - entry.at > RESOLVED_TTL_MS) {
+      resolvedUrls.delete(id);
+      return null;
+    }
+    return entry.url;
+  }
+
+  function rememberResolvedUrl(id, url) {
+    resolvedUrls.delete(id);
+    if (resolvedUrls.size >= MAX_RESOLVED_CACHE) resolvedUrls.delete(resolvedUrls.keys().next().value);
+    resolvedUrls.set(id, { url, at: now() });
+  }
 
   const position = () => (media.ended ? 0 : media.currentTime || 0);
   function saveAt(seconds, extra = {}) {
@@ -92,6 +118,11 @@ export function createAudioPlayer({
     loadedLink = null;
     retryPausedVideo = false;
     insecureBlockedId = null;
+    resolving = false;
+    resolvedThisAttempt = false;
+    usingResolved = false;
+    hasPlayed = false;
+    lastPlayErrorName = null;
     playAttempt += 1;
     if (!media.paused) media.pause();
     if (globalThis.document?.pictureInPictureElement === media) void document.exitPictureInPicture().catch(() => {});
@@ -100,7 +131,16 @@ export function createAudioPlayer({
     media.load();
   }
 
-  function load(item, playable, { resuming = false } = {}) {
+  function applyAudioSettings(item, { resuming = false } = {}) {
+    const speed = speedOf(store.getState(), item);
+    media.defaultPlaybackRate = speed;
+    media.playbackRate = speed;
+    const atEnd = item.durationSec && item.positionSec >= item.durationSec;
+    const start = atEnd && !resuming ? 0 : item.positionSec || 0;
+    media.currentTime = start;
+  }
+
+  function load(item, playable, { resuming = false, skipResolve = false } = {}) {
     if (loadedId && !resuming) save();
     unload();
     media = mediaFor(playable) || audio;
@@ -109,16 +149,22 @@ export function createAudioPlayer({
     loadedLink = store.getState().podcast.linkedVideo?.id === item.id ? item : null;
     watched = Boolean(item.watched);
     savedAt = now();
-    media.src = playable.src;
-    const speed = speedOf(store.getState(), item);
-    media.defaultPlaybackRate = speed;
-    media.playbackRate = speed;
-    const atEnd = item.durationSec && item.positionSec >= item.durationSec;
-    const start = atEnd && !resuming ? 0 : item.positionSec || 0;
-    media.currentTime = start;
+    resolvedThisAttempt = skipResolve;
+    const cached = media === audio ? cachedResolvedUrl(item.id) : null;
+    usingResolved = Boolean(cached && cached !== playable.src);
+    media.src = cached || playable.src;
+    applyAudioSettings(item, { resuming });
     if (mediaSession && globalThis.MediaMetadata) {
       mediaSession.metadata = new MediaMetadata({ title: item.title, artist: item.sourceLabel });
     }
+  }
+
+  /** Replace audio.src in place without unloading so browsers keep element playback activation. */
+  function switchAudioSrc(item, src, { resuming = false } = {}) {
+    usingResolved = true;
+    savedAt = now();
+    media.src = src;
+    applyAudioSettings(item, { resuming });
   }
 
   function moveTo(id, positionSec) {
@@ -150,6 +196,7 @@ export function createAudioPlayer({
 
   function sound(id) {
     const attempt = ++playAttempt;
+    lastPlayErrorName = null;
     attemptStart = previousPosition = media.currentTime;
     if (media === audio) lastAudioAttempt = { id, at: now() };
     if (media === audio && isInsecureRemoteAudio(audio.src)) {
@@ -161,14 +208,32 @@ export function createAudioPlayer({
     media.play().catch((err) => {
       // Pausing or choosing another episode while loading is not a problem.
       if (err?.name === 'AbortError' || attempt !== playAttempt || id !== loadedId || store.getState().podcast.playingId !== id) return;
+      lastPlayErrorName = err?.name || null;
       lost();
     });
+  }
+
+  function retryOrFail(id, resuming) {
+    const retryLimit = resuming ? againMs.length : Math.min(1, againMs.length);
+    if (tries >= retryLimit) return fail(resuming ? LOST : PROBLEM);
+    const skipResolve = resolvedThisAttempt;
+    waiting = setTimeout(() => {
+      waiting = null;
+      const state = store.getState();
+      const now_ = playerItem(state, id);
+      const playable = playableOf(now_, state);
+      if (loadedId !== id || state.podcast.playingId !== id || !playable?.src) return;
+      load(now_, playable, { resuming: true, skipResolve });
+      play(id);
+    }, againMs[tries]);
+    tries += 1;
+    store.reportPodcast(id, { loading: true });
   }
 
   /** Retry a failed media request from the enclosure, which may issue a fresh redirect. */
   function lost() {
     // The element and its promise both tell of the same thing.
-    if (waiting) return;
+    if (waiting || resolving) return;
     const id = loadedId;
     const item = playerItem(store.getState(), id);
     if (media === audio && insecureBlockedId === id) return fail(INSECURE_AUDIO_PROBLEM);
@@ -181,24 +246,54 @@ export function createAudioPlayer({
       return fail(videoProblem(media));
     }
     if (store.getState().podcast.playingId !== id) return fail();
+    if (usingResolved && lastPlayErrorName === 'NotAllowedError' && !media.error) {
+      return fail(PRESS_PLAY_AGAIN);
+    }
     const resuming = item?.positionSec > 0;
     const code = media.error?.code;
-    // A failed media request at startup can surface as NETWORK or SRC_NOT_SUPPORTED.
-    if (!resuming && code !== 2 && code !== 4) return fail();
+    // A failed media request at startup can surface as NETWORK or SRC_NOT_SUPPORTED (or NotSupportedError before media.error is populated).
+    const canRetryStartup = code === 2 || code === 4;
+    const canResolveStartup = canRetryStartup || (code === undefined && lastPlayErrorName === 'NotSupportedError');
+    if (!resuming && !canRetryStartup && !(resolveAudio && canResolveStartup)) return fail();
     if (resuming) interruptedId = id;
-    const retryLimit = resuming ? againMs.length : Math.min(1, againMs.length);
-    if (tries >= retryLimit) return fail(resuming ? LOST : PROBLEM);
-    waiting = setTimeout(() => {
-      waiting = null;
-      const state = store.getState();
-      const now_ = state.items.find((one) => one.id === id);
-      const playable = playableOf(now_, state);
-      if (loadedId !== id || state.podcast.playingId !== id || !playable?.src) return;
-      load(now_, playable, { resuming: true });
-      play(id);
-    }, againMs[tries]);
-    tries += 1;
-    store.reportPodcast(id, { loading: true });
+    if (usingResolved) resolvedUrls.delete(id);
+    // When direct browser playback fails (e.g. a tracker redirector is blocked), ask the server for the final HTTPS audio URL.
+    if (resolveAudio && !resolvedThisAttempt && (!hasPlayed || usingResolved)) {
+      resolvedThisAttempt = true;
+      resolving = true;
+      const attempt = ++playAttempt;
+      const failedSrc = audio.src;
+      store.reportPodcast(id, { loading: true });
+      Promise.resolve(resolveAudio(id)).then((answer) => {
+        if (attempt !== playAttempt) return;
+        resolving = false;
+        const state = store.getState();
+        const current = playerItem(state, id);
+        if (loadedId !== id || state.podcast.playingId !== id || !current) return;
+        if (answer?.insecure) {
+          insecureBlockedId = id;
+          return fail(INSECURE_AUDIO_PROBLEM);
+        }
+        const nextUrl = typeof answer?.url === 'string' && /^https:\/\//i.test(answer.url) ? answer.url : null;
+        if (nextUrl && nextUrl !== failedSrc) {
+          rememberResolvedUrl(id, nextUrl);
+          switchAudioSrc(current, nextUrl, { resuming });
+          sound(id);
+          return;
+        }
+        if (!resuming && !canRetryStartup) return fail();
+        retryOrFail(id, resuming);
+      }, () => {
+        if (attempt !== playAttempt) return;
+        resolving = false;
+        if (loadedId !== id || store.getState().podcast.playingId !== id) return;
+        if (!resuming && !canRetryStartup) return fail();
+        retryOrFail(id, resuming);
+      });
+      return;
+    }
+    if (!resuming && !canRetryStartup) return fail();
+    retryOrFail(id, resuming);
   }
 
   function fail(words = PROBLEM) {
@@ -217,9 +312,12 @@ export function createAudioPlayer({
 
   function follow(state) {
     const { playingId, currentId } = state.podcast;
-    if (waiting && playingId !== loadedId) {
-      clearTimeout(waiting);
-      waiting = null;
+    if ((waiting || resolving) && playingId !== loadedId) {
+      if (waiting) {
+        clearTimeout(waiting);
+        waiting = null;
+      }
+      resolving = false;
       unload();
     }
     const speed = speedOf(state, playerItem(state, loadedId));
@@ -248,7 +346,7 @@ export function createAudioPlayer({
       tries = 0;
       load(item, playable, { resuming: interruptedId === playingId || (retryPausedVideo && loadedId === playingId) });
       play(playingId);
-    } else if (playingId && !waiting && !(catching && catching === playAttempt) && (media.paused || media.ended) && !state.podcast.loading) {
+    } else if (playingId && !waiting && !resolving && !(catching && catching === playAttempt) && (media.paused || media.ended) && !state.podcast.loading) {
       play(playingId);
     } else if (loadedId && currentId !== loadedId) {
       save();
@@ -279,6 +377,7 @@ export function createAudioPlayer({
       if (!media.paused && media.currentTime > attemptStart) {
         tries = 0;
         interruptedId = null;
+        resolvedThisAttempt = false;
       }
       if (!media.paused && now() - savedAt >= SAVE_EVERY_MS) save();
     });
@@ -298,20 +397,21 @@ export function createAudioPlayer({
       if (loadedId && store.getState().podcast.playingId === loadedId) store.reportPodcast(loadedId, { loading: true });
     });
     on('playing', () => {
-      if (!loadedId || waiting || media.paused) return;
+      if (!loadedId || waiting || resolving || media.paused) return;
+      hasPlayed = true;
       // Started with the buttons of the video itself.
       if (store.getState().podcast.playingId !== loadedId && !media.paused) store.togglePodcastPlay(loadedId);
       store.reportPodcast(loadedId, { loading: false, problem: null });
     });
     // Also when headphones are unplugged or the keyboard's media key is used.
     on('pause', () => {
-      if (!loadedId || waiting || !media.paused || media.ended) return;
+      if (!loadedId || waiting || resolving || !media.paused || media.ended) return;
       if (media.error && store.getState().podcast.playingId === loadedId) return lost();
       save();
       store.reportPodcast(loadedId, { stopped: true, loading: false, positionSec: media.readyState >= 1 ? position() : undefined });
     });
     on('ended', () => {
-      if (!loadedId || waiting) return;
+      if (!loadedId || waiting || resolving) return;
       const id = loadedId;
       interruptedId = null;
       const endPositionSec = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : media.currentTime || 0;
@@ -339,6 +439,7 @@ export function createAudioPlayer({
         clearTimeout(waiting);
         waiting = null;
       }
+      resolving = false;
       fail(INSECURE_AUDIO_PROBLEM);
       return;
     }
@@ -369,7 +470,7 @@ export function createAudioPlayer({
   return {
     /** Before the page goes away, and before another tab takes over. */
     saveNow() {
-      if (!waiting && !media.paused) save();
+      if (!waiting && !resolving && !media.paused) save();
     },
     positionOf: (id) => (id === loadedId && media.readyState >= 1 ? position() : undefined),
     moveTo,

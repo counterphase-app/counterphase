@@ -633,6 +633,7 @@ function bindPlayer(root, store, adapter, visits) {
     store,
     others,
     mediaFor: stage.mediaFor,
+    resolveAudio: (id) => adapter.callFeature(`/api/sources/audio-url?id=${encodeURIComponent(id)}`),
     // A missed save only costs a few seconds of position.
     savePosition(id, positionSec, { watched, finished, durationSec, linkedVideo } = {}) {
       if (linkedVideo) return store.rememberLinkedVideo(linkedVideo, positionSec, watched);

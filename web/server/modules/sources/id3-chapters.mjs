@@ -1,3 +1,6 @@
+import { podcastSource } from '../../../src/player/playable.js';
+import { MAX_OPENED_REDIRECTS } from '../../safe-fetch.mjs';
+
 /** ID3v2.3 and v2.4 chapter titles from the leading tag of an MP3. */
 const HEADER_BYTES = 10;
 const MAX_TAG_BYTES = 2 * 1024 * 1024;
@@ -93,7 +96,8 @@ export function parseId3Chapters(bytes) {
 
 /** Read the tag length first so a file without a tag costs at most ten bytes. */
 export async function readId3Chapters(url, fetchFn) {
-  const prefix = (prefixBytes) => fetchFn(url, { prefixBytes, maxBytes: prefixBytes, timeoutMs: 8000 });
+  const target = podcastSource(url) || url;
+  const prefix = (prefixBytes) => fetchFn(target, { prefixBytes, maxBytes: prefixBytes, timeoutMs: 8000, maxRedirects: MAX_OPENED_REDIRECTS });
   const first = await prefix(HEADER_BYTES);
   const length = first.status === 206 && first.body.length === HEADER_BYTES ? tagLength(first.body) : 0;
   if (!length) return [];

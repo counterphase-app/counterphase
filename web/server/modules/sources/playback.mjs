@@ -1,8 +1,10 @@
+import { podcastSource } from '../../../src/player/playable.js';
 import { isVideoItem } from '../../../src/shared/itemType.js';
 /** Podcast chapters, and the place where the person stopped listening or watching. */
 import { CounterphaseError } from '../../errors.mjs';
 import { EVENTS } from '../../contract.mjs';
 import { parseChaptersJson } from '../../feed-parser.mjs';
+import { MAX_OPENED_REDIRECTS } from '../../safe-fetch.mjs';
 import { mayHaveId3Chapters } from '../../../src/player/chapter-media.js';
 import { readId3Chapters } from './id3-chapters.mjs';
 
@@ -10,6 +12,16 @@ const MAX_POSITIONS = 500;
 const MAX_CACHED_CHAPTERS = 100;
 const WITH_POSITION = ['podcast', 'video'];
 const MAX_POSITION_SEC = 48 * 3600;
+const NON_AUDIO_CONTENT_TYPE = /^(?:text\/|application\/(?:json|xml|xhtml\+xml))/i;
+
+function safeResolvedHttps(address) {
+  try {
+    const parsed = new URL(address);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * @param {import('../../contract.mjs').ModuleContext} ctx
@@ -18,6 +30,8 @@ const MAX_POSITION_SEC = 48 * 3600;
 export function createPlayback(ctx, settings) {
   /** @type {Map<string, Promise<{ startSec: number, title: string }[]>>} */
   const cache = new Map();
+  /** @type {Map<string, Promise<{ url: string | null, insecure?: boolean }>>} */
+  const resolvingAudio = new Map();
 
   const keepOnly = (record, ids) => Object.fromEntries(Object.entries(record || {}).filter(([id]) => ids.includes(id)));
   ctx.store.events.on(EVENTS.historyCleared, ({ ids }) => void settings.update((value) => {
@@ -71,6 +85,44 @@ export function createPlayback(ctx, settings) {
         return cached(`id3:${media.url}`, () => readId3Chapters(media.url, ctx.fetchFn));
       }
       return [];
+    },
+
+    /**
+     * Follow a podcast enclosure's HTTPS redirect chain on the server (e.g. when a browser content blocker blocks an
+     * intermediate tracking host like podtrac or mgln.ai). Never weakens HTTPS-only or downloads the audio body.
+     */
+    async resolveAudio(id, door) {
+      const { media } = playable(id, door, ['podcast']);
+      const startUrl = podcastSource(media?.url);
+      if (!startUrl) return { url: null };
+      if (!startUrl.startsWith('https://')) return { url: null, insecure: true };
+      const existing = resolvingAudio.get(startUrl);
+      if (existing) return existing;
+      const run = (async () => {
+        try {
+          const answer = await ctx.fetchFn(startUrl, {
+            prefixBytes: 1,
+            maxBytes: 1,
+            timeoutMs: 8000,
+            maxRedirects: MAX_OPENED_REDIRECTS,
+            httpsOnly: true,
+          });
+          if (answer.status !== 200 && answer.status !== 206) return { url: null };
+          const contentType = String(answer.headers?.['content-type'] || '').trim();
+          if (contentType && NON_AUDIO_CONTENT_TYPE.test(contentType)) return { url: null };
+          const resolved = safeResolvedHttps(answer.url || startUrl);
+          return { url: resolved };
+        } catch (err) {
+          if (err instanceof CounterphaseError && err.code === 'invalid_url') {
+            return { url: null, insecure: true };
+          }
+          return { url: null };
+        } finally {
+          if (resolvingAudio.get(startUrl) === run) resolvingAudio.delete(startUrl);
+        }
+      })();
+      resolvingAudio.set(startUrl, run);
+      return run;
     },
 
     async savePosition({ id, positionSec, watched, finished, durationSec }, door, by = 'person') {

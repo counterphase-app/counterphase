@@ -95,6 +95,7 @@ export const KNOWN_ROUTES = {
   'POST /api/sources/captions': { door: 'person', requests: each((id) => ({ id })) },
   'POST /api/sources/transcript': { door: 'person', requests: each((id) => ({ id, revision: 'a'.repeat(64), consent: 'publisher-transcript' })) },
   'GET /api/sources/chapters': { door: 'caller', requests: each((id) => ({ id })) },
+  'GET /api/sources/audio-url': { door: 'person', requests: each((id) => ({ id })) },
   'POST /api/sources/position': { door: 'caller', requests: each((id) => ({ id, position: 5, duration: 60 })) },
   'POST /api/sources/history': { door: 'person', requests: each((id) => ({ id, action: 'mark-played' })) },
 

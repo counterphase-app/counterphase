@@ -195,6 +195,7 @@ export default {
         get('chapters', async ({ query, door, by }) => ({
           chapters: await playback.chapters(query.get('id'), door, { embedded: by === 'person' && query.get('embedded') === '1' }),
         })),
+        get('audio-url', async ({ query, door }) => playback.resolveAudio(query.get('id'), door), 'person'),
         post('prepare-transcripts', async ({ body: { id, on }, door }) => {
           if (typeof id !== 'string' || typeof on !== 'boolean') {
             throw new CounterphaseError('Choose a podcast and whether to prepare transcripts.', 'invalid_request');

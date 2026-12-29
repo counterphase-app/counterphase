@@ -11,7 +11,7 @@ export const REPO_ROOT = path.resolve(WEB_ROOT, '..');
 
 export const IN_REPO_CHECKOUT =
   existsSync(path.join(REPO_ROOT, '.agents', 'plugins', 'marketplace.json')) ||
-  existsSync(path.join(REPO_ROOT, 'Packages', 'ToplineKit', 'Package.swift'));
+  existsSync(path.join(REPO_ROOT, 'legacy', 'mac-app', 'Packages', 'ToplineKit', 'Package.swift'));
 
 export const REPO_ONLY_SKIP = IN_REPO_CHECKOUT
   ? false

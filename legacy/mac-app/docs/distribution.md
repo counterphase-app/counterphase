@@ -2,7 +2,7 @@
 
 Counterphase is distributed by **direct download, not the Mac App Store, plus Homebrew**, from its own website, [counterphase.app](https://counterphase.app).
 
-- Download: [counterphase.app/download](https://counterphase.app/download) (a signed, notarised `.dmg`).
+- Download: [counterphase.app/legacy-mac](https://counterphase.app/legacy-mac) (a signed, notarised `.dmg`).
 - Homebrew: `brew tap counterphase-app/tap && brew install --cask counterphase` ([counterphase-app/homebrew-tap](https://github.com/counterphase-app/homebrew-tap)).
 - Updates: Sparkle, once a day, from the website's appcast.
 

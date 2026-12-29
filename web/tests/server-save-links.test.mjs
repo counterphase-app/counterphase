@@ -394,7 +394,7 @@ test('MCP tool definitions, instructions and SKILL.md require explicit user inte
   assert.match(INSTRUCTIONS, /Never save links or mark them consumed on your own initiative/);
 
   for (const rel of [
-    '../../skills/counterphase/SKILL.md',
+    '../../legacy/mac-app/skills/counterphase/SKILL.md',
     '../skills/counterphase-web/SKILL.md',
     '../../packaging/plugin/skills/counterphase/SKILL.md',
   ]) {

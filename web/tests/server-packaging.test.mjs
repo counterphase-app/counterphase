@@ -16,7 +16,7 @@ import { createService, launchdPlist, systemdUnit } from '../server/commands/ser
 import { REPO_ONLY_SKIP, REPO_ROOT } from './repo-checkout.mjs';
 
 const PACKAGING = path.join(REPO_ROOT, 'packaging');
-const INSTALLER = path.join(PACKAGING, 'plugin', 'installer.mjs');
+let unconfiguredPlugin;
 const skip = REPO_ONLY_SKIP || (process.platform === 'win32' ? 'macOS and Linux only' : false);
 const options = { skip };
 const HOST_PLATFORM = `${process.platform}-${process.arch}`;
@@ -37,6 +37,11 @@ const load = (...parts) => import(pathToFileURL(path.join(PACKAGING, ...parts)).
 before(async () => {
   if (skip) return;
   temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'cp-packaging-')));
+  // Exercise the missing-address path without contacting the public release channel.
+  unconfiguredPlugin = path.join(temp, 'unconfigured');
+  await fs.cp(path.join(PACKAGING, 'plugin'), unconfiguredPlugin, { recursive: true });
+  const config = path.join(unconfiguredPlugin, 'release.conf');
+  await fs.writeFile(config, (await fs.readFile(config, 'utf8')).replace(/^RELEASE_URL=.*$/m, 'RELEASE_URL='));
   lib = await load('plugin', 'lib', 'release.mjs');
   const { buildRelease } = await load('build-release.mjs');
   keys = crypto.generateKeyPairSync('ed25519');
@@ -76,7 +81,7 @@ after(async () => {
 });
 
 /** A home folder of its own for each test: nothing can reach the real user's files. */
-async function makeHome(t) {
+async function makeHome(t, plugin = path.join(PACKAGING, 'plugin')) {
   const home = await fs.mkdtemp(path.join(temp, 'home-'));
   const env = {
     PATH: '/usr/bin:/bin', HOME: home, TMPDIR: os.tmpdir(),
@@ -107,8 +112,8 @@ async function makeHome(t) {
   };
   return {
     env, root, launcher, data: env.COUNTERPHASE_DATA_DIR, source, serve,
-    plugin: (...args) => call('/bin/sh', [path.join(PACKAGING, 'plugin', 'skills', 'counterphase', 'counterphase.sh'), ...args]),
-    installer: (...args) => call(process.execPath, [INSTALLER, ...args]),
+    plugin: (...args) => call('/bin/sh', [path.join(plugin, 'skills', 'counterphase-setup', 'counterphase.sh'), ...args]),
+    installer: (...args) => call(process.execPath, [path.join(plugin, 'installer.mjs'), ...args]),
     command: (...args) => call(launcher, args),
     version: (name) => fs.readFile(path.join(root, name), 'utf8').then((text) => text.trim(), () => null),
   };
@@ -134,14 +139,15 @@ test('plugin: setup-plan selects the signed browser release without installing a
   assert.match(plan.text, /The download for this/);
   assert.deepEqual(plan, await home.plugin('plan', ...home.source));
   assert.equal(await exists(home.root), false);
-  const missing = await home.plugin('setup-plan');
+  const empty = await makeHome(t, unconfiguredPlugin);
+  const missing = await empty.plugin('setup-plan');
   assert.equal(missing.code, 1);
   assert.match(missing.text, /no official download address yet/);
-  assert.equal(await exists(home.root), false);
+  assert.equal(await exists(empty.root), false);
 });
 
 test('packaging: without an official address nothing is downloaded or installed', options, async (t) => {
-  const home = await makeHome(t);
+  const home = await makeHome(t, unconfiguredPlugin);
   for (const command of ['plan', 'install']) {
     const result = await home.installer(command, '--yes');
     assert.equal(result.code, 1);
@@ -162,11 +168,11 @@ test('packaging: install says what it does and waits for agreement', options, as
     const quiet = await home.installer(command, ...home.source);
     assert.equal(quiet.code, command === 'plan' ? 0 : 3);
     assert.ok(quiet.text.trimEnd().split('\n').length <= 4, `quiet ${command} stays concise: ${quiet.text}`);
-    if (command === 'plan') assert.match(quiet.text.replace(/\s+/g, ' ').trim(), /^Counterphase is not installed yet, and nothing was changed\. For the user: Counterphase is in early beta\. The download for this \w+ is [\w ]+\. This is a test release\.$/);
+    if (command === 'plan') assert.match(quiet.text.replace(/\s+/g, ' ').trim(), /^Counterphase is not installed yet, and nothing was changed\. For the user: Counterphase is in beta\. The download for this \w+ is [\w ]+\. This is a test release\.$/);
     const verbose = await home.installer(command, '--verbose', ...home.source);
     assert.equal(verbose.code, command === 'plan' ? 0 : 3);
     assert.match(verbose.text, /TEST RELEASE/);
-    if (command === 'plan') assert.match(verbose.text.split('Only for who asks')[0].replace(/\s+/g, ' ').trim(), /^Counterphase is not installed yet, and nothing was changed\. For the user: Counterphase is in early beta\. The download for this \w+ is [\w ]+\. This is a test release\.$/);
+    if (command === 'plan') assert.match(verbose.text.split('Only for who asks')[0].replace(/\s+/g, ' ').trim(), /^Counterphase is not installed yet, and nothing was changed\. For the user: Counterphase is in beta\. The download for this \w+ is [\w ]+\. This is a test release\.$/);
     assert.ok(verbose.text.includes(home.root));
     assert.equal(await exists(home.root), false);
   }
@@ -528,7 +534,15 @@ test('plugin: holds an installer and no server, and its manifests agree', option
   const json = async (folder) => JSON.parse(await fs.readFile(path.join(plugin, folder, 'plugin.json'), 'utf8'));
   const [claude, codex, agy] = await Promise.all(['.claude-plugin', '.codex-plugin', '.antigravity-plugin'].map(json));
   const version = (await fs.readFile(path.join(PACKAGING, 'VERSION'), 'utf8')).trim();
-  for (const manifest of [claude, codex, agy]) assert.deepEqual([manifest.name, manifest.version, manifest.description], ['counterphase', version, claude.description]);
+  const gemini = JSON.parse(await fs.readFile(path.join(plugin, 'gemini-extension.json'), 'utf8'));
+  const mcpConfig = JSON.parse(await fs.readFile(path.join(plugin, 'mcp_config.json'), 'utf8'));
+  assert.equal(codex.mcpServers, './mcp_config.json', 'Codex manifest registers native MCP via mcp_config.json');
+  assert.deepEqual(mcpConfig.mcpServers.counterphase, { command: 'sh', args: ['./counterphase.sh', 'mcp'], cwd: '.' });
+  assert.deepEqual(gemini.mcpServers.counterphase.args, ['${extensionPath}/counterphase.sh', 'mcp', '--agent', 'Gemini CLI']);
+  assert.equal(await exists(path.join(plugin, 'hooks')), false, 'packaged plugin ships without hooks for the beta');
+  for (const manifest of [claude, codex, agy, gemini]) assert.deepEqual([manifest.name, manifest.version, manifest.description], ['counterphase', version, claude.description]);
+  const kit = await fs.readFile(path.join(PACKAGING, 'build-kit.sh'), 'utf8');
+  assert.match(kit, /git archive HEAD:packaging plugin/);
   assert.equal((await lib.readReleaseConf()).MIN_VERSION, version, 'release.conf MIN_VERSION matches packaging/VERSION');
   const files = execFileSync('git', ['-C', plugin, 'ls-files'], { encoding: 'utf8' }).trim().split('\n');
   assert.deepEqual(files.filter((name) => name.endsWith('.mjs')).sort(), ['installer.mjs', 'lib/installation.mjs', 'lib/release.mjs']);
@@ -540,32 +554,36 @@ test('plugin: holds an installer and no server, and its manifests agree', option
   // Allow space for the native lifecycle script, no-Node release verification (sh + ps1) and documentation.
   assert.ok(total < 175_000, `The plugin is ${total} bytes`);
   const skill = await fs.readFile(path.join(plugin, 'skills', claude.name, 'SKILL.md'), 'utf8');
+  const setupSkill = await fs.readFile(path.join(plugin, 'skills', 'counterphase-setup', 'SKILL.md'), 'utf8');
   assert.match(skill, /^---\nname: counterphase\n/);
-  const browser = skill.split('## Set up the browser edition')[1].split('## Settings')[0];
-  assert.match(browser, /“Set up Counterphase” uses the browser by default/);
-  assert.match(browser, /counterphase\.sh open/);
+  assert.match(setupSkill, /^---\nname: counterphase-setup\n/);
+  assert.match(setupSkill, /“Set up Counterphase” uses the browser by default/);
+  assert.match(setupSkill, /counterphase\.sh setup-check/);
+  assert.match(setupSkill, /Never mention this skill, "the setup skill"/);
   assert.doesNotMatch(skill.split('## Existing native Mac installations')[0], /native-(install|open|status)/);
-  const [plan, after] = browser.split('Only after they agree, run');
-  assert.match(plan, /counterphase\.sh plan[^]*real size[^]*Not now[^]*Wait for explicit agreement/);
+  const [plan, after] = setupSkill.split('Wait for explicit agreement before running');
+  assert.match(plan, /counterphase\.sh setup-check[^]*real size[^]*Not now/);
   assert.doesNotMatch(plan, /install --yes|suggest <<|\b41 MB\b/);
   assert.match(after, /counterphase\.sh install --yes[^]*agent-setup discover[^]*Ask which categories[^]*agent-setup prepare <categories> --confirmed/);
-  assert.match(after, /--without-host-ai[^]*--allow-host-ai[^]*explicit agreement/);
-  assert.match(after, /browser to sign in[^]*agent-setup wait[^]*first_brief/);
-  assert.match(skill, /Never ask for, accept or repeat a password/);
+  assert.match(after, /--without-host-ai[^]*--allow-host-ai[^]*explicit yes/);
+  assert.match(after, /agent-setup wait[^]*first_brief/);
+  assert.match(setupSkill, /Never ask for, accept or repeat a password/);
   const readme = await fs.readFile(path.join(plugin, 'README.md'), 'utf8');
   const install = readme.slice(readme.indexOf('## Install'), readme.indexOf('## For developers'));
   for (const [, block] of install.matchAll(/```\n([^]*?)```/g)) assert.equal(block.trim().split('\n').length, 1, 'one command at a time');
   assert.doesNotMatch(readme, /reload-plugins/);
   assert.match((await fs.readFile(path.join(plugin, 'skills', claude.name, 'counterphase.sh'), 'utf8')), /\.\.\/\.\.\/counterphase\.sh" "\$@"/);
+  assert.match((await fs.readFile(path.join(plugin, 'skills', 'counterphase-setup', 'counterphase.sh'), 'utf8')), /\.\.\/\.\.\/counterphase\.sh" "\$@"/);
   // The test options are not for agents.
   assert.doesNotMatch(skill, /--test-/);
+  assert.doesNotMatch(setupSkill, /--test-/);
 });
 
-test('plugin: before it is installed, Claude Code shows one line once, and the model gets nothing', options, async (t) => {
+test('plugin: session-start helper shows one line once in Claude Code when called directly, and stays silent in Codex', options, async (t) => {
   const home = await makeHome(t);
-  const { hooks } = JSON.parse(await fs.readFile(path.join(PACKAGING, 'plugin', 'hooks', 'hooks.json'), 'utf8'));
+  const script = path.join(PACKAGING, 'plugin', 'counterphase.sh');
   const data = path.join(home.env.HOME, 'plugin data');
-  const start = (more = {}) => spawnSync('/bin/sh', ['-c', hooks.SessionStart[0].hooks[0].command], { env: { ...home.env, CLAUDE_PLUGIN_ROOT: path.join(PACKAGING, 'plugin'), CLAUDE_PLUGIN_DATA: data, ...more }, encoding: 'utf8', input: '{}' }).stdout;
+  const start = (more = {}) => spawnSync('/bin/sh', [script, 'session-start'], { env: { ...home.env, CLAUDE_PLUGIN_ROOT: path.join(PACKAGING, 'plugin'), CLAUDE_PLUGIN_DATA: data, ...more }, encoding: 'utf8', input: '{}' }).stdout;
   assert.equal(start({ CLAUDE_PLUGIN_DATA: '' }), '', 'without a place to remember it');
   assert.equal(start({ PLUGIN_ROOT: '/x' }), '', 'not in Codex');
   assert.deepEqual(JSON.parse(start()), { systemMessage: 'To get started, type: Set up Counterphase.' });
@@ -582,7 +600,7 @@ test('plugin: before it is installed, Claude Code shows one line once, and the m
 
 test('plugin: without Node the script refuses a wrong runtime and cleans up', options, async (t) => {
   const home = await makeHome(t);
-  const script = path.join(PACKAGING, 'plugin', 'counterphase.sh');
+  const script = path.join(unconfiguredPlugin, 'counterphase.sh');
   // A Linux computer may have Node in /usr/bin. These tools are all the script needs.
   const bin = path.join(home.env.HOME, 'bin');
   await fs.mkdir(bin);
@@ -613,7 +631,7 @@ test('plugin: without Node the script refuses a wrong runtime and cleans up', op
   assert.equal(answers[0].result.protocolVersion, '2025-06-18');
   assert.match(answers[0].result.instructions, /not installed yet/);
   assert.deepEqual([answers[1].result, Boolean(answers[2].error)], [{ tools: [] }, true]);
-  assert.equal((await run('status')).code, 3);
+  assert.deepEqual([(await run('status')).code, (await run('open')).code], [0, 1]);
   for (const url of ['http://127.0.0.1:1@example.com/', 'https://example.com/']) {
     assert.match((await run('install', '--yes', '--test-source', url)).text, /must look like/);
   }

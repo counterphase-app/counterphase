@@ -144,7 +144,7 @@ test('newer signed version shows quiet top-bar notice with signed notes, exact i
   const tampered = Buffer.from(JSON.stringify({ format: MANIFEST_FORMAT, version: '0.2.0', node: '24.24.0', notes: 'Tampered!', platforms: {} }));
   assert.throws(() => openManifest(tampered, sig, [keys.publicKey]), (err) => err.code === 'bad_signature');
 
-  // Settings -> General row shows version with Early beta mark, Check for updates button, notes, exact command, and last-checked time.
+  // Settings -> General row shows version with Beta mark, Check for updates button, notes, exact command, and last-checked time.
   const aboutHtml = CUSTOM_CONTROLS.about({ server: { updates: personSnap.modules.updates }, updates: { checking: false, copied: false } });
   assert.match(aboutHtml, /Version 0\.1\.0/);
   assert.match(aboutHtml, new RegExp(`<span class="stage-mark">${RELEASE_STAGE}</span>`));
@@ -440,18 +440,18 @@ test('updatesSlice works with boolean core.isServer and notifies after sync', as
   assert.equal(await demoActions.setUpdateSettings({ enabled: true }), null);
 });
 
-test('Early beta mark comes from one constant and appears in Settings About and Setup screen 1', () => {
-  assert.equal(RELEASE_STAGE, 'Early beta');
+test('Beta mark comes from one constant and appears in Settings About and Setup screen 1', () => {
+  assert.equal(RELEASE_STAGE, 'Beta');
   const aboutHtml = CUSTOM_CONTROLS.about({ server: { version: '0.1.0', updates: { applicable: false } }, updates: {} });
   assert.match(aboutHtml, /Version 0\.1\.0/);
-  assert.match(aboutHtml, /<span class="stage-mark">Early beta<\/span>/);
+  assert.match(aboutHtml, /<span class="stage-mark">Beta<\/span>/);
 
   const screen1Html = renderStart({
     isServerMode: true,
     server: {},
     start: { isOpen: true, isReady: true, way: 'steps', step: 'welcome', hasLookedForAi: true, ai: null, topics: [], added: [] },
   });
-  assert.match(screen1Html, /<span class="start-stage-mark">Early beta<\/span>/);
+  assert.match(screen1Html, /<span class="start-stage-mark">Beta<\/span>/);
 
   const screen2Html = renderStart({
     isServerMode: true,

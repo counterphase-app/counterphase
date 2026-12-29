@@ -157,7 +157,7 @@ test('quiet setup: wrapper commands stay within a small line budget and show ful
 test('quiet setup: all three SKILL.md files enforce quiet setup and follow wording rules', { skip: REPO_ONLY_SKIP }, async () => {
   const skillPaths = [
     path.join(REPO_ROOT, 'packaging', 'plugin', 'skills', 'counterphase', 'SKILL.md'),
-    path.join(REPO_ROOT, 'skills', 'counterphase', 'SKILL.md'),
+    path.join(REPO_ROOT, 'legacy', 'mac-app', 'skills', 'counterphase', 'SKILL.md'),
     path.join(REPO_ROOT, 'web', 'skills', 'counterphase-web', 'SKILL.md'),
   ];
   for (const file of skillPaths) {

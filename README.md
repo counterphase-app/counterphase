@@ -106,6 +106,13 @@ The server runs locally. A cloud model receives the content it needs for tasks y
 
 [Ask a question](https://github.com/counterphase-app/counterphase/discussions/categories/q-a), [suggest an idea](https://github.com/counterphase-app/counterphase/discussions/categories/ideas) or [share your setup](https://github.com/counterphase-app/counterphase/discussions/categories/show-and-tell). For a reproducible problem, [file a bug](https://github.com/counterphase-app/counterphase/issues/new?template=bug_report.yml). Remove personal details from screenshots and logs.
 
+## Repository guide
+
+- [Browser and server](web/) contains the current Counterphase application.
+- [Packaging](packaging/) contains the agent plugins, installer and signed release tools.
+- [Website](site/) contains the public pages and the original Mac update feed.
+- [Legacy Mac project](legacy/mac-app/) contains the deprecated standalone Mac app and its historical iOS prototype. The companion apps on the roadmap are separate work.
+
 ## Make it yours
 
 Counterphase is a starting point. Fork it, change the layout, or tune the [ranking rules](web/server/standard/algorithm.jsonc). [Feature requests](https://github.com/counterphase-app/counterphase/issues/new?template=feature_idea.yml) and [pull requests](CONTRIBUTING.md) are welcome. Free under the [MIT licence](LICENSE).

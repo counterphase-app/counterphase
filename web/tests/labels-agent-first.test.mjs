@@ -579,7 +579,7 @@ test('approved words-l5b copy is applied verbatim and all three SKILL.md files i
   for (const rel of [
     '../skills/counterphase-web/SKILL.md',
     '../../packaging/plugin/skills/counterphase/SKILL.md',
-    '../../skills/counterphase/SKILL.md',
+    '../../legacy/mac-app/skills/counterphase/SKILL.md',
   ]) {
     const text = await fs.readFile(new URL(rel, import.meta.url), 'utf8');
     assert.ok(text.includes('list_unlabelled_items'), `${rel} documents list_unlabelled_items`);

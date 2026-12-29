@@ -1,6 +1,6 @@
 # Your first ten minutes with Counterphase
 
-On a Mac with Apple silicon running macOS 15 or later, download the [beta disk image](https://counterphase.app/download). Open the DMG, drag Counterphase to Applications, then open it from Applications.
+On a Mac with Apple silicon running macOS 15 or later, download the [beta disk image](https://counterphase.app/legacy-mac). Open the DMG, drag Counterphase to Applications, then open it from Applications.
 
 ## First launch
 

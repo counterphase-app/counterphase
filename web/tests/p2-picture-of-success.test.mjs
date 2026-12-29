@@ -457,7 +457,7 @@ test('all three SKILL.md files and MCP INSTRUCTIONS require doneLooksLike', asyn
   const files = [
     ['web/skills/counterphase-web/SKILL.md', await fs.readFile(path.join(ROOT, 'web/skills/counterphase-web/SKILL.md'), 'utf8')],
     ['packaging/plugin/skills/counterphase/SKILL.md', await fs.readFile(path.join(ROOT, 'packaging/plugin/skills/counterphase/SKILL.md'), 'utf8')],
-    ['skills/counterphase/SKILL.md', await fs.readFile(path.join(ROOT, 'skills/counterphase/SKILL.md'), 'utf8')],
+    ['legacy/mac-app/skills/counterphase/SKILL.md', await fs.readFile(path.join(ROOT, 'legacy/mac-app/skills/counterphase/SKILL.md'), 'utf8')],
     ['MCP INSTRUCTIONS', MCP_INSTRUCTIONS],
   ];
   for (const [name, text] of files) {

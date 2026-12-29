@@ -4,12 +4,12 @@
 
 ## How I tested it
 
-<!-- e.g. `swift test`, `make counterphase`, what you tried in the app. -->
+<!-- Include the commands you ran and what you tried in the app. -->
 
 ## Checklist
 
-- [ ] `cd Packages/ToplineKit && swift test` passes
-- [ ] `make counterphase` builds
+- [ ] Relevant browser tests pass (`node --test web/tests/<name>.test.mjs`)
+- [ ] For legacy changes only, run `make -C legacy/mac-app counterphase` and `make -C legacy/mac-app test`
 - [ ] No real personal data in code, fixtures, tests or screenshots
 - [ ] UI copy is short, plain British English, with longer explanations on hover
 - [ ] I agree that this contribution is licensed under the MIT licence (see CONTRIBUTING.md)

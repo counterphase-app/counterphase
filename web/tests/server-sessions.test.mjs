@@ -446,7 +446,7 @@ test('treats session text as hostile content (markContent + HTML escaping) and i
   assert.equal(CHOICES['session-reminder-minutes'], 'person');
 
   // SKILL.md files and MCP INSTRUCTIONS tell T3 Code agents to call update_work with Done looks like.
-  for (const rel of ['web/skills/counterphase-web/SKILL.md', 'packaging/plugin/skills/counterphase/SKILL.md', 'skills/counterphase/SKILL.md']) {
+  for (const rel of ['web/skills/counterphase-web/SKILL.md', 'packaging/plugin/skills/counterphase/SKILL.md', 'legacy/mac-app/skills/counterphase/SKILL.md']) {
     const text = await fs.readFile(path.join(REPO_ROOT, rel), 'utf8');
     assert.match(text, /T3 Code[\s\S]*update_work[\s\S]*doneLooksLike/, `${rel} must instruct T3 Code agents to call update_work with doneLooksLike`);
   }

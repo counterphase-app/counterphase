@@ -31,6 +31,7 @@ __Snapshots__/
 dist/
 
 # Release files staged for the website (scripts/release.sh, RELEASE_HOST=site): deployed with Netlify, never in Git.
+legacy/mac-app/site/downloads/
 site/downloads/
 
 # Local Netlify folder

@@ -1,7 +1,7 @@
 # Builds the Swift package and runs its tests.
 # Triggered manually via Actions (`gh workflow run CI`) because the Swift 6 / macOS 15+ toolchain on GitHub's hosted
 # runners lags behind the current Xcode release. Never uses pull_request_target, and the token is read-only.
-name: CI
+name: Legacy Mac CI
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: Packages/ToplineKit
+        working-directory: legacy/mac-app/Packages/ToplineKit
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,8 +36,8 @@ jobs:
       - name: Cache Swift packages
         uses: actions/cache@v4
         with:
-          path: Packages/ToplineKit/.build
-          key: spm-${{ runner.os }}-${{ hashFiles('Packages/ToplineKit/Package.resolved') }}
+          path: legacy/mac-app/Packages/ToplineKit/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('legacy/mac-app/Packages/ToplineKit/Package.resolved') }}
           restore-keys: spm-${{ runner.os }}-
 
       - name: Build

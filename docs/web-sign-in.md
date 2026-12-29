@@ -2,7 +2,7 @@
 
 For developers and for whoever sets up the registrations. The web server (`web/server`) can connect a Google account (mail and calendar) and an Outlook.com or Microsoft 365 account (mail) by signing in on the provider's own page, instead of an app password. Without a registration on the computer, nothing changes: the Outlook row says "Not available yet", Google offers the app-password and secret-address ways, and no sign-in words appear.
 
-This is separate from the Mac app's Outlook sign-in (`docs/outlook-oauth.md`), but it can use the same Microsoft registration if you add one more redirect URI (below).
+This is separate from the Mac app's Outlook sign-in (`legacy/mac-app/docs/outlook-oauth.md`), but it can use the same Microsoft registration if you add one more redirect URI (below).
 
 Facts about the providers were checked against their documentation on 20 December 2026. Anything that could not be checked is marked **unverified**.
 
@@ -22,7 +22,7 @@ Code: `web/server/sign-in/` (providers, client ids, keeper), `web/server/modules
 
 ### Microsoft (Outlook.com and Microsoft 365 mail)
 
-You can reuse the Mac app's registration (same client id) or create a new one the same way (`docs/outlook-oauth.md`, section 1: supported account types *Accounts in any organizational directory and personal Microsoft accounts*).
+You can reuse the Mac app's registration (same client id) or create a new one the same way (`legacy/mac-app/docs/outlook-oauth.md`, section 1: supported account types *Accounts in any organizational directory and personal Microsoft accounts*).
 
 1. **Redirect URI.** In the registration: **Authentication → Add a platform → Mobile and desktop applications** (if the Mac app's registration already has this platform, use **Add URI** under it), and add exactly:
 
